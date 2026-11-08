@@ -1,0 +1,56 @@
+# User data archived from the original workspace.
+/tmp/
+
+# External source checkouts and generated kernel trees. Recreate these from
+# the URLs recorded in openEuler-RK3588-BUILD.md when needed.
+/linux-5.10-rt17/
+/openEuler-RK3588-kernel/
+/openEuler-RK3588-rt-kernel/
+/openeuler-preempt-rt/
+/openeuler-sbc-sig/
+
+# Downloaded RT source archives and RPMs; keep the human-readable patch files.
+/rt-patches/*.tar.gz
+/rt-patches/*.tar.xz
+/rt-patches/*.src.rpm
+/rt-patches/kernel-rt-srpm/
+
+# Build output, disk images, and compressed release artifacts.
+**/build/
+**/openeuler_gcc_arm64le/
+*.img
+*.img.xz
+!*.img.xz.sha256sum
+*.iso
+*.qcow2
+*.rpm
+*.tar
+*.tar.gz
+*.tar.xz
+*.zip
+
+# Kernel and tool-generated files.
+**/.config
+**/.config.*
+**/System.map*
+**/Module.symvers
+**/modules.order
+**/modules.builtin*
+**/vmlinux
+**/vmlinux.*
+**/*.ko
+**/*.dtb
+**/*.dtb.*
+**/arch/*/boot/Image
+**/arch/*/boot/Image.*
+
+# Logs, caches, editor files, and local environment files.
+*.log
+*.swp
+*.swo
+*~
+.cache/
+.pytest_cache/
+.env
+.env.*
+
