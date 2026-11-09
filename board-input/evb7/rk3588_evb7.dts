@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2023 Rockchip Electronics Co., Ltd.
+ *
+ */
+
+/dts-v1/;
+
+#include "rk3588-evb7-v11.dtsi"
+#include "rk3588-android.dtsi"
+#include "rk3588-evb.dtsi"
+
+/ {
+	model = "Rockchip RK3588 CORE LP4 V10 Board";
+	compatible = "rockchip,rk3588-evb7-v11", "rockchip,rk3588";
+	
+	cpuinfo   = "RK3588 (ARMv8-A, 8 Cores)";
+	cacheinfo = "L1 Cache: 128KB (A76) / 64KB (A55); L2 Cache: 512KB (A76) / 128KB (A55); Shared L3 Cache: 3MB";
+
+	Vendor = "0000";
+	SubVendor = "0000";
+
+	aliases {
+		can0 = &can0;
+		can1 = &can1;
+		can2 = &can2;
+	};
+    
+	chosen {
+		bootargs = "ncpus=8 kdlog=no kderror=yes kfpu=no heapchk=yes hz=1000 hhz=1000 fsched=yes sldepcache=yes rebootcacheen=yes rebootvmmen=yes  rfsmap=/boot:/media/sdcard1,/:/media/sdcard2";
+	};
+	
+	bootdisk {
+		uboot = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+		syboot = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7";
+		syrootfs = "c12a739a-f81f-66d2-df4b-00a0c93ec9d5";
+	};
+
+	firmware {
+		compatible = "simple-bus";
+	};
+};
+
+&cpu_l0 {
+    cpu_power_level {
+        assigned-level = <0>;
+            
+        top = <1704000000 937500 937500 950000>;
+        fast = <1608000000 887500 887500 950000>;
+        normal = <1416000000 750000 750000 950000>;
+        slow = <1296000000 750000 750000 950000>;
+    };
+};
+
+&cpu_b0 {
+    cpu_power_level {
+        assigned-level = <0>;
+        
+        top = <2016000000 950000 950000 950000>;
+        fast = <1800000000 875000 875000 950000>;
+        normal = <1608000000 787500 787500 950000>;
+        slow = <1416000000 750000 750000 950000>;
+    };
+};
+
+&cpu_b2 {
+    cpu_power_level {
+        assigned-level = <0>;
+        
+        top = <2016000000 950000 950000 950000>;
+        fast = <1800000000 875000 875000 950000>;
+        normal = <1608000000 787500 787500 950000>;
+        slow = <1416000000 750000 750000 950000>;
+    };
+};
+
+&saradc {
+	status = "okay";
+};
+
+&uart2 {
+    pinctrl-names = "default";
+    pinctrl-0 = <&uart2m0_xfer>;
+    rockchip,std;
+    rockchip,baudrate = <115200>;
+    status = "okay";
+};
+
+&sdhci {
+    boot-device;
+};
+
+&sdio {
+    status = "disabled";
+};
+
+&sdmmc {
+    cd-gpios = <&gpio0 RK_PA4 GPIO_ACTIVE_HIGH>;
+    //boot-device;
+    status = "disabled";
+};
+
+&pinctrl {
+    sdmmc {
+        /omit-if-no-ref/
+        sdmmc_det: sdmmc-det {
+            rockchip,pins =
+                /* sdmmc_det */
+                <0 RK_PA4 1 &pcfg_pull_up>;
+        };
+    };
+};
+
+&fan {
+	status = "disabled";
+};
+
+&wdt {
+    status = "okay";
+};
+
+//803s    
+
+&uart0 {
+    pinctrl-0 = <&uart0m2_xfer>;
+    status = "okay";
+};
+
+&uart1 {
+    pinctrl-0 = <&uart1m1_xfer>;
+    status = "okay";
+};
+
+&uart3 {
+    pinctrl-0 = <&uart3m0_xfer>;
+    status = "okay";
+};
+
+&uart4 {
+    pinctrl-0 = <&uart4m1_xfer>;
+    status = "okay";
+};
+
+&uart5 {
+    pinctrl-0 = <&uart5m1_xfer>;
+    status = "okay";
+};
+
+&uart6 {
+    pinctrl-0 = <&uart6m1_xfer>;
+    status = "okay";
+};
+
+&uart7 {
+    pinctrl-0 = <&uart7m0_xfer>;
+    status = "okay";
+};
+
+&uart8 {
+    pinctrl-0 = <&uart8m0_xfer>;
+    status = "okay";
+};
+
+&uart9 {
+    pinctrl-0 = <&uart9m2_xfer>;
+    status = "okay";
+};
+
+&spi0 {
+    pinctrl-0 = <&spi0m2_cs0 &spi0m2_cs1 &spi0m2_pins>;
+    status = "okay";
+};
+
+&spi1 {
+	pinctrl-0 = <&spi1m2_cs0 &spi1m2_cs1 &spi1m2_pins>;
+	status = "okay";
+};
+
+&spi3 {
+	pinctrl-0 = <&spi3m1_cs0 &spi3m1_cs1 &spi3m1_pins>;
+	status = "disabled";
+};
+
+&spi4 {
+	pinctrl-0 = <&spi4m2_cs0 &spi4m2_pins>;
+    status = "disabled";
+};
+
+
+
+/*
+&spi2 {
+    pinctrl-0 = <&spi2m0_cs0 &spi2m0_cs1 &spi2m0_pins>;
+    status = "disable";
+};*/
+
+
+&i2c2 {
+    pinctrl-0 = <&i2c2m3_xfer>;
+    status = "okay";
+};
+
+&i2c3 {
+    pinctrl-0 = <&i2c3m0_xfer>;
+    status = "okay";
+};
+
+&i2c4 {
+    pinctrl-0 = <&i2c4m4_xfer>;
+    status = "okay";
+};
+
+&i2c5 {
+    pinctrl-0 = <&i2c5m3_xfer>;
+    status = "disabled";
+};
+
+&i2c6 {
+    pinctrl-0 = <&i2c6m1_xfer>;
+    status = "okay";
+};
+
+
+&i2c7 {
+    status = "disabled";
+};
+
+&i2c8 {
+    pinctrl-0 = <&i2c8m2_xfer>;
+    status = "okay";
+};
+
+&can0 {
+	pinctrl-0 = <&can0m0_pins>;
+    status = "okay";
+};
+
+&can1 {
+	pinctrl-0 = <&can1m0_pins>;
+    status = "okay";
+};
+
+
+&pwm0 {
+    pinctrl-0 = <&pwm0m2_pins>;
+    status = "okay";
+};
+
+&pwm1 {
+    pinctrl-0 = <&pwm1m2_pins>;
+    status = "okay";
+};
+
+&pwm2 {
+    pinctrl-0 = <&pwm2m0_pins>;
+    status = "okay";
+};
+
+&pwm4 {
+    pinctrl-0 = <&pwm4m0_pins>;
+    status = "okay";
+};
+
+&pwm5 {
+    pinctrl-0 = <&pwm5m1_pins>;
+    status = "okay";
+};
+
+&pwm6 {
+    pinctrl-0 = <&pwm6m0_pins>;
+    status = "okay";
+};
+
+&pwm8 {
+    pinctrl-0 = <&pwm8m2_pins>;
+    status = "disabled";
+};
+
+&pwm9 {
+    pinctrl-0 = <&pwm9m2_pins>;
+    status = "disabled";
+};
+
+&pwm10 {
+    pinctrl-0 = <&pwm10m2_pins>;
+    status = "disabled";
+};
+
+&pwm13 {
+    pinctrl-0 = <&pwm13m1_pins>;
+    status = "disabled";
+};
+
+&pwm14 {
+    pinctrl-0 = <&pwm14m2_pins>;
+    status = "disabled";
+};
+
+
+&hdmi0 {
+	status = "disabled";
+};
+
+&hdmi0_in_vp0 {
+	status = "disabled";
+};
+
+&hdmi0_sound {
+	status = "disabled";
+};
+
+&hdmi1 {
+	status = "disabled";
+};
+
+&hdmi1_in_vp1 {
+	status = "disabled";
+};
+
+&hdmi1_sound {
+	status = "disabled";
+};
