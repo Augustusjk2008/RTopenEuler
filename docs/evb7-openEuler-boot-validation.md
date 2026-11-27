@@ -9,6 +9,6 @@ rk3588-evb7-openEuler.dtb
 extlinux/extlinux.conf
 ```
 
-`extlinux.conf` 的 `fdt` 行明确指向 `rk3588-evb7-openEuler.dtb`，没有引用 Firefly、ROC 或 SylixOS DTB。`Image`/`initrd.img` 复用当前工作区已有 openEuler boot 构建产物；EVB7 DTB 是本阶段按当前 5.10 kernel 预处理和 DTC 生成的版本。
+`extlinux.conf` 的 fdt 指向 `rk3588-evb7-openEuler.dtb`。其 append 直接取自本次编出的 DTB，指定 `console=ttyS0,1500000n8`、`root=/dev/mmcblk0p2`、ext4 和 rootwait。RK1 板级 DTB 将 mmc0 分配给 eMMC。SBC 镜像构建脚本在 GPT 的第一分区放 boot、第二分区放 ext4 根文件系统。
 
-该目录只验证 DTB 名称、bootargs 和文件布局，不执行 `gen_image.sh`，也不写入 EVB7 `MiniLoaderAll.bin`、`uboot.img` 或 `update.img`。
+`Image` 和 `initrd.img` 沿用此前的构建产物。本次核对已编译的 DTB、extlinux 及引脚复用。实机启动、eMMC 实际分区和早期固件串口仍需在板上核验。上板检查项目见 [第一阶段验证记录](evb7-stage1-validation.md)。

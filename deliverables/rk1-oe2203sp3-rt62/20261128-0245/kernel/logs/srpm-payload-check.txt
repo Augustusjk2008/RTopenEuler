@@ -1,0 +1,5 @@
+Compared decompressed SRPM cpio entries against extracted source materials. All four SHA-256 hashes match.
+77ab11814be240369aac8f5ca818fea2613a3dcf9ab9aab71c22535507f63e77  kernel-rt.spec
+a49325e421068d58a3be21fa7bda9d81f9a5c2747ab51d9df55df38233b02ca9  kernel.tar.gz
+b2a98a3b1ae39deb9ec827fbcaedacad738cca407e032b933f8a01fe0762c301  patch-5.10.0-60.10.0-rt62.patch
+11f9faa1d4124fc7ed2a45bd93842b5726c9bb3ae20b2e2cb10de4d312330eb4  patch-5.10.0-60.10.0-rt62_openeuler_defconfig.patch

@@ -1,0 +1,13 @@
+{
+  "paths_compared": 13212,
+  "payload_uid_gid_mode_match": 13206,
+  "differences": [
+    "etc/pki/ca-trust/extracted/java/cacerts",
+    "var/lib/dnf/history.sqlite",
+    "var/lib/dnf/history.sqlite-shm",
+    "var/lib/dnf/history.sqlite-wal",
+    "var/lib/rpm/Index.db",
+    "var/lib/rpm/Packages.db"
+  ],
+  "critical_differences": []
+}

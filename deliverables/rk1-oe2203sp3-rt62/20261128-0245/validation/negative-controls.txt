@@ -1,0 +1,9 @@
+PASS reference rootfs init chain ['/usr/lib/systemd/systemd', '/usr/lib/ld-linux-aarch64.so.1']
+REJECT host initrd — /usr/lib/systemd/systemd: expected AArch64 ELF, e_machine=62
+REJECT non-RT BSP config — release needs CONFIG_PREEMPT_RT=y
+REJECT non-RT embedded config — release needs CONFIG_PREEMPT_RT=y
+REJECT old eMMC match table — drivers/mmc/host/sdhci-of-dwcmshc.c: missing OF match rockchip,rk3588-dwcmshc
+REJECT foreign module — scsi_mod.ko: vermagic differs from 5.10.0-rk1-rt62
+REJECT selected ttyS2 label — VALIDATION FAILED: extlinux differs from compiled /chosen
+REJECT backup GPT CRC — GPT header CRC at LBA 65535
+PASS isolated controls

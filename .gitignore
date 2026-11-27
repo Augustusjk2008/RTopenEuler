@@ -29,7 +29,18 @@
 *.tar.xz
 *.zip
 
+# Offline build inputs and compiled binaries copied into RK1 release bundles.
+/deliverables/*/*/baseline/offline/*.tar.zst
+/deliverables/*/*/baseline/offline/*.deb
+/deliverables/*/*/kernel/Image
+/deliverables/*/*/bench/spidev_test
+/deliverables/*/*/rootfs/bench-tools/cyclictest
+/deliverables/*/*/rootfs/bench-tools/*.debug
+
 # Kernel and tool-generated files.
+*.o
+*.a
+.*.cmd
 **/.config
 **/.config.*
 **/System.map*
@@ -50,6 +61,9 @@
 *.swo
 *~
 .cache/
+.ccache/
+__pycache__/
+*.py[co]
 .pytest_cache/
 .env
 .env.*

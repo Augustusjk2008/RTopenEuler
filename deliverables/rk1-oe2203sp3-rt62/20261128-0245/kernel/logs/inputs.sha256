@@ -1,0 +1,10 @@
+f303ca6673e0447ae56f017e2ae837ba459935b8c040ab4bdd93012888c427ef  rt-patches/kernel-rt-5.10.0-60.18.0.rt62.52.oe2203.src.rpm
+a49325e421068d58a3be21fa7bda9d81f9a5c2747ab51d9df55df38233b02ca9  rt-patches/kernel-rt-srpm/kernel.tar.gz
+77ab11814be240369aac8f5ca818fea2613a3dcf9ab9aab71c22535507f63e77  rt-patches/kernel-rt-srpm/kernel-rt.spec
+b2a98a3b1ae39deb9ec827fbcaedacad738cca407e032b933f8a01fe0762c301  rt-patches/kernel-rt-srpm/patch-5.10.0-60.10.0-rt62.patch
+11f9faa1d4124fc7ed2a45bd93842b5726c9bb3ae20b2e2cb10de4d312330eb4  rt-patches/kernel-rt-srpm/patch-5.10.0-60.10.0-rt62_openeuler_defconfig.patch
+d3a1457ba1fd455c93afadf2bc7577df98ee299ca2266e78a2c8fbfb02de73f6  rt-patches/openeuler-rt62.patch
+dcb853c59bbbf6bcb1ef5252c49a915b634e8281e67b62c2d47e6d0945270f0d  rt-patches/openeuler-rt62-defconfig.patch
+ef86fea5adad6994930f6850f847619401a95fc854a19feae199d51aecb7a400  openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/Makefile
+019ddba676b2990cb4a09065a9ad28504134539cdb214e289d69f59c3b79fcb8  openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+70feb4266836ce60dd139c491442a4b607e9fe8007bffdbf757fecfe7e977b32  openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi

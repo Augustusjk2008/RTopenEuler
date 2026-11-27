@@ -1,0 +1,5 @@
+dracut
+cpio
+gzip
+findutils
+kmod

@@ -1,0 +1,8 @@
+RK1 keeps the installed factory loader and FIT. Packaging uses the two filesystem partitions.
++ [[ ! tmp/rk1-20261128-0245/kernel-out/source -ef tmp/rk1-20261128-0245/kernel-src ]]
+++ fdtget -t s tmp/rk1-20261128-0245/kernel-out/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtb /chosen bootargs
++ rockchip_bootargs='console=ttyS0,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait'
++ python3 openeuler-sbc-sig/scripts/rk1_pack.py image 20261128-0245 'console=ttyS0,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait'
+RK1 packaging stopped: missing or empty regular input: tmp/rk1-20261128-0245/kernel-out/arch/arm64/boot/Image
+entry return code = 1
+legacy build/.param and build/.done SHA-256 unchanged

@@ -1,0 +1,430 @@
+diff --git a/scripts/build.sh b/scripts/build.sh
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -142,6 +142,12 @@
+ parseargs "$@" || help $?
+ 
+ source ${cur_dir}/boards/${board}.conf
++
++if [[ $board == evb7-openEuler ]]; then
++    bash "${cur_dir}/build_u-boot.sh" --board "$board"
++    RK1_PACKAGE image
++    exit 0
++fi
+ 
+ LOG "Selected board: ${board}."
+ 
+diff --git a/scripts/build_boot.sh b/scripts/build_boot.sh
+--- a/scripts/build_boot.sh
++++ b/scripts/build_boot.sh
+@@ -320,10 +320,18 @@
+ cur_dir=$(cd $(dirname $0);pwd)
+ 
+ default_param
+-local_param
+ parseargs "$@" || help $?
++if [[ $board != evb7-openEuler ]]; then
++    local_param
++    parseargs "$@" || help $?
++fi
+ 
+ source ${cur_dir}/boards/${board}.conf
++
++if [[ $board == evb7-openEuler ]]; then
++    RK1_PACKAGE boot
++    exit 0
++fi
+ 
+ rockchip_bootargs="earlyprintk console=ttyS2,1500000 rw root=UUID=614e0000-0000-4b53-8000-1d28000054a9 rootfstype=ext4 init=/sbin/init rootwait"
+ phytium_bootargs="console=ttyAMA1,115200 earlycon=pl011,0x2800d000 rw root=UUID=614e0000-0000-4b53-8000-1d28000054a9 rootfstype=ext4 rootwait cma=256m"
+diff --git a/scripts/build_u-boot.sh b/scripts/build_u-boot.sh
+--- a/scripts/build_u-boot.sh
++++ b/scripts/build_u-boot.sh
+@@ -146,10 +146,18 @@
+ u_boot_ver="v2020.10"
+ cur_dir=$(cd $(dirname $0);pwd)
+ default_param
+-local_param
+ parseargs "$@" || help $?
++if [[ $board != evb7-openEuler ]]; then
++    local_param
++    parseargs "$@" || help $?
++fi
+ 
+ source ${cur_dir}/boards/${board}.conf
++
++if [[ $board == evb7-openEuler ]]; then
++    echo "RK1 keeps the installed factory loader and FIT. Packaging uses the two filesystem partitions."
++    exit 0
++fi
+ 
+ host_arch=$(arch)
+ 
+diff --git a/scripts/gen_image.sh b/scripts/gen_image.sh
+--- a/scripts/gen_image.sh
++++ b/scripts/gen_image.sh
+@@ -365,6 +365,12 @@
+ default_param
+ parseargs "$@" || help $?
+ 
++if [[ $board == evb7-openEuler ]]; then
++    source "${cur_dir}/boards/${board}.conf"
++    RK1_PACKAGE image
++    exit 0
++fi
++
+ if [ ! -d ${workdir} ]; then
+     mkdir ${workdir}
+ fi
+diff --git a/scripts/boards/evb7-openEuler.conf b/scripts/boards/evb7-openEuler.conf
+--- a/scripts/boards/evb7-openEuler.conf
++++ b/scripts/boards/evb7-openEuler.conf
+@@ -1,46 +1,34 @@
+-# RK1 uses extlinux and an ext4 root on its eMMC.
++# RK1 consumes the kernel and userspace built under this build identifier.
+ ubootconfig=
++local_uboot_dir=
+ dtb_name=rk3588-evb7-openEuler
+ platform=rockchip
+ soc_name=rk3588
+ arch=arm64
+ bootmode=extlinux
+ part_table=gpt
+-boot_size=256
+ if [[ ${default_defconfig:-openeuler_rockchip_defconfig} == openeuler_rockchip_defconfig ]]; then
+     default_defconfig=openeuler_rk3588_defconfig
+ fi
+ 
+ PREPARE_BOARD_DTB() {
+-    local kernel_tree=$1
+-    local target_dir="${kernel_tree}/arch/arm64/boot/dts/${platform}"
+-    local source_dir="${cur_dir}/../../openEuler-RK3588-kernel/arch/arm64/boot/dts/${platform}"
+-    local file
+-
+-    # A standalone SBC build can use a kernel with the RK1 board files already
+-    # present. In this workspace the edited board sources live in the sibling tree.
+-    if [[ -f "${source_dir}/${dtb_name}.dts" ]]; then
+-        for file in "${dtb_name}.dts" "${dtb_name}.dtsi"; do
+-            if ! cmp -s "${source_dir}/${file}" "${target_dir}/${file}"; then
+-                install -m 0644 "${source_dir}/${file}" "${target_dir}/${file}"
+-            fi
+-        done
++    local kernel_src=$1 kernel_out=$2
++    local dtb_rel=arch/arm64/boot/dts/rockchip/${dtb_name}
++    if [[ ! -f ${kernel_src}/${dtb_rel}.dts || ! -f ${kernel_out}/${dtb_rel}.dtb ||
++          ! ${kernel_out}/source -ef ${kernel_src} ]]; then
++        echo "Missing RK1 DTS/DTB or kernel-out/source does not refer to the release worktree" >&2
++        return 1
+     fi
+-    make -C "${kernel_tree}" ARCH="${arch}" "${platform}/${dtb_name}.dtb"
+-    rockchip_bootargs=$(fdtget -t s "${target_dir}/${dtb_name}.dtb" /chosen bootargs)
++    rockchip_bootargs=$(fdtget -t s "${kernel_out}/${dtb_rel}.dtb" /chosen bootargs)
+ }
+ 
+-POST_BOARD_OVERLAY() {
+-    echo "Install AP6398S firmware for ${board}"
+-    local firmware_dir=${nonfree_bin_dir}/linux-firmware/ap6398s
+-    if [ -d "${firmware_dir}" ]; then
+-        mkdir -p "${rootfs_dir}/usr/lib/firmware/brcm"
+-        cp "${firmware_dir}/brcmfmac4359-sdio.bin" \
+-           "${rootfs_dir}/usr/lib/firmware/brcm/brcmfmac4359-sdio.evb7.bin"
+-        cp "${firmware_dir}/brcmfmac4359-sdio.txt" \
+-           "${rootfs_dir}/usr/lib/firmware/brcm/brcmfmac4359-sdio.evb7.txt"
+-        cp "${firmware_dir}/BCM4359C0.hcd" "${rootfs_dir}/usr/lib/firmware/brcm/"
+-    else
+-        echo "AP6398S firmware directory is absent; keep this as a build-time warning."
+-    fi
++RK1_PACKAGE() {
++    local mode=$1 id=${RK1_BUILD_ID:-20261128-0245} repo work
++    [[ $id =~ ^[0-9]{8}-[0-9]{4}$ ]] || { echo "Invalid RK1_BUILD_ID" >&2; return 2; }
++    repo=$(cd "${cur_dir}/../.." && pwd -P)
++    work="$repo/tmp/rk1-$id"
++    PREPARE_BOARD_DTB "$work/kernel-src" "$work/kernel-out" || return 1
++    python3 "${cur_dir}/rk1_pack.py" "$mode" "$id" "$rockchip_bootargs"
+ }
++
++POST_BOARD_OVERLAY() { :; }
+diff --git a/scripts/rk1_pack.py b/scripts/rk1_pack.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/rk1_pack.py
+@@ -0,0 +1,279 @@
++#!/usr/bin/env python3
++"""Compose an RK1 GPT filesystem image using only regular files, without mounts."""
++import argparse
++import datetime
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import stat
++import struct
++import subprocess
++import sys
++import tempfile
++import uuid
++import zlib
++
++SECTOR = 512
++MIB = 1024 * 1024
++BOOT_START = 0xA000   # beyond both original uboot and syboot
++DTB = "rk3588-evb7-openEuler.dtb"
++FINAL = "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"
++REPO = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(REPO / "tools"))
++from rk1_userspace import Ext4, check_initrd, check_program, newc_entries, resolve
++from validate_rk1_release import check_fstab, check_image, partitions
++
++
++def require(test, message):
++    if not test:
++        raise ValueError(message)
++
++
++def run(*args, **kwargs):
++    return subprocess.run([str(x) for x in args], check=True, **kwargs)
++
++
++def output(*args):
++    return run(*args, stdout=subprocess.PIPE).stdout
++
++
++def regular(path):
++    require(path.is_file() and path.stat().st_size > 0, f"missing or empty regular input: {path}")
++    return path
++
++
++def sha(path):
++    with path.open("rb") as f:
++        return hashlib.file_digest(f, "sha256").hexdigest()
++
++
++def publish(path, dest):
++    """Never follow a destination symlink, replace a device, or overwrite an earlier build."""
++    try:
++        os.link(path, dest)
++    except FileExistsError:
++        require(stat.S_ISREG(dest.lstat().st_mode) and sha(path) == sha(dest),
++                f"existing different/non-regular output: {dest}; keep it and use a new build ID")
++
++
++def check_args(args):
++    require("\n" not in args and "\r" not in args, "multiline bootargs")
++    words = args.split()
++    for key, value in (("console=", "ttyS0,1500000n8"), ("root=", "/dev/mmcblk0p2"),
++                       ("rootfstype=", "ext4")):
++        require([s for s in words if s.startswith(key)] == [key + value], f"incorrect {key} in DTB")
++    require("rootwait" in words, "missing rootwait")
++
++
++def release_files(work, delivery, args):
++    kout = work / "kernel-out"
++    release = regular(delivery / "kernel/KERNELRELEASE").read_text().strip()
++    require(re.fullmatch(r"5\.10\.0[\w.+-]*rt62[\w.+-]*", release), "unexpected KERNELRELEASE")
++    require((kout / "include/config/kernel.release").read_text().strip() == release,
++            "kernel output release mismatch")
++    boot = kout / "arch/arm64/boot"
++    files = {"Image": regular(boot / "Image"), DTB: regular(boot / "dts/rockchip" / DTB),
++             "initrd.img": regular(work / "rootfs/initrd.img")}
++    print("kernel", check_image(files["Image"], work / "kernel-src", regular(kout / ".config"), release))
++    check_args(args)
++    require(output("fdtget", "-t", "s", files[DTB], "/chosen", "bootargs").decode().strip() == args,
++            "DTB changed during build")
++    require(output("fdtget", "-t", "s", files[DTB], "/", "model").decode().strip() ==
++            "RK3588 EVB7 RK1 openEuler", "wrong DTB model")
++    modules = work / "kernel-modules/lib/modules" / release
++    regular(modules / "modules.dep")
++    regular(modules / "modules.dep.bin")
++    print("initrd", check_initrd(files["initrd.img"], release))
++    entries = newc_entries(files["initrd.img"].read_bytes())
++    require(resolve(entries.__getitem__, "/etc/rk1/kernelrelease")[2] == (release + "\n").encode(),
++            "initrd release marker differs from kernel")
++    return files, release, modules
++
++
++def align(value, unit):
++    return (value + unit - 1) // unit * unit
++
++
++def make_fat(tmp, files, args):
++    check_args(args)
++    cfg = tmp / "extlinux.conf"
++    cfg.write_text("default openEuler\nlabel openEuler\n  kernel /Image\n  initrd /initrd.img\n"
++                   f"  fdt /{DTB}\n  append {args}\n")
++    inputs = {**files, "extlinux/extlinux.conf": cfg}
++    size = sum(regular(p).stat().st_size for p in inputs.values())
++    # 1-sector FAT32 clusters; two FAT copies take about 1.6% of the volume.
++    # 10% metadata/growth allowance plus 4 MiB, with a FAT32-safe floor.
++    capacity = max(40*MIB, align(size + (size+9)//10 + 4*MIB, MIB))
++    fat = tmp / "boot.img"
++    with fat.open("xb") as f:
++        f.truncate(capacity)
++    run("mkfs.vfat", "--invariant", "-F", "32", "-s", "1", "-h", BOOT_START, "-n", "BOOT", fat)
++    run("mmd", "-i", fat, "::/extlinux")
++    for name, path in inputs.items():
++        run("mcopy", "-i", fat, path, "::/" + name)
++    run("fsck.fat", "-n", fat)
++    return fat, inputs
++
++
++def check_root(root, modules, release, fat, parts):
++    run("e2fsck", "-f", "-n", root)
++    require(output("blkid", "-p", "-s", "TYPE", "-o", "value", root).strip() == b"ext4", "rootfs is not ext4")
++    filesystem = Ext4(root)
++    print("rootfs", check_program(filesystem.entry, "/sbin/init"))
++    require(resolve(filesystem.entry, "/etc/rk1/kernelrelease")[2] == (release + "\n").encode(),
++            "rootfs release marker differs from kernel")
++    fstab = resolve(filesystem.entry, "/etc/fstab")[2]
++    metadata = [dict(line.split("=", 1) for line in output("blkid", "-p", "-o", "export", src).decode().splitlines()
++                     if "=" in line) for src in (fat, root)]
++    # fstab may address the filesystems by partition label, PARTUUID, or filesystem ID.
++    check_fstab(fstab, parts, metadata)
++    for name in ("modules.dep", "modules.dep.bin"):
++        expected = (modules / name).read_bytes()
++        actual = resolve(filesystem.entry, f"/lib/modules/{release}/{name}")[2]
++        require(actual == expected, f"rootfs {name} differs from module staging")
++
++
++def guid(build_id, part):
++    return str(uuid.uuid5(uuid.NAMESPACE_URL, "rk1/openeuler/" + build_id + "/" + part))
++
++
++def make_disk(tmp, fat, root, build_id):
++    for src in [fat, root]:
++        regular(src)
++        require(src.stat().st_size % SECTOR == 0, f"unaligned filesystem image: {src}")
++    boot_end = BOOT_START + fat.stat().st_size // SECTOR
++    root_end = boot_end + root.stat().st_size // SECTOR
++    sectors = align(root_end + 33, MIB // SECTOR)
++    raw = tmp / "disk.img"
++    with raw.open("xb") as f:
++        f.truncate(sectors * SECTOR)
++    run("sgdisk", "--clear", "--disk-guid=" + guid(build_id, "disk"), f"--new=1:{BOOT_START}:{boot_end-1}",
++        "--typecode=1:EF00", "--attributes=1:set:2", "--change-name=1:boot", "--partition-guid=1:" + guid(build_id, "boot"),
++        f"--new=2:{boot_end}:{root_end-1}", "--typecode=2:8300", "--change-name=2:rootfs",
++        "--partition-guid=2:" + guid(build_id, "rootfs"), raw)
++    with raw.open("r+b") as f:
++        for start, path in [(BOOT_START, fat), (boot_end, root)]:
++            f.seek(start * SECTOR)
++            with path.open("rb") as stream:
++                shutil.copyfileobj(stream, f, 4*MIB)
++    return raw, [(BOOT_START, boot_end - 1), (boot_end, root_end - 1)]
++
++
++def readback(tmp, raw, parts, files, fat, root):
++    # Check physical headers first; gdisk may reconstruct damaged metadata in memory.
++    parsed = partitions(raw)
++    require([(p.start, p.end) for p in parsed] == parts, "unexpected GPT bounds")
++    check = output("sgdisk", "--verify", raw).decode()
++    require("No problems found." in check, check)
++    table = json.loads(output("sfdisk", "--json", raw))["partitiontable"]
++    require(table["label"] == "gpt" and table["sectorsize"] == SECTOR and len(table["partitions"]) == 2,
++            "wrong GPT structure")
++    with raw.open("rb") as stream:
++        stream.seek(34*SECTOR)
++        reserved = stream.read((BOOT_START - 34)*SECTOR)
++        require(not any(reserved), "candidate contains unknown boot-region data")
++        for (start, end), src, entry in zip(parts, [fat, root], table["partitions"]):
++            size = end-start+1
++            require(entry["start"] == start and entry["size"] == size, "partition bounds differ")
++            digest = hashlib.sha256()
++            stream.seek(start*SECTOR)
++            remaining = size*SECTOR
++            while remaining:
++                data = stream.read(min(remaining, 4*MIB))
++                require(data, "short partition read")
++                digest.update(data)
++                remaining -= len(data)
++            require(digest.hexdigest() == sha(src), f"{src.name} partition readback mismatch")
++    for index, (name, path) in enumerate(files.items()):
++        extracted = tmp / f"fat-readback-{index}"
++        run("mcopy", "-i", str(raw) + "@@" + str(BOOT_START * SECTOR), "::/" + name, extracted)
++        require(sha(extracted) == sha(path), f"{name} differs in final FAT")
++    for p in table["partitions"]:
++        p.pop("node", None)
++    table.pop("device", None)
++    return table
++
++
++def capacity(fat, root):
++    with fat.open("rb") as src:
++        boot = src.read(SECTOR)
++        sector_size, per_cluster, reserved, copies = struct.unpack_from("<HBHB", boot, 11)
++        sectors = struct.unpack_from("<I", boot, 32)[0]
++        fat_sectors = struct.unpack_from("<I", boot, 36)[0]
++        clusters = (sectors - reserved - copies * fat_sectors) // per_cluster
++        src.seek(reserved * sector_size + 8)
++        entries = src.read(clusters * 4)
++        free = sum((n & 0x0fffffff) == 0 for (n,) in struct.iter_unpack("<I", entries))
++    header = output("dumpe2fs", "-h", root).decode()
++    properties = dict(line.split(":", 1) for line in header.splitlines() if ":" in line)
++    total, free_ext, reserved_ext, block = [int(properties[k]) for k in (
++        "Block count", "Free blocks", "Reserved block count", "Block size")]
++    return {"fat_data_clusters": clusters, "fat_free_bytes": free * per_cluster * sector_size,
++            "rootfs_total_bytes": total * block, "rootfs_used_bytes": (total - free_ext) * block,
++            "rootfs_free_bytes": free_ext * block, "rootfs_reserved_bytes": reserved_ext * block,
++            "rootfs_nonroot_available_bytes": max(free_ext - reserved_ext, 0) * block}
++
++
++def package(mode, build_id, args):
++    require(re.fullmatch(r"\d{8}-\d{4}", build_id), "invalid build identifier")
++    epoch = datetime.datetime.strptime(build_id, "%Y%m%d-%H%M").replace(tzinfo=datetime.timezone.utc)
++    os.environ.update(TZ="UTC", LC_ALL="C", SOURCE_DATE_EPOCH=str(int(epoch.timestamp())))
++    work = REPO / "tmp" / ("rk1-" + build_id)
++    pack = work / "pack"
++    delivery = REPO / "deliverables/rk1-oe2203sp3-rt62" / build_id
++    local_mtools = pack / "tools/usr/bin"
++    if not shutil.which("mcopy") and (local_mtools / "mcopy").is_file():
++        os.environ["PATH"] = str(local_mtools) + os.pathsep + os.environ["PATH"]
++    files, release, modules = release_files(work, delivery, args)
++    pack.mkdir(exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix=".pack-", dir=pack) as scratch:
++        tmp = Path(scratch)
++        fat, files = make_fat(tmp, files, args)
++        if mode == "boot":
++            publish(fat, pack / "boot.img")
++            return
++        root = regular(work / "rootfs/rootfs.img")
++        raw, parts = make_disk(tmp, fat, root, build_id)
++        check_root(root, modules, release, fat, partitions(raw))
++        with tempfile.TemporaryDirectory(prefix=".rk1-package-", dir=delivery) as staging:
++            stage = Path(staging)
++            compressed = stage / FINAL
++            with compressed.open("xb") as out:
++                run("xz", "-3", "-T1", "-c", raw, stdout=out)
++            run("xz", "-t", compressed)
++            raw.unlink()
++            with raw.open("xb") as out:
++                run("xz", "-dc", compressed, stdout=out)
++            table = readback(tmp, raw, parts, files, fat, root)
++            manifest = {"build_id": build_id, "kernelrelease": release, "sector_bytes": SECTOR,
++                        "medium": "partition payloads; retain and separately qualify installed firmware",
++                        "logical_bytes": raw.stat().st_size, "compressed_bytes": compressed.stat().st_size,
++                        "gpt": table, "capacity": capacity(fat, root),
++                        "fat_files_sha256": {name: sha(p) for name, p in files.items()},
++                        "partition_sha256": {"1": sha(fat), "2": sha(root)}, "image_sha256": sha(compressed)}
++            metadata = stage / "image-layout.json"
++            metadata.write_text(json.dumps(manifest, indent=2) + "\n")
++            checksum = stage / "image.sha256"
++            checksum.write_text(manifest["image_sha256"] + "  " + FINAL + "\n")
++            run("sha256sum", "-c", checksum, cwd=stage)
++            (delivery / "boot").mkdir(exist_ok=True)
++            publish(fat, pack / "boot.img")
++            publish(metadata, delivery / "boot/image-layout.json")
++            publish(checksum, delivery / "boot/image.sha256")
++            publish(compressed, delivery / FINAL)
++            print(json.dumps(manifest, indent=2))
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("mode", choices=["boot", "image"])
++    parser.add_argument("build_id")
++    parser.add_argument("bootargs")
++    opts = parser.parse_args()
++    try:
++        package(opts.mode, opts.build_id, opts.bootargs)
++    except (ValueError, OSError, subprocess.CalledProcessError, zlib.error) as err:
++        sys.exit("RK1 packaging stopped: " + str(err))

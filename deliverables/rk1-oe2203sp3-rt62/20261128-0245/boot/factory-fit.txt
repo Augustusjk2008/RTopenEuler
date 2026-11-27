@@ -1,0 +1,79 @@
+FIT description: FIT Image with ATF/OP-TEE/U-Boot/MCU
+Created:         Mon Mar  3 12:32:46 2025
+ Image 0 (uboot)
+  Description:  U-Boot
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Standalone Program
+  Compression:  uncompressed
+  Data Size:    1325144 Bytes = 1294.09 KiB = 1.26 MiB
+  Architecture: AArch64
+  Load Address: 0x00200000
+  Entry Point:  unavailable
+  Hash algo:    sha256
+  Hash value:   3dd5dd44a8a394c6fec449249399e87b099753a50b3626afb1cf882c00d1eb30
+ Image 1 (atf-1)
+  Description:  ARM Trusted Firmware
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Firmware
+  Compression:  uncompressed
+  Data Size:    204220 Bytes = 199.43 KiB = 0.19 MiB
+  Architecture: AArch64
+  OS:           ARM Trusted Firmware
+  Load Address: 0x00040000
+  Hash algo:    sha256
+  Hash value:   a7d1d8d19101bafd813ff03c2321f6210b6df377f9dc6fb58b6d5ca31122c1ac
+ Image 2 (atf-2)
+  Description:  ARM Trusted Firmware
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Firmware
+  Compression:  uncompressed
+  Data Size:    36864 Bytes = 36.00 KiB = 0.04 MiB
+  Architecture: AArch64
+  OS:           ARM Trusted Firmware
+  Load Address: 0xff100000
+  Hash algo:    sha256
+  Hash value:   4b2065349bc028b70175cc0314f4f5ddf6f86034ab55cb4ac31667bd467b68e0
+ Image 3 (atf-3)
+  Description:  ARM Trusted Firmware
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Firmware
+  Compression:  uncompressed
+  Data Size:    24576 Bytes = 24.00 KiB = 0.02 MiB
+  Architecture: AArch64
+  OS:           ARM Trusted Firmware
+  Load Address: 0x000f0000
+  Hash algo:    sha256
+  Hash value:   aa71013e72d7ab4be264c1093b155ef06e65d0a263d552be25b13c8ddf285586
+ Image 4 (optee)
+  Description:  OP-TEE
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Firmware
+  Compression:  uncompressed
+  Data Size:    465312 Bytes = 454.41 KiB = 0.44 MiB
+  Architecture: AArch64
+  OS:           Unknown OS
+  Load Address: 0x08400000
+  Hash algo:    sha256
+  Hash value:   4b2d406bfcf3aaed41877fd2356ac694a808f6788e9ec2545742fd2911ef5d5d
+ Image 5 (fdt)
+  Description:  U-Boot dtb
+  Created:      Mon Mar  3 12:32:46 2025
+  Type:         Flat Device Tree
+  Compression:  uncompressed
+  Data Size:    8141 Bytes = 7.95 KiB = 0.01 MiB
+  Architecture: AArch64
+  Hash algo:    sha256
+  Hash value:   8ecccd16d2f12c4f5639c386e51f206eb679638495283d9297497ddfb0aae01a
+ Default Configuration: 'conf'
+ Configuration 0 (conf)
+  Description:  rk3588-evb
+  Kernel:       unavailable
+  Firmware:     atf-1
+  FDT:          fdt
+  Loadables:    uboot
+                atf-2
+                atf-3
+                optee
+  Sign algo:    sha256,rsa2048:dev
+  Sign value:   unavailable
+  Timestamp:    unavailable

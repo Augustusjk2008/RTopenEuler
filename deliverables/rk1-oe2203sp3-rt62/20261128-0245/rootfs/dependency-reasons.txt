@@ -1,0 +1,33 @@
+== libpng16.so.16()(64bit)
+slang-2.3.3-2.oe2203sp3.aarch64
+== libpython3.9.so.1.0()(64bit)
+python3-3.9.9-28.oe2203sp3.aarch64
+unbound-libs-1.13.2-8.oe2203sp3.aarch64
+python3-libcomps-0.1.19-1.oe2203sp3.aarch64
+python3-libdnf-0.69.0-6.oe2203sp3.aarch64
+python3-hawkey-0.69.0-6.oe2203sp3.aarch64
+== /usr/bin/python3
+crypto-policies-20200619-3.git781bbd4.oe2203sp3.noarch
+libpsl-0.21.1-5.oe2203sp3.aarch64
+python3-dnf-4.14.0-16.oe2203sp3.noarch
+== libgpgme.so.11()(64bit)
+gpgme-1.16.0-2.oe2203sp3.aarch64
+python3-gpgme-1.16.0-2.oe2203sp3.aarch64
+librepo-1.14.2-4.oe2203sp3.aarch64
+libdnf-0.69.0-6.oe2203sp3.aarch64
+python3-libdnf-0.69.0-6.oe2203sp3.aarch64
+python3-hawkey-0.69.0-6.oe2203sp3.aarch64
+== systemd
+device-mapper-1.02.181-13.oe2203sp3.aarch64
+dbus-common-1.12.20-10.oe2203sp3.noarch
+dbus-common-1.12.20-10.oe2203sp3.noarch
+dbus-common-1.12.20-10.oe2203sp3.noarch
+dbus-daemon-1.12.20-10.oe2203sp3.aarch64
+dbus-daemon-1.12.20-10.oe2203sp3.aarch64
+dbus-daemon-1.12.20-10.oe2203sp3.aarch64
+openssh-server-8.8p1-23.oe2203sp3.aarch64
+openssh-server-8.8p1-23.oe2203sp3.aarch64
+systemd-udev-249-63.oe2203sp3.aarch64
+systemd-udev-249-63.oe2203sp3.aarch64
+NetworkManager-1.32.12-19.oe2203sp3.aarch64
+NetworkManager-1.32.12-19.oe2203sp3.aarch64

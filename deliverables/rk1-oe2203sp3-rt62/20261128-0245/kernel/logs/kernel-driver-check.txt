@@ -1,0 +1,73 @@
+ARM64 Image header OK; bytes 27081216
+CONFIG_ARCH_SUPPORTS_RT=y
+CONFIG_PREEMPT_RT=y
+CONFIG_HIGH_RES_TIMERS=y
+CONFIG_IKCONFIG=y
+CONFIG_IKCONFIG_PROC=y
+CONFIG_PREEMPT_RCU=y
+CONFIG_IRQ_FORCED_THREADING=y
+CONFIG_RT_MUTEXES=y
+CONFIG_DEVTMPFS=y
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_MMC=y
+CONFIG_MMC_BLOCK=y
+CONFIG_MMC_SDHCI=y
+CONFIG_MMC_SDHCI_PLTFM=y
+CONFIG_MMC_SDHCI_OF_DWCMSHC=y
+CONFIG_EFI_PARTITION=y
+CONFIG_EXT4_FS=y
+CONFIG_SPI_ROCKCHIP=y
+CONFIG_MFD_RK806=y
+CONFIG_MFD_RK806_SPI=y
+CONFIG_REGULATOR_RK806=y
+CONFIG_PINCTRL_ROCKCHIP=y
+CONFIG_CLK_RK3588=y
+CONFIG_ROCKCHIP_PM_DOMAINS=y
+CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_CONSOLE=y
+CONFIG_SERIAL_8250_DW=y
+CONFIG_SERIAL_8250_DMA=y
+CONFIG_PL330_DMA=y
+CONFIG_I2C_RK3X=y
+CONFIG_STMMAC_ETH=y
+CONFIG_DWMAC_ROCKCHIP=y
+CONFIG_REALTEK_PHY=y
+CONFIG_USB_DWC3=y
+CONFIG_USB_DWC3_DUAL_ROLE=y
+CONFIG_USB_ROLE_SWITCH=y
+CONFIG_PHY_ROCKCHIP_INNO_USB2=y
+CONFIG_PHY_ROCKCHIP_USBDP=y
+CONFIG_USB_EHCI_HCD_PLATFORM=y
+CONFIG_USB_OHCI_HCD_PLATFORM=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_USBNET=y
+CONFIG_USB_NET_CDCETHER=y
+CONFIG_USB_NET_CDC_NCM=y
+CONFIG_USB_NET_RNDIS_HOST=y
+CONFIG_HZ=1000
+CONFIG_SERIAL_8250_NR_UARTS=10
+CONFIG_SERIAL_8250_RUNTIME_UARTS=10
+# CONFIG_VIRTUALIZATION is not set
+CONFIG_SPI_SPIDEV=m
+CONFIG_USB_VIDEO_CLASS=m
+Image literal rockchip,rk3588-dwcmshc 0xec9798
+Image literal rockchip,rk806 0xe60530
+Image literal rk806-regulator 0xe487e0
+Image literal rockchip,rk3588-pinctrl 0xe2ca20
+Image literal rockchip,rk3588-cru 0xe39228
+Image literal rockchip,rk3588-power-controller 0xe3b160
+Image literal rockchip,rk3588-gmac 0xe7dba0
+Image literal rockchip,rk3588-usb2phy 0xe1b8b8
+Image literal rockchip,rk3588-usbdp-phy 0xe2ab70
+Image literal snps,dw-apb-uart 0xe54588
+ffffffc010ec95c8 d sdhci_dwcmshc_dt_ids
+ffffffc010ec98e8 d rk3588_drvdata
+ffffffc010e604f0 d rk806_spi_of_match_table
+ffffffc0118e84b8 d rk806_regulator_driver
+ffffffc010e54548 d dw8250_of_match
+ffffffc011906340 d rockchip_spi_driver
+ffffffc01191e4f0 d rk3x_i2c_driver
+ffffffc0111ca874 t rk3588_clk_init
+ffffffc010d40090 T preempt_schedule_lock
+ffffffc010d438e4 T rt_spin_lock
+embedded config exact-match; 22 ELF/AArch64 ordered modules with release and preempt_rt vermagic in modules-vermagic.tsv; module indices present

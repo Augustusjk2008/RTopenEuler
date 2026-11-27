@@ -1,0 +1,8 @@
+PASS git apply --check and byte comparison of six reconstructed files against working sources.
+Base SBC: 521f1ae01de979bf4c18d577be2c18cd1f2e9824 + frozen sbc-before.patch + frozen evb7-openEuler.conf
+scripts/build.sh
+scripts/build_boot.sh
+scripts/build_u-boot.sh
+scripts/gen_image.sh
+scripts/boards/evb7-openEuler.conf
+scripts/rk1_pack.py

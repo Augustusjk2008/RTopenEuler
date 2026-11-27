@@ -1,0 +1,4 @@
+tree	branch	commit	source
+workspace	master	70010fe03604b285ce76f123eccd84e0b4780052	(local)
+bsp	openEuler-22.03-LTS-RK3588	2d3fca5f358ac25dcb6a951d551e0d7625ae76f8	https://atomgit.com/openeuler/rockchip-kernel.git
+sbc	master	521f1ae01de979bf4c18d577be2c18cd1f2e9824	https://atomgit.com/openeuler/SBC-sig.git

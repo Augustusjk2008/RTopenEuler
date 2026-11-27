@@ -1,0 +1,5 @@
+81fc10ee55b4916c744b66bd0e2344ee9bdf1a02d14e17dd879968252c53b1c2  board-input/evb7/rk3588-sylixos-update.img
+332b12a541eafd9ba8082dbb80f0d40a63ba687b0cbae21e5a5cb73b78dd4938  openeuler-sbc-sig/scripts/build/rootfs.img
+e4af9a627c4b0df8b4f1ed2360d2efee6783e447f4f51b5b947021865d44bc9c  openeuler-sbc-sig/scripts/build/evb7-openEuler-boot/Image
+24af2f7a62b7dbdb36134b14a0769d10d32502d707e11b196505810aaa76ed7b  openeuler-sbc-sig/scripts/build/evb7-openEuler-boot/initrd.img
+f3ffe4be977143990ff40bc1e9ecb63a43e7ec986892142540270dabc796137f  openeuler-sbc-sig/scripts/build/evb7-openEuler-boot/rk3588-evb7-openEuler.dtb

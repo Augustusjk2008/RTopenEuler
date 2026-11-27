@@ -1,0 +1,21 @@
+471 num:2, 472 num:1, loader num:3
+entry num: 6
+entry: t=1, name=UsbHead, off=444, size=2048
+unpacking entry (UsbHead)
+entry: t=1, name=rk3588_ddr_lp4_2112M, off=2492, size=73728
+unpacking entry (rk3588_ddr_lp4_2112M)
+entry: t=2, name=rk3588_usbplug_v1, off=76220, size=90112
+unpacking entry (rk3588_usbplug_v1)
+entry: t=4, name=FlashHead, off=166332, size=2048
+unpacking entry (FlashHead)
+entry: t=4, name=FlashData, off=168380, size=73728
+unpacking entry (FlashData)
+entry: t=4, name=FlashBoot, off=242108, size=229376
+unpacking entry (FlashBoot)
+done
+db8df2c9e61688c3ef1cd7440f77f57dec512f6c1ed473542d68a1d9046e0082  ./rk3588_ddr_lp4_2112M
+df8d63124747be356b38b5e5cac6579eaf06e35956f78d07f0065659989a9e3b  ./FlashBoot
+456d1a6d391e52dbf2869e7a596e950fe08401d8967995f5c16d23c5263a2e4c  ./rk3588_usbplug_v1
+c56db21a820b99c62cb6863ee2cd6151f6c96171be64ea8c15d2f4e54bce692d  ./FlashData
+fff4b250d4cb9e684ade31872e8c8d5e11a2aeea7d46e3052fa4f385a6e8946e  ./FlashHead
+f46aa6d1ee1aca98c0fa65128add9b69992c930e8e30b6114e8961ff07b48236  ./UsbHead

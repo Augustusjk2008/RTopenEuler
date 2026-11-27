@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+
+#include "rk3588-evb7-openEuler.dtsi"
+#include "rk3588-linux.dtsi"
+
+/* The RK1 eMMC is mmc0. The SBC image layout puts the ext4 root on partition 2. */
+&chosen {
+	stdout-path = "serial0:1500000n8";
+	bootargs = "console=ttyS0,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
+};
+
+&fiq_debugger {
+	status = "disabled";
+};
+
+/ {
+	model = "RK3588 EVB7 RK1 openEuler";
+	compatible = "rockchip,rk3588-evb7", "rockchip,rk3588";
+};

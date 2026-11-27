@@ -1,0 +1,6 @@
+46ce460d2be20f8d09d1b7f888b5e4082f656ec0145d4fad6014ddf839a77703  openeuler-sbc-sig/scripts/build.sh
+12dd32d429faf7106b73b9c208f080dc3ab997c9644c6a739350b48095a946df  openeuler-sbc-sig/scripts/build_boot.sh
+eeb069b8cfeefa04eab19ca046a8255aedc6d56b210faf91ba26c16c045edae7  openeuler-sbc-sig/scripts/build_u-boot.sh
+bd78003a0ae5fb1165967d565973882c76860dfcaac3363f7bd11a1537f36e1d  openeuler-sbc-sig/scripts/gen_image.sh
+0628cce514ec3bce8a52feddc905e247482a3a6c0e28be80ce2928187084fffb  openeuler-sbc-sig/scripts/rk1_pack.py
+ff048b2e6eadca1829af7748abfff2e0658cef27629535bff464fbe43880eaf9  openeuler-sbc-sig/scripts/boards/evb7-openEuler.conf

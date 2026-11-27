@@ -1,0 +1,4 @@
+run_id	task_id	role	status
+clr_f42f56beb5a6	clt_557942f1a81b	内核与实时移植	completed
+clr_f42f56beb5a6	clt_db1c846f6631	AArch64 根文件系统	completed
+clr_f42f56beb5a6	clt_586cfb689798	eMMC 引导与打包	completed

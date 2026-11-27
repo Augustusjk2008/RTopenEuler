@@ -1,0 +1,111 @@
+Sheet1 单元格	信号	球位	核心板图页	图纸 GPIO 或专用信号	DTB 节点	复用与接线	IOMUX 功能值	驱动	实物端	验收项	实测结果
+B2	GMAC0_RXD0	AD32	6	GPIO2_C1	/ethernet@fe1b0000	&gmac0 / gmac0_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B3	GMAC0_RXD1	AD31	6	GPIO2_C2	/ethernet@fe1b0000	&gmac0 / gmac0_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B4	GMAC0_RXD2	AC32	6	GPIO2_A6	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B5	GMAC0_RXD3	AC31	6	GPIO2_A7	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B6	GMAC0_TXD0	AD33	6	GPIO2_B6	/ethernet@fe1b0000	&gmac0 / gmac0_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B7	GMAC0_TXD1	AD34	6	GPIO2_B7	/ethernet@fe1b0000	&gmac0 / gmac0_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B8	GMAC0_TXD2	AC33	6	GPIO2_B1	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B9	GMAC0_TXD3	AC34	6	GPIO2_B2	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B10	GMAC0_RXDV_CRS	AE31	6	GPIO4_C2	/ethernet@fe1b0000	&gmac0 / gmac0_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B11	GMAC0_RXCLK	AE32	6	GPIO2_B0	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_clk	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B12	GMAC0_TXEN	AE34	6	GPIO2_C0	/ethernet@fe1b0000	&gmac0 / gmac0_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B13	GMAC0_TXCLK	AE33	6	GPIO2_B3	/ethernet@fe1b0000	&gmac0 / gmac0_rgmii_clk	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B14	GMAC0_MDIO	AB33	6	GPIO4_C5	/ethernet@fe1b0000	&gmac0 / gmac0_miim	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B15	GMAC0_MDC	AB34	6	GPIO4_C4	/ethernet@fe1b0000	&gmac0 / gmac0_miim	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B16	GMAC0_MCLKINOUT	AF34	6	GPIO4_C3	/ethernet@fe1b0000	&gmac0 / gmac0_clkinout	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B17	GMAC0_RSTn	AJ24	10	GPIO3_C7	/ethernet@fe1b0000/mdio/ethernet-phy@1	&gmac0 / PHY 复位 GPIO3_C7 低有效	GPIO active-low	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → RK2	GMAC0	待实测
+B18	GMAC1_RXD0	AG29	10	GPIO3_A7	/ethernet@fe1c0000	&gmac1 / gmac1_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B19	GMAC1_RXD1	AG28	10	GPIO3_B0	/ethernet@fe1c0000	&gmac1 / gmac1_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B20	GMAC1_RXD2	AD27	10	GPIO3_A2	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B21	GMAC1_RXD3	AE27	10	GPIO3_A3	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B22	GMAC1_TXD0	AC28	10	GPIO3_B3	/ethernet@fe1c0000	&gmac1 / gmac1_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B23	GMAC1_TXD1	AC29	10	GPIO3_B4	/ethernet@fe1c0000	&gmac1 / gmac1_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B24	GMAC1_TXD2	AA29	10	GPIO3_A0	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B25	GMAC1_TXD3	AA30	10	GPIO3_A1	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_bus	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B26	GMAC1_RXDV_CRS	AH29	10	GPIO3_B1	/ethernet@fe1c0000	&gmac1 / gmac1_rx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B27	GMAC1_RXCLK	AH30	10	GPIO3_A5	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_clk	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B28	GMAC1_TXEN	AD29	10	GPIO3_B5	/ethernet@fe1c0000	&gmac1 / gmac1_tx_bus2	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B29	GMAC1_TXCLK	AD28	10	GPIO3_A4	/ethernet@fe1c0000	&gmac1 / gmac1_rgmii_clk	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B30	GMAC1_MDIO	Y30	10	GPIO3_C3	/ethernet@fe1c0000	&gmac1 / gmac1_miim	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B31	GMAC1_MDC	Y31	10	GPIO3_C2	/ethernet@fe1c0000	&gmac1 / gmac1_miim	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B32	GMAC1_MCLKINOUT	AE29	10	GPIO3_B6	/ethernet@fe1c0000	&gmac1 / gmac1_clkinout	1	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+B33	GMAC1_RSTn	AA28	10	GPIO3_B7	/ethernet@fe1c0000/mdio/ethernet-phy@1	&gmac1 / PHY 复位 GPIO3_B7 低有效	GPIO active-low	dwmac-rk / stmmac / Realtek PHY	RTL8211FI → NET1	NET1	待实测
+C34	UART0_TX_M2	AL29	10	GPIO4_A3	/serial@fd890000	&uart0 / uart0m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART0	待实测
+C35	UART0_RX_M2	AL28	10	GPIO4_A4	/serial@fd890000	&uart0 / uart0m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART0	待实测
+C36	UART1_TX_M1	E26	10	GPIO1_B6	/serial@feb40000	&uart1 / uart1m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART1	待实测
+C37	UART1_RX_M1	E27	10	GPIO1_B7	/serial@feb40000	&uart1 / uart1m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART1	待实测
+C38	UART2_TX_M0	P29	2	GPIO0_B5	/serial@feb50000	&uart2 / uart2m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART2	待实测
+C39	UART2_RX_M0	R29	2	GPIO0_B6	/serial@feb50000	&uart2 / uart2m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART2	待实测
+C40	UART3_TX_M2	AK27	10	GPIO4_A5	/serial@feb60000	&uart3 / uart3m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART3	待实测
+C41	UART3_RX_M2	AL27	10	GPIO4_A6	/serial@feb60000	&uart3 / uart3m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART3	待实测
+C42	UART4_TX_M1	AG23	10	GPIO3_D1	/serial@feb70000	&uart4 / uart4m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART4	待实测
+C43	UART4_RX_M1	AH24	10	GPIO3_D0	/serial@feb70000	&uart4 / uart4m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART4	待实测
+C44	UART5_TX_M1	AH26	10	GPIO3_C4	/serial@feb80000	&uart5 / uart5m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART5	待实测
+C45	UART5_RX_M1	AH25	10	GPIO3_C5	/serial@feb80000	&uart5 / uart5m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART5	待实测
+C46	UART6_TX_M1	A25	10	GPIO1_A1	/serial@feb90000	&uart6 / uart6m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART6	待实测
+C47	UART6_RX_M1	A24	10	GPIO1_A0	/serial@feb90000	&uart6 / uart6m1_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART6	待实测
+C48	UART7_TX_M0	AB30	6	GPIO2_B5	/serial@feba0000	&uart7 / uart7m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART7	待实测
+C49	UART7_RX_M0	AB31	6	GPIO2_B4	/serial@feba0000	&uart7 / uart7m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART7	待实测
+C50	UART8_TX_M0	AK26	10	GPIO4_B0	/serial@febb0000	&uart8 / uart8m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART8	待实测
+C51	UART8_RX_M0	AL24	10	GPIO4_B1	/serial@febb0000	&uart8 / uart8m0_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART8	待实测
+C52	UART9_TX_M2	AB28	10	GPIO3_D5	/serial@febc0000	&uart9 / uart9m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART9	待实测
+C53	UART9_RX_M2	AA27	10	GPIO3_D4	/serial@febc0000	&uart9 / uart9m2_xfer	10	8250_dw	FPGA 透传；针脚待登记	UART9	待实测
+D54	SPI0_CLK_M2	D27	10	GPIO1_B3	/spi@feb00000	&spi0 / spi0m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI0-CS0/CS1	待实测
+D55	SPI0_MOSI_M2	D26	10	GPIO1_B2	/spi@feb00000	&spi0 / spi0m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI0-CS0/CS1	待实测
+D56	SPI0_MISO_M2	D25	10	GPIO1_B1	/spi@feb00000	&spi0 / spi0m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI0-CS0/CS1	待实测
+D57	SPI0_CS0_M2	E24	10	GPIO1_B4	/spi@feb00000	&spi0 / spi0m2_cs0	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI0-CS0	待实测
+D58	SPI0_CS1_M2	E25	10	GPIO1_B5	/spi@feb00000	&spi0 / spi0m2_cs1	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI0-CS1	待实测
+D59	SPI1_CLK_M2	F28	6	GPIO1_D2	/spi@feb10000	&spi1 / spi1m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI1-CS0/CS1	待实测
+D60	SPI1_MOSI_M2	F27	6	GPIO1_D1	/spi@feb10000	&spi1 / spi1m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI1-CS0/CS1	待实测
+D61	SPI1_MISO_M2	F26	6	GPIO1_D0	/spi@feb10000	&spi1 / spi1m2_pins	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI1-CS0/CS1	待实测
+D62	SPI1_CS0_M2	E28	6	GPIO1_D3	/spi@feb10000	&spi1 / spi1m2_cs0	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI1-CS0	待实测
+D63	SPI1_CS1_M2	G26	6	GPIO1_D5	/spi@feb10000	&spi1 / spi1m2_cs1	8	spi-rockchip	FPGA / 实装设备或已知夹具	SPI1-CS1	待实测
+E64	I2C2_SCL_M3	D30	6	GPIO1_C5	/i2c@feaa0000	&i2c2 / i2c2m3_xfer	9	i2c-rk3x	器件/夹具待登记	I2C2	待实测
+E65	I2C2_SDA_M3	E30	6	GPIO1_C4	/i2c@feaa0000	&i2c2 / i2c2m3_xfer	9	i2c-rk3x	器件/夹具待登记	I2C2	待实测
+E66	I2C3_SCL_M0	G27	6	GPIO1_C1	/i2c@feab0000	&i2c3 / i2c3m0_xfer	9	i2c-rk3x	器件/夹具待登记	I2C3	待实测
+E67	I2C3_SDA_M0	G29	6	GPIO1_C0	/i2c@feab0000	&i2c3 / i2c3m0_xfer	9	i2c-rk3x	器件/夹具待登记	I2C3	待实测
+E68	I2C4_SDA_M4	D29	6	GPIO1_C6	/i2c@feac0000	&i2c4 / i2c4m4_xfer	9	i2c-rk3x	U24 → 器件/夹具	I2C4	待实测
+E69	I2C4_SCL_M4	E29	6	GPIO1_C7	/i2c@feac0000	&i2c4 / i2c4m4_xfer	9	i2c-rk3x	U24 → 器件/夹具	I2C4	待实测
+E70	I2C6_SDA_M1	F30	6	GPIO1_C2	/i2c@fec80000	&i2c6 / i2c6m1_xfer	9	i2c-rk3x	器件/夹具待登记	I2C6	待实测
+E71	I2C6_SCL_M1	E31	6	GPIO1_C3	/i2c@fec80000	&i2c6 / i2c6m1_xfer	9	i2c-rk3x	器件/夹具待登记	I2C6	待实测
+H76	eMMC_D0	Y33	4	GPIO2_D0	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H77	eMMC_D1	W33	4	GPIO2_D1	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H78	eMMC_D2	V32	4	GPIO2_D2	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H79	eMMC_D3	AA33	4	GPIO2_D3	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H80	eMMC_D4	Y32	4	GPIO2_D4	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H81	eMMC_D5	AA32	4	GPIO2_D5	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H82	eMMC_D6	W32	4	GPIO2_D6	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H83	eMMC_D7	V33	4	GPIO2_D7	/mmc@fe2e0000	&sdhci / emmc_bus8	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H84	eMMC_CMD	W34	4	GPIO2_A0	/mmc@fe2e0000	&sdhci / emmc_cmd	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H85	eMMC_CLKOUT	V34	4	GPIO2_A1	/mmc@fe2e0000	&sdhci / emmc_clk	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H86	eMMC_DATA_STROBE	Y34	4	GPIO2_A2	/mmc@fe2e0000	&sdhci / emmc_data_strobe	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+H87	eMMC_RSTn	AA34	4	GPIO2_A3	/mmc@fe2e0000	&sdhci / emmc_rstnout	1	sdhci-of-dwcmshc / RK806	核心板 8 位 eMMC	eMMC	待实测
+L129	TYPEC0_OTG_DP	AL12	5	TYPEC0_OTG_DP	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / u2phy0_otg		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L130	TYPEC0_OTG_DM	AM12	5	TYPEC0_OTG_DM	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / u2phy0_otg		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L131	TYPEC0_SBU1	AL15	5	TYPEC0_SBU1	/usbdrd3_0/usb@fc000000	Type-C0 SBU 辅助线（DP 未纳入数据口验收）		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	辅助线已对图；DP 不在验收范围
+L132	TYPEC0_SBU2	AM15	5	TYPEC0_SBU2	/usbdrd3_0/usb@fc000000	Type-C0 SBU 辅助线（DP 未纳入数据口验收）		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	辅助线已对图；DP 不在验收范围
+L133	TYPEC0_SSTX1P	AP14	5	TYPEC0_SSTX1P	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L134	TYPEC0_SSTX1N	AN14	5	TYPEC0_SSTX1N	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L135	TYPEC0_SSRX1P	AN13	5	TYPEC0_SSRX1P	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L136	TYPEC0_SSRX1N	AP13	5	TYPEC0_SSRX1N	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L137	TYPEC0_SSTX2P	AP16	5	TYPEC0_SSTX2P	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L138	TYPEC0_SSTX2N	AN16	5	TYPEC0_SSTX2N	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L139	TYPEC0_SSRX2P	AN15	5	TYPEC0_SSRX2P	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L140	TYPEC0_SSRX2N	AP15	5	TYPEC0_SSRX2N	/usbdrd3_0/usb@fc000000	&usbdrd_dwc3_0 / usbdp_phy0_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C0；含升级口	USB0	待实测
+L141	TYPEC1_OTG_DP	AK9	5	TYPEC1_OTG_DP	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / u2phy1_otg		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L142	TYPEC1_OTG_DM	AL9	5	TYPEC1_OTG_DM	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / u2phy1_otg		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L143	TYPEC1_SBU1	AL10	5	TYPEC1_SBU1	/usbdrd3_1/usb@fc400000	Type-C1 SBU 辅助线（DP 未纳入数据口验收）		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	辅助线已对图；DP 不在验收范围
+L144	TYPEC1_SBU2	AM10	5	TYPEC1_SBU2	/usbdrd3_1/usb@fc400000	Type-C1 SBU 辅助线（DP 未纳入数据口验收）		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	辅助线已对图；DP 不在验收范围
+L145	TYPEC1_SSTX1P	AP9	5	TYPEC1_SSTX1P	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L146	TYPEC1_SSTX1N	AN9	5	TYPEC1_SSTX1N	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L147	TYPEC1_SSRX1P	AN8	5	TYPEC1_SSRX1P	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L148	TYPEC1_SSRX1N	AP8	5	TYPEC1_SSRX1N	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L149	TYPEC1_SSTX2P	AP11	5	TYPEC1_SSTX2P	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L150	TYPEC1_SSTX2N	AN11	5	TYPEC1_SSTX2N	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L151	TYPEC1_SSRX2P	AN10	5	TYPEC1_SSRX2P	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L152	TYPEC1_SSRX2N	AP10	5	TYPEC1_SSRX2N	/usbdrd3_1/usb@fc400000	&usbdrd_dwc3_1 / usbdp_phy1_u3		dwc3 / USB2 PHY / USBDP PHY	Type-C1；J194 仅 D+/D−，SS 出口待登记	USB1	待实测
+L153	USB20_HOST0_DP	AK6	5	USB20_HOST0_DP	/usb@fc800000 + /usb@fc840000	&usb_host0_ehci/ohci / u2phy2_host / U8 / NET2		ehci-platform / ohci-platform / USB 网卡按枚举模式	U8 CH397A → NET2	NET2	待实测
+L154	USB20_HOST0_DM	AL6	5	USB20_HOST0_DM	/usb@fc800000 + /usb@fc840000	&usb_host0_ehci/ohci / u2phy2_host / U8 / NET2		ehci-platform / ohci-platform / USB 网卡按枚举模式	U8 CH397A → NET2	NET2	待实测
+L155	USB20_HOST1_DP	AL7	5	USB20_HOST1_DP	/usb@fc880000 + /usb@fc8c0000	&usb_host1_ehci/ohci / u2phy3_host / U9 / NET3		ehci-platform / ohci-platform / USB 网卡按枚举模式	U9 CH397A → NET3	NET3	待实测
+L156	USB20_HOST1_DM	AM7	5	USB20_HOST1_DM	/usb@fc880000 + /usb@fc8c0000	&usb_host1_ehci/ohci / u2phy3_host / U9 / NET3		ehci-platform / ohci-platform / USB 网卡按枚举模式	U9 CH397A → NET3	NET3	待实测

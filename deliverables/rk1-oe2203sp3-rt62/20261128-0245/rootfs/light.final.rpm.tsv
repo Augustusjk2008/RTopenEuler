@@ -1,0 +1,170 @@
+NetworkManager	1	1.32.12	19.oe2203sp3	aarch64	7992405	GPLv2+
+NetworkManager-libnm	1	1.32.12	19.oe2203sp3	aarch64	9298788	GPLv2+
+acl	0	2.3.1	2.oe2203sp3	aarch64	309928	GPLv2+
+attr	0	2.5.1	4.oe2203sp3	aarch64	371076	GPLv2+ AND LGPLv2+
+audit-libs	1	3.0.1	11.oe2203sp3	aarch64	332537	LGPLv2+
+basesystem	0	12	3.oe2203sp3	noarch	0	Public Domain
+bash	0	5.1.8	12.oe2203sp3	aarch64	6406287	GPLv3
+bc	0	1.07.1	12.oe2203sp3	aarch64	301031	GPLv2+
+brotli	0	1.0.9	3.oe2203sp3	aarch64	1517632	MIT
+bzip2	0	1.0.8	6.oe2203sp3	aarch64	578367	BSD
+ca-certificates	0	2023.2.60	2.oe2203sp3	noarch	1047061	Public Domain
+chkconfig	0	1.21	1.oe2203sp3	aarch64	940271	GPLv2
+coreutils	0	9.0	12.oe2203sp3	aarch64	19923896	GPLv3+
+cracklib	0	2.9.8	2.oe2203sp3	aarch64	9973840	LGPLv2+
+crontabs	0	1.11	23.oe2203sp3	noarch	20464	Pubilc Domain and GPLv2+
+crypto-policies	0	20200619	3.git781bbd4.oe2203sp3	noarch	193085	LGPLv2+
+cryptsetup	0	2.4.1	5.oe2203sp3	aarch64	2965322	GPLv2+ and CC0-1.0 and LGPLv2+
+curl	0	7.79.1	25.oe2203sp3	aarch64	280882	MIT
+cyrus-sasl-lib	0	2.1.28	1.oe2203sp3	aarch64	405967	BSD with advertising
+dbus	1	1.12.20	10.oe2203sp3	aarch64	166085	AFLv3.0 or GPLv2+
+dbus-common	1	1.12.20	10.oe2203sp3	noarch	11438	AFLv3.0 or GPLv2+
+dbus-daemon	1	1.12.20	10.oe2203sp3	aarch64	705756	AFLv3.0 or GPLv2+
+dbus-libs	1	1.12.20	10.oe2203sp3	aarch64	424965	AFLv3.0 or GPLv2+
+dbus-tools	1	1.12.20	10.oe2203sp3	aarch64	271615	AFLv3.0 or GPLv2+
+device-mapper	8	1.02.181	13.oe2203sp3	aarch64	752198	LGPLv2
+dnf	0	4.14.0	16.oe2203sp3	noarch	1398	GPL-2.0-or-later AND GPL-1.0-only
+dnf-data	0	4.14.0	16.oe2203sp3	noarch	28008	GPL-2.0-or-later AND GPL-1.0-only
+dosfstools	0	4.2	2.oe2203sp3	aarch64	506363	GPLv3+
+e2fsprogs	0	1.46.4	24.oe2203sp3	aarch64	5778403	GPLv2+ and LGPLv2 and MIT
+elfutils	0	0.185	18.oe2203sp3	aarch64	3732447	GPLv3+ and (GPLv2+ or LGPLv3+)
+ethtool	2	5.15	6.oe2203sp3	aarch64	636160	GPLv2
+expat	0	2.4.1	8.oe2203sp3	aarch64	268101	MIT
+file-libs	0	5.41	3.oe2203sp3	aarch64	8828595	BSD
+filesystem	0	3.16	5.oe2203sp3	aarch64	106	Public Domain
+findutils	2	4.8.0	4.oe2203sp3	aarch64	1651025	GPLv3+
+fuse	0	2.9.9	11.oe2203sp3	aarch64	678269	GPL+ and LGPLv2+
+fuse-common	0	3.10.5	6.oe2203sp3	aarch64	694	GPL+
+gawk	0	5.1.1	5.oe2203sp3	aarch64	1748924	GPLv3+ and GPLv2+ and LGPLv2+ and BSD
+gdbm	1	1.22	11.oe2203sp3	aarch64	797706	GPLv3+
+glib2	0	2.72.2	12.oe2203sp3	aarch64	14180887	LGPLv2+
+glibc	0	2.34	143.oe2203sp3	aarch64	24145915	LGPLv2+ and LGPLv2+ with exceptions and GPLv2+ and GPLv2+ with exceptions and BSD and Inner-Net and ISC and Public Domain and GFDL
+glibc-common	0	2.34	143.oe2203sp3	aarch64	20451608	LGPLv2+ and LGPLv2+ with exceptions and GPLv2+ and GPLv2+ with exceptions and BSD and Inner-Net and ISC and Public Domain and GFDL
+gmp	1	6.2.1	3.oe2203sp3	aarch64	666583	LGPLv3 and GPLv2
+gnupg2	0	2.2.32	5.oe2203sp3	aarch64	10319303	GPLv3+
+gnutls	0	3.7.2	10.oe2203sp3	aarch64	2934332	LGPLv2.1+ and GPLv3+
+gpg-pubkey	0	b675600b	63913a47	(none)	0	pubkey
+gpgme	0	1.16.0	2.oe2203sp3	aarch64	1096889	GPLv2+ and LGPLv2+
+grep	0	3.7	9.oe2203sp3	aarch64	986016	GPLv3+
+gzip	0	1.12	1.oe2203sp3	aarch64	330472	GPLv3
+ima-evm-utils-libs	0	1.3.2	9.oe2203sp3	aarch64	67913	GPLv2
+info	0	6.8	4.oe2203sp3	aarch64	521131	GPLv3+
+iproute	1	5.15.0	17.oe2203sp3	aarch64	3399329	GPLv2+ and Public Domain
+iptables-libs	0	1.8.7	14.oe2203sp3	aarch64	7496848	GPLv2 and Artistic Licence 2.0 and ISC
+iputils	0	20221126	4.oe2203sp3	aarch64	715348	BSD and GPLv2+
+jansson	0	2.14	3.oe2203sp3	aarch64	69102	MIT
+json-c	0	0.16	4.oe2203sp3	aarch64	72642	MIT
+keyutils-libs	0	1.6.3	4.oe2203sp3	aarch64	94333	GPLv2+ and LGPLv2+
+kmod	0	29	8.oe2203sp3	aarch64	237303	GPLv2+ and LGPLv2+
+kmod-libs	0	29	8.oe2203sp3	aarch64	159957	LGPLv2+
+krb5-libs	0	1.19.2	11.oe2203sp3	aarch64	2392678	MIT
+libacl	0	2.3.1	2.oe2203sp3	aarch64	67896	LGPLv2+
+libarchive	0	3.5.2	6.oe2203sp3	aarch64	857451	BSD
+libargon2	0	20190702	3.oe2203sp3	aarch64	85658	Public Domain or ASL 2.0
+libassuan	0	2.5.5	3.oe2203sp3	aarch64	197309	LGPLv2+ and GPLv3+
+libblkid	0	2.37.2	23.oe2203sp3	aarch64	397024	LGPLv2+
+libbpf	2	0.8.1	11.oe2203sp3	aarch64	396179	LGPLv2 or BSD
+libcap	0	2.61	6.oe2203sp3	aarch64	500436	GPLv2
+libcap-ng	0	0.8.3	1.oe2203sp3	aarch64	451569	LGPLv2+ and GPLv2+
+libcomps	0	0.1.19	1.oe2203sp3	aarch64	223278	GPLv2+
+libcurl	0	7.79.1	25.oe2203sp3	aarch64	665469	MIT
+libdnf	0	0.69.0	6.oe2203sp3	aarch64	2310958	LGPLv2+
+libev	0	4.33	4.oe2203sp3	aarch64	105017	BSD or GPLv2+
+libevent	0	2.1.12	7.oe2203sp3	aarch64	1117221	BSD
+libfdisk	0	2.37.2	23.oe2203sp3	aarch64	496610	LGPLv2+
+libffi	0	3.4.2	8.oe2203sp3	aarch64	69135	MIT
+libgcc	0	10.3.1	49.oe2203sp3	aarch64	224201	GPLv3+ and GPLv3+ with exceptions and GPLv2+ with exceptions and LGPLv2+ and BSD
+libgcrypt	0	1.10.2	1.oe2203sp3	aarch64	1115673	LGPLv2+
+libgomp	0	10.3.1	49.oe2203sp3	aarch64	385023	GPLv3+ and GPLv3+ with exceptions and GPLv2+ with exceptions and LGPLv2+ and BSD
+libgpg-error	0	1.46	1.oe2203sp3	aarch64	1180567	LGPLv2+
+libidn2	0	2.3.2	3.oe2203sp3	aarch64	362630	(GPLv2+ or LGPLv3+) and GPLv3+
+libksba	0	1.6.4	1.oe2203sp3	aarch64	397934	(LGPL-3.0+ or GPL-2.0+) and GPL-3.0+ and MIT
+libmnl	0	1.0.5	2.oe2203sp3	aarch64	95698	LGPL-2.1-or-later
+libmodulemd	0	2.13.0	3.oe2203sp3	aarch64	662924	MIT
+libmount	0	2.37.2	23.oe2203sp3	aarch64	488732	LGPLv2+
+libndp	0	1.8	2.oe2203sp3	aarch64	162687	LGPLv2+
+libnetfilter_conntrack	0	1.0.8	6.oe2203sp3	aarch64	150945	GPLv2+
+libnfnetlink	0	1.0.1	17.oe2203sp3	aarch64	85229	GPLv2+
+libnghttp2	0	1.46.0	5.oe2203sp3	aarch64	200187	MIT
+libnsl2	0	2.0.0	5.oe2203sp3	aarch64	94469	BSD and LGPLv2+
+libpcap	14	1.10.3	1.oe2203sp3	aarch64	331211	BSD with advertising
+libpng	2	1.6.38	2.oe2203sp3	aarch64	269836	zlib
+libpsl	0	0.21.1	5.oe2203sp3	aarch64	226177	MIT
+libpwquality	0	1.4.5	1.oe2203sp3	aarch64	607581	BSD or GPLv2+
+librepo	0	1.14.2	4.oe2203sp3	aarch64	230293	LGPLv2+
+libreport-filesystem	0	2.15.2	4.oe2203sp3	noarch	0	GPLv2+
+libseccomp	0	2.5.3	5.oe2203sp3	aarch64	160357	LGPLv2
+libselinux	0	3.3	5.oe2203sp3	aarch64	1354816	Public Domain
+libsemanage	0	3.3	5.oe2203sp3	aarch64	295334	LGPLv2+
+libsepol	0	3.3	5.oe2203sp3	aarch64	815530	LGPLv2+
+libsigsegv	0	2.14	1.oe2203sp3	aarch64	178362	GPLv2+
+libsmartcols	0	2.37.2	23.oe2203sp3	aarch64	291578	LGPLv2+
+libsolv	0	0.7.22	2.oe2203sp3	aarch64	866602	BSD
+libssh	0	0.9.6	7.oe2203sp3	aarch64	493338	LGPLv2+
+libstdc++	0	10.3.1	49.oe2203sp3	aarch64	2085808	GPLv3+ and GPLv3+ with exceptions and GPLv2+ with exceptions and LGPLv2+ and BSD
+libtasn1	0	4.19.0	1.oe2203sp3	aarch64	428113	GPLv3+ and LGPLv2+
+libtirpc	0	1.3.2	4.oe2203sp3	aarch64	202258	SISSL and BSD
+libunistring	0	1.0	3.oe2203sp3	aarch64	1815254	GPLV2+ or LGPLv3+
+libuser	0	0.63	5.oe2203sp3	aarch64	2559037	LGPLv2+
+libutempter	0	1.2.1	3.oe2203sp3	aarch64	162961	LGPLv2+
+libuuid	0	2.37.2	23.oe2203sp3	aarch64	69628	BSD
+libverto	0	0.3.2	3.oe2203sp3	aarch64	273345	MIT
+libxcrypt	0	4.4.26	5.oe2203sp3	aarch64	332675	LGPLv2+ and BSD and Public Domain
+libxml2	0	2.9.14	9.oe2203sp3	aarch64	5052957	MIT
+libyaml	0	0.2.5	5.oe2203sp3	aarch64	135610	MIT
+logrotate	0	3.20.1	2.oe2203sp3	aarch64	152860	GPLv2+
+lua	0	5.4.3	11.oe2203sp3	aarch64	597990	MIT
+lz4	0	1.9.3	3.oe2203sp3	aarch64	368424	GPLv2+ and BSD
+mpfr	0	4.1.0	2.oe2203sp3	aarch64	657677	LGPLv3+ and GPLv3+ and GFDL
+ncurses	0	6.3	13.oe2203sp3	aarch64	2676234	MIT
+ncurses-base	0	6.3	13.oe2203sp3	noarch	287764	MIT
+ncurses-libs	0	6.3	13.oe2203sp3	aarch64	1205690	MIT
+nettle	0	3.8.1	1.oe2203sp3	aarch64	1307702	LGPLv3+ or GPLv2+
+newt	0	0.52.23	1.oe2203sp3	aarch64	270654	LGPLv2
+npth	0	1.6	3.oe2203sp3	aarch64	94394	LGPLv2+
+openEuler-gpg-keys	0	1.0	3.6.oe2203sp3	aarch64	5160	Mulan PSL v2
+openEuler-release	0	22.03LTS_SP3	56.oe2203sp3	aarch64	29720	Mulan PSL v2
+openEuler-repos	0	1.0	3.6.oe2203sp3	aarch64	2692	Mulan PSL v2
+openldap	0	2.6.0	7.oe2203sp3	aarch64	604400	Open LDAP Public License v2.8
+openssh	0	8.8p1	23.oe2203sp3	aarch64	1662978	BSD
+openssh-server	0	8.8p1	23.oe2203sp3	aarch64	1130081	BSD
+openssl-libs	1	1.1.1wa	2.oe2203sp3	aarch64	3663152	OpenSSL and SSLeay
+p11-kit	0	0.24.0	2.oe2203sp3	aarch64	1489652	BSD
+p11-kit-trust	0	0.24.0	2.oe2203sp3	aarch64	534870	BSD
+pam	0	1.5.2	6.oe2203sp3	aarch64	4658901	BSD and GPLv2+
+passwd	0	0.80	10.oe2203sp3	aarch64	468820	BSD or GPL+
+pcre2	0	10.39	10.oe2203sp3	aarch64	2209690	BSD
+pkgconf	0	1.8.0	3.oe2203sp3	aarch64	180142	ISC
+popt	0	1.18	3.oe2203sp3	aarch64	129542	MIT
+procps-ng	0	4.0.2	10.oe2203sp3	aarch64	1713259	GPL+ and GPLv2 and GPLv2+ and GPLv3+ and LGPLv2+
+psmisc	0	23.5	2.oe2203sp3	aarch64	936173	GPLv2+
+publicsuffix-list	0	20211113	3.oe2203sp3	noarch	310080	MPLv2.0
+python-pip-wheel	0	21.3.1	5.oe2203sp3	noarch	1580216	MIT and Python and ASL 2.0 and BSD and ISC and LGPLv2 and MPLv2.0 and (ASL 2.0 or BSD)
+python-setuptools	0	59.4.0	5.oe2203sp3	noarch	600159	MIT and (BSD or ASL 2.0)
+python3	0	3.9.9	28.oe2203sp3	aarch64	38496043	Python-2.0
+python3-dnf	0	4.14.0	16.oe2203sp3	noarch	1997846	GPL-2.0-or-later AND GPL-1.0-only
+python3-gpgme	0	1.16.0	2.oe2203sp3	aarch64	1479679	GPLv2+ and LGPLv2+
+python3-hawkey	0	0.69.0	6.oe2203sp3	aarch64	375622	LGPLv2+
+python3-libcomps	0	0.1.19	1.oe2203sp3	aarch64	154427	GPLv2+
+python3-libdnf	0	0.69.0	6.oe2203sp3	aarch64	4282546	LGPLv2+
+python3-rpm	0	4.17.0	32.oe2203sp3	aarch64	462823	GPLv2+
+readline	0	8.1	3.oe2203sp3	aarch64	456436	GPLv3+
+rpm	0	4.17.0	32.oe2203sp3	aarch64	3226683	GPLv2+
+rpm-libs	0	4.17.0	32.oe2203sp3	aarch64	1135938	GPLv2+
+sed	0	4.8	6.oe2203sp3	aarch64	677647	GPLv3+
+setup	0	2.13.9.1	1.oe2203sp3	noarch	736625	Public Domain
+shadow	2	4.9	14.oe2203sp3	aarch64	4226202	BSD and GPLv2+
+slang	0	2.3.3	2.oe2203sp3	aarch64	3508644	GPLv2+
+sqlite	0	3.37.2	6.oe2203sp3	aarch64	4434403	Public Domain
+systemd	0	249	63.oe2203sp3	aarch64	15228252	MIT and LGPLv2+ and GPLv2+
+systemd-libs	0	249	63.oe2203sp3	aarch64	1521941	LGPLv2+ and MIT
+systemd-udev	0	249	63.oe2203sp3	aarch64	9581626	LGPLv2+
+tcl	1	8.6.12	4.oe2203sp3	aarch64	4555525	BSD
+tpm2-tss	0	3.1.0	4.oe2203sp3	aarch64	2596050	BSD
+tzdata	0	2022a	16.oe2203sp3	noarch	1800306	Public Domain
+unbound-libs	0	1.13.2	8.oe2203sp3	aarch64	1505339	BSD
+util-linux	0	2.37.2	23.oe2203sp3	aarch64	17453859	GPLv2 and GPLv2+ and LGPLv2+ and BSD with advertising and Public Domain
+which	0	2.21	15.oe2203sp3	aarch64	103794	GPLv3
+xz-libs	0	5.2.5	3.oe2203sp3	aarch64	199021	Public Domain, LGPLv2.1 and GPLv2+
+zlib	0	1.2.11	24.oe2203sp3	aarch64	233794	zlib and Boost
+zstd	0	1.5.0	4.oe2203sp3	aarch64	2894459	BSD and GPLv2

@@ -1,0 +1,2 @@
+collect.sh: bash -n OK
+latency-summary.py: nearest-rank P99/P99.9 and tail overflow controls OK (synthetic inputs only)

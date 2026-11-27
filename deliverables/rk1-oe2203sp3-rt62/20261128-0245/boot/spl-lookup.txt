@@ -1,0 +1,49 @@
+DDR V1.13 25cee80c4f cym 23/08/11-09:31:58
+U-Boot SPL 2017.09-g5f53abfa1e-221223 #zzz (Dec 26 2022 - 09:10:09)
+  2d05f Trying fit image at 0x%lx sector
+  2d1d2 uboot
+  2d1d8 spl: partition error
+    3de4:	d0000154 	adrp	x20, 0x2d000
+    3de8:	91074a94 	add	x20, x20, #0x1d2
+    3dec:	90000141 	adrp	x1, 0x2b000
+    3df0:	aa1403e0 	mov	x0, x20
+    3df4:	91168821 	add	x1, x1, #0x5a2
+    3df8:	f9401bb5 	ldr	x21, [x29, #48]
+    3dfc:	940010cd 	bl	0x8130
+    3e00:	34000420 	cbz	w0, 0x3e84
+    3e04:	aa1503e0 	mov	x0, x21
+    3e08:	940045d7 	bl	0x15564
+    3e0c:	9100e3a2 	add	x2, x29, #0x38
+    3e10:	aa1403e1 	mov	x1, x20
+    3e14:	940014ee 	bl	0x91cc
+    3e18:	36f80420 	tbz	w0, #31, 0x3e9c
+    3e1c:	d0000140 	adrp	x0, 0x2d000
+    3e20:	91076000 	add	x0, x0, #0x1d8
+    3e24:	94000544 	bl	0x5334
+    3e28:	f9401ba1 	ldr	x1, [x29, #48]
+    3e2c:	d2880002 	mov	x2, #0x4000                	// #16384
+    3e30:	aa1603e0 	mov	x0, x22
+    3e34:	128004b3 	mov	w19, #0xffffffda            	// #-38
+    3e38:	97ffff7e 	bl	0x3c30
+    3e3c:	7100001f 	cmp	w0, #0x0
+    3e40:	1a9303f3 	csel	w19, wzr, w19, eq	// eq = none
+    3e44:	17ffffdb 	b	0x3db0
+    3e9c:	f9401fa2 	ldr	x2, [x29, #56]
+    3ea0:	aa1503e1 	mov	x1, x21
+    3ea4:	aa1603e0 	mov	x0, x22
+    3ea8:	97ffff62 	bl	0x3c30
+    3eac:	34fff820 	cbz	w0, 0x3db0
+    3eb0:	17ffffde 	b	0x3e28
+    3fb0:	910163a2 	add	x2, x29, #0x58
+    3fb4:	d0000141 	adrp	x1, 0x2d000
+    3fb8:	aa1303e0 	mov	x0, x19
+    3fbc:	91074821 	add	x1, x1, #0x1d2
+    3fc0:	94001483 	bl	0x91cc
+    3fc4:	f9402fb4 	ldr	x20, [x29, #88]
+    3fc8:	7100001f 	cmp	w0, #0x0
+    3fcc:	d2880000 	mov	x0, #0x4000                	// #16384
+    3fd0:	9a80c294 	csel	x20, x20, x0, gt
+    3fd4:	b27a3be3 	mov	x3, #0x1fffc0              	// #2097088
+    3fd8:	d2800022 	mov	x2, #0x1                   	// #1
+    3fdc:	aa1403e1 	mov	x1, x20
+    3fe0:	aa1303e0 	mov	x0, x19

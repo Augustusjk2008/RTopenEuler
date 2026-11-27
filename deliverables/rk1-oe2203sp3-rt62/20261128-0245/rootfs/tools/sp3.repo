@@ -1,0 +1,14 @@
+[rk1-os]
+name=openEuler 22.03 LTS SP3 AArch64 OS
+baseurl=https://repo.openeuler.org/openEuler-22.03-LTS-SP3/OS/aarch64/
+enabled=1
+gpgcheck=1
+sslverify=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
+[rk1-everything]
+name=openEuler 22.03 LTS SP3 AArch64 everything
+baseurl=https://repo.openeuler.org/openEuler-22.03-LTS-SP3/everything/aarch64/
+enabled=1
+gpgcheck=1
+sslverify=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler

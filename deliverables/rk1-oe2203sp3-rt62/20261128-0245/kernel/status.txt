@@ -1,0 +1,1 @@
+内核组件交接完成。release=5.10.0-rk1-rt62，Image、DTB、22 个 AArch64 模块及 depmod 索引可集成，模块 staging 为 W/kernel-modules。本目录 kernel-artifacts.sha256 记录哈希。独立干净复建的 Image、DTB、config、savedefconfig、两个符号表、release、模块和归档内容一致。双核 QEMU virt 已运行用户态 /init，realtime=1，SCHED_FIFO、绝对定时器、CPU1 上下线和任务迁移均通过。已核对 98+12 条信号，真板外设、eMMC 冷启动和延迟性能待测。

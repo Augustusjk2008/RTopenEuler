@@ -1,0 +1,9 @@
+tree_bytes=359755776
+entries=13212
+log_budget_bytes=33554432
+runtime_budget_bytes=16777216
+upgrade_budget_bytes=67108864
+ext4_used_bytes=356667392
+ext4_free_bytes=176009216
+logical_bytes=532676608
+xz_bytes=67275368

@@ -1,0 +1,27 @@
+aarch64-openeuler-linux-gnu-gcc -static -Os -s spidev_test.c -o spidev_test
+aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508
+/home/jiangkai/apps/agents/general-guotaihaitong/deliverables/rk1-oe2203sp3-rt62/20261128-0245/bench/spidev_test: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, for GNU/Linux 5.10.0, stripped
+spidev_test: unrecognized option '--help'
+Usage: spidev_test [-DsbdlHOLC3vpNR24SI]
+  -D --device   device to use (default /dev/spidev1.1)
+  -s --speed    max speed (Hz)
+  -d --delay    delay (usec)
+  -b --bpw      bits per word
+  -i --input    input data from a file (e.g. "test.bin")
+  -o --output   output data to a file (e.g. "results.bin")
+  -l --loop     loopback
+  -H --cpha     clock phase
+  -O --cpol     clock polarity
+  -L --lsb      least significant bit first
+  -C --cs-high  chip select active high
+  -3 --3wire    SI/SO signals shared
+  -v --verbose  Verbose (show tx buffer)
+  -p            Send data (e.g. "1234\xde\xad")
+  -N --no-cs    no chip select
+  -R --ready    slave pulls low to pause
+  -2 --dual     dual transfer
+  -4 --quad     quad transfer
+  -8 --octal    octal transfer
+  -S --size     transfer size
+  -I --iter     iterations
+

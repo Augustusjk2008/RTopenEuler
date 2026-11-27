@@ -1,0 +1,13 @@
+## master
+ M docs/evb7-build-flow-audit.md
+ M docs/evb7-excel-dts-interface-matrix.md
+ M docs/evb7-kernel-compatibility.md
+ M docs/evb7-openEuler-boot-validation.md
+ M docs/evb7-stage1-validation.md
+ M tools/evb7_excel_matrix.py
+ M tools/validate_evb7_stage1.py
+?? board-input/RK3588对外设备树接口表_修订版复核.xlsx
+?? board-input/RK3588对外设备树接口表_最终版_电路图冲突标注.xlsx
+?? board-input/RK3588对外设备树接口表_最终版_电路图冲突标注后修改.xlsx
+?? docs/evb7-build-environment.md
+?? docs/plan/2026-11-28-0245-rk1-轻量化-openeuler-实时镜像构建-实机验收与报告交付.md

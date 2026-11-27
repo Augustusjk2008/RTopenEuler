@@ -1,0 +1,14 @@
+Python 3.12.3
+GPT fdisk (sgdisk) version 1.0.10
+
+sfdisk from util-linux 2.39.3
+dumpe2fs 1.47.0 (5-Feb-2023)
+	Using EXT2FS Library version 1.47.0
+dosfstools 4.2 (mkfs.fat and fsck.fat)
+mtools (GNU mtools) 4.0.43
+Version: DTC 1.7.0
+dumpimage version 2025.10
+rkdeveloptool ver 1.0.0
+xz (XZ Utils) 5.4.5
+liblzma 5.4.5
+deb50411c17b001c2400dd8a0146f39d12070a2fe5e92d734b1c6d0e73119262  tmp/rk1-20261128-0245/pack/tools/mtools_4.0.43-1build1_amd64.deb

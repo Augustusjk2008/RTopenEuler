@@ -22,14 +22,21 @@
 ## 板级最小兼容改动
 
 - 新入口 `rk3588-evb7-openEuler.dts` 只包含 `rk3588-evb7-openEuler.dtsi` 和当前 `rk3588-linux.dtsi`。
-- `rk3588-evb7-openEuler.dtsi` 定义 EVB7 电源占位、GMAC/RGMII、Excel mux 的 UART/SPI/I2C/CAN/PWM/eMMC/SD 描述，以及 HDMI、USB、PCIe、CSI0 图连接。
-- SylixOS 所属控制器保留 pinctrl 映射但默认 disabled；UART2 只作为 Linux early-console 例外。
-- IMX415 节点保留四 lane endpoint 但 disabled；sensor 电源、xvclk、pwdn 和真实 lane 需要原理图/实机确认。
-- `rk3588-evb7-openEuler.dtsi` 没有 `bootdisk`、SylixOS bootargs、Android 分区或 `rk3588j.dtsi`。
+- RK1 单 openEuler 启用 UART0–9、SPI0/1、I²C2/3/4/6、两路 GMAC、四个 USB 数据口和 8 位 eMMC。UART0 M2 经 FPGA 输出 Linux 控制台，板级入口关闭通用 Linux 文件默认启用的 UART2 FIQ debugger。
+- 新版 Excel 的球位、复用及 Linux 接管情况见 [RK1 接口矩阵](evb7-excel-dts-interface-matrix.md)。GPIO1_C6/C7 的 I²C4 M4 已按电平转换器两端接线确认。
+- HDMI、摄像头和 PCIe 在 RK1 DTB 中关闭。eMMC 引用 RK806 上的 3.3 V VCC 和 1.8 V VCCQ。
 
 ## 验证记录
 
-标准 `make ARCH=arm64 rk3588-evb7-openEuler.dtb` 在当前容器于 `scripts/kconfig/lexer.lex.c` 阶段因缺少 `flex` 失败；这属于构建环境依赖，不是 DTS 语法错误。按内核 Makefile 的 `-x assembler-with-cpp` 方式执行等价预处理和 DTC：
+初次执行标准 `make` 时，当前容器缺少 `flex`/`bison`，在 `scripts/kconfig` 阶段停止；这属于构建环境依赖，不是 DTS 语法错误。随后将 Ubuntu 24.04 的 `flex`、`bison`、`mkimage`、`dracut` 及依赖解压安装到用户目录 `/home/jiangkai/.local/evb7-tools`，并使用 `BISON_PKGDATADIR` 适配用户目录。现在完整 DTB 构建已通过：
+
+```text
+make ARCH=arm64 olddefconfig
+make ARCH=arm64 rockchip/rk3588-evb7-openEuler.dtb
+make ARCH=arm64 dtbs
+```
+
+仍保留以下等价预处理和 DTC 流程作为不依赖 Kconfig 的快速验证：
 
 ```text
 cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp ... rk3588-evb7-openEuler.dts

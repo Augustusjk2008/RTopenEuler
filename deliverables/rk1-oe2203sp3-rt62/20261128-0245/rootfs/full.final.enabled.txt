@@ -1,0 +1,10 @@
+getty@.service                     enabled enabled
+NetworkManager-dispatcher.service  enabled enabled
+NetworkManager-wait-online.service enabled disabled
+NetworkManager.service             enabled enabled
+rk1-enroll.service                 enabled disabled
+rtkit-daemon.service               enabled enabled
+sshd.service                       enabled enabled
+systemd-timesyncd.service          enabled enabled
+reboot.target                      enabled enabled
+remote-fs.target                   enabled enabled

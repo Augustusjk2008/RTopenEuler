@@ -1,0 +1,92 @@
+{
+  "candidate_paths": 13212,
+  "rebuilt_paths": 13212,
+  "identical_paths": 13206,
+  "compared": "path, file type/mode, uid, gid, file bytes or symlink target; excludes inode times and xattrs",
+  "differences": {
+    "etc/pki/ca-trust/extracted/java/cacerts": {
+      "candidate": [
+        33060,
+        0,
+        0,
+        "857f7c6b701d605a1c97653e434d3c46ce169c8887b5bc1f2b6ccfa9469ef0de"
+      ],
+      "rebuild": [
+        33060,
+        0,
+        0,
+        "8bfb598429a57ec2d508303057966398753701c2e5c8e1afa80f6b1ae7102532"
+      ]
+    },
+    "var/lib/dnf/history.sqlite": {
+      "candidate": [
+        33188,
+        0,
+        0,
+        "61fff27a35f433c2ace85451e609fa7e9e0bacbbac63bd03cc735ca3c79fa9d4"
+      ],
+      "rebuild": [
+        33188,
+        0,
+        0,
+        "bd2184a7f41b5d27a5fe7bcc31e268cf802ba7783b2fe256decad1f88507dbaf"
+      ]
+    },
+    "var/lib/dnf/history.sqlite-shm": {
+      "candidate": [
+        33188,
+        0,
+        0,
+        "0dca103890d427a50c0b7df67e1f47d4d6c9d9770b174fa0e0f60e4a0417f4b1"
+      ],
+      "rebuild": [
+        33188,
+        0,
+        0,
+        "f4398d5a5543250fa3b80876e1dc9ee4622d579181ea49da0a11f7cdc45701d9"
+      ]
+    },
+    "var/lib/dnf/history.sqlite-wal": {
+      "candidate": [
+        33188,
+        0,
+        0,
+        "37b89101886aed971986aadb6d50a5daf1518efd660839aeec716337e1a6c0a8"
+      ],
+      "rebuild": [
+        33188,
+        0,
+        0,
+        "14d55df16f803069f6de7be54ca44a34c25f36f32e1760301668742308dd46f3"
+      ]
+    },
+    "var/lib/rpm/Index.db": {
+      "candidate": [
+        33188,
+        0,
+        0,
+        "591cac8d84a777a71b024796f205be6c87ff8820e3116e1d337314ad4174f0f1"
+      ],
+      "rebuild": [
+        33188,
+        0,
+        0,
+        "b70e3ac78b1327da17540e4e6c62bc4ab8e826716121eda65e6fdf2eaa137b5c"
+      ]
+    },
+    "var/lib/rpm/Packages.db": {
+      "candidate": [
+        33188,
+        0,
+        0,
+        "abc5cb18b6af6d5c186aa79aec3e5e179c477e64f82e66c91cb7c2b545e66a27"
+      ],
+      "rebuild": [
+        33188,
+        0,
+        0,
+        "d37360f4dcb8d5cf75165d25f7e540e54b86a2a126a30e3b1dd2e7c247c126bf"
+      ]
+    }
+  }
+}

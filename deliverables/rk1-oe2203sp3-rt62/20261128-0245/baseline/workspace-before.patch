@@ -1,0 +1,1152 @@
+diff --git a/docs/evb7-build-flow-audit.md b/docs/evb7-build-flow-audit.md
+index cfe4959..77b766a 100644
+--- a/docs/evb7-build-flow-audit.md
++++ b/docs/evb7-build-flow-audit.md
+@@ -18,18 +18,18 @@ boot_size=256
+ ## 最小入口
+ 
+ - DTS Makefile 已加入 `dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3588-evb7-openEuler.dtb`。
+-- `build_boot.sh` 的 Rockchip bootargs 仍由 `rockchip_bootargs` 生成，并在最终 rootfs/boot 镜像阶段替换 root UUID；Linux 入口的 `chosen.bootargs` 与该模板保持一致，不复制 `board-input/evb7/rk3588_evb7.dts` 的 SylixOS `chosen.bootargs` 或 `bootdisk` UUID。
+-- 第一阶段可直接执行当前 kernel 的 `make ARCH=arm64 rk3588-evb7-openEuler.dtb`；若 Kconfig 依赖缺失，使用 `docs/evb7-kernel-compatibility.md` 中的 cpp/DTC 等价流程。
++- RK1 的 `PREPARE_BOARD_DTB` 在内核构建或缓存命中后，用当前板级源文件编译 DTB。打包脚本从该 DTB 的 `/chosen/bootargs` 生成 extlinux 的 `append`。RK1 使用 UART0 和 eMMC 第二分区，通用 Rockchip 模板仍用于其他板型。
++- 第一阶段可执行当前 kernel 的 `make ARCH=arm64 rockchip/rk3588-evb7-openEuler.dtb`；完整批量检查使用 `make ARCH=arm64 dtbs`。若环境没有 Kconfig 依赖，再使用 `docs/evb7-kernel-compatibility.md` 中的 cpp/DTC 等价流程。
+ - boot 目录预期包含 `Image`、`initrd.img`、`rk3588-evb7-openEuler.dtb` 和 `extlinux/extlinux.conf`。本阶段只验证 boot 文件和 DTB，不生成最终 `update.img`。
+ 
+ ## 只作参考或留到第二阶段
+ 
+ - `openeuler-sbc-sig/scripts/bin/u-boot/firefly-rk3588/idbloader.img`、`u-boot.itb`：仅作为脚本格式参考，现有 FIT 指向 Firefly/ROC 的板级 FDT。
+-- `board-input/evb7-image-unpacked/MiniLoaderAll.bin`、`uboot.img`、`syboot.img`、`syboot/boot.bin`、`syboot/boot.dtb`、`logo.bmp`、`package-file`、`parameter.txt`：保留给 EVB7 DDR/TPL/U-Boot、SylixOS 链路和最终 `update.img`。
++- `board-input/evb7-image-unpacked/MiniLoaderAll.bin`、`uboot.img`、`syboot.img`、`syboot/boot.bin`、`syboot/boot.dtb`、`logo.bmp`、`package-file`、`parameter.txt`：可用于核对旧固件的 DDR/TPL、U-Boot 和分区布局。本版的 eMMC 布局由 openEuler 镜像构建脚本生成。
+ - `gen_image.sh`：第一阶段不调用；该脚本要求 `boot.img`/`rootfs.img` 并向磁盘写入 Rockchip U-Boot。
+ 
+ ## 关键脚本位置
+ 
+-- `scripts/build_boot.sh:248-255` 复制 kernel Image/DTB 到 boot；`:263-287` 生成 initrd/extlinux；`:328` 定义 Rockchip Linux bootargs。
++- `scripts/build_boot.sh:248-255` 复制 kernel Image/DTB 到 boot；`:263-287` 生成 initrd/extlinux；`:328` 定义通用 Rockchip Linux bootargs，RK1 通过板级函数从编译结果取值。
+ - `scripts/build.sh:206-234` 会串联 U-Boot、boot、rootfs 和最终镜像，不作为 DTB/boot-only 入口。
+ - `scripts/gen_image.sh:124-135,257-305` 负责分区镜像和 U-Boot 写盘，留到第二阶段。
+diff --git a/docs/evb7-excel-dts-interface-matrix.md b/docs/evb7-excel-dts-interface-matrix.md
+index 8acf51f..25089dc 100644
+--- a/docs/evb7-excel-dts-interface-matrix.md
++++ b/docs/evb7-excel-dts-interface-matrix.md
+@@ -1,266 +1,136 @@
+-# EVB7 Excel 到 Linux DTS 接口矩阵
++# RK1 单 openEuler 接口矩阵
+ 
+-来源：`board-input/RK3588对外设备树接口表_最终版.xlsx`；黄色单元格按 RGB `FFFFFF00` 识别，共 **213** 个（验收预期 213）。
+-目标实现：`openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts` 与 `.dtsi`。
++输入为 `RK3588对外设备树接口表_最终版_电路图冲突标注后修改.xlsx` 的 Sheet1。五类接口共 98 条，eMMC 启动另计 12 条。
++球位和复用按修订表。I²C4 的绿色 M4 两行已经对图确认。eMMC 的球位取自核心板 PDF 第 4 页。
++“原表系统”保留工作簿原文。表中所有已启用的控制器均由 RK1 的 openEuler 管理。
+ 
+-`Excel mux` 是最终硬件真值；`EVB7 源 mux` 来自 `board-input/evb7/rk3588_evb7.dts`、`rk3588-evb7-v11.dtsi`、`rk3588-evb7-v11-imx415.dtsi`；`kernel label` 是当前 openEuler 5.10 内核的 pinctrl label。SylixOS 所属接口保留 mux 和控制器映射但默认 disabled；UART2 仅作为 Linux early-console 例外。
+-
+-## 分类计数
+-
+-| 分类 | 黄色信号数 |
++| 接口 | 信号数 |
+ | --- | ---: |
+-| 网口 | 32 |
++| GMAC | 32 |
+ | UART | 20 |
+ | SPI | 10 |
+ | I2C | 8 |
+-| PWM | 6 |
+-| CAN | 4 |
+ | eMMC | 12 |
+-| SD | 7 |
+-| SARADC | 7 |
+-| GPIO | 20 |
+ | USB | 28 |
+-| HDMI_RX | 13 |
+-| HDMI_TX | 13 |
+-| PCIe | 20 |
+-| MIPI | 13 |
+-
+-## 逐信号矩阵
+-
+-| 类别 | Excel 信号 | 3588 pin | 所属系统 | Excel mux | EVB7 源 mux | 当前 kernel pinctrl label | 目标节点 | 目标状态 | 冲突/兼容结论 | Linux 决策 | 原理图确认 | Excel 单元格 |
+-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+-| 网口 | GMAC0_RXD0 | AD32 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B2 |
+-| 网口 | GMAC0_RXD1 | AD31 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B3 |
+-| 网口 | GMAC0_RXD2 | AC32 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B4 |
+-| 网口 | GMAC0_RXD3 | AC31 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B5 |
+-| 网口 | GMAC0_TXD0 | AD33 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_tx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B6 |
+-| 网口 | GMAC0_TXD1 | AD34 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_tx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B7 |
+-| 网口 | GMAC0_TXD2 | AC33 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_tx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B8 |
+-| 网口 | GMAC0_TXD3 | AC34 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_tx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B9 |
+-| 网口 | GMAC0_RXDV_CRS | AE31 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B10 |
+-| 网口 | GMAC0_RXCLK | AE32 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rgmii_clk | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B11 |
+-| 网口 | GMAC0_TXEN | AE34 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_tx_bus2 / gmac0_rgmii_bus | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B12 |
+-| 网口 | GMAC0_TXCLK | AE33 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_rgmii_clk | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B13 |
+-| 网口 | GMAC0_MDIO | AB33 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_miim | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B14 |
+-| 网口 | GMAC0_MDC | AB34 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_miim | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B15 |
+-| 网口 | GMAC0_MCLKINOUT | AF34 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac0_clkinout | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B16 |
+-| 网口 | GMAC0_RSTn | AJ24 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | reset GPIO (no pinctrl label) | &gmac0 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B17 |
+-| 网口 | GMAC1_RXD0 | AG29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B18 |
+-| 网口 | GMAC1_RXD1 | AG28 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B19 |
+-| 网口 | GMAC1_RXD2 | AD27 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B20 |
+-| 网口 | GMAC1_RXD3 | AE27 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B21 |
+-| 网口 | GMAC1_TXD0 | AC28 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_tx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B22 |
+-| 网口 | GMAC1_TXD1 | AC29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_tx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B23 |
+-| 网口 | GMAC1_TXD2 | AA29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_tx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B24 |
+-| 网口 | GMAC1_TXD3 | AA30 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_tx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B25 |
+-| 网口 | GMAC1_RXDV_CRS | AH29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B26 |
+-| 网口 | GMAC1_RXCLK | AH30 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rgmii_clk | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B27 |
+-| 网口 | GMAC1_TXEN | AD29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_tx_bus2 / gmac1_rgmii_bus | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B28 |
+-| 网口 | GMAC1_TXCLK | AD28 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_rgmii_clk | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B29 |
+-| 网口 | GMAC1_MDIO | Y30 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_miim | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B30 |
+-| 网口 | GMAC1_MDC | Y31 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_miim | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B31 |
+-| 网口 | GMAC1_MCLKINOUT | AE29 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | gmac1_clkinout | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B32 |
+-| 网口 | GMAC1_RSTn | AA28 | Linux | — | GMAC0 未配置；GMAC1 rgmii-rxid | reset GPIO (no pinctrl label) | &gmac1 | okay | EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义 | 是 | 是（PHY 地址、reset、delay） | B33 |
+-| UART | UART0_TX_M2 | AL29 | SylixOS | M2 | M2 | uart0m2_xfer | &uart0 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C34 |
+-| UART | UART0_RX_M2 | AL28 | SylixOS | M2 | M2 | uart0m2_xfer | &uart0 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C35 |
+-| UART | UART1_TX_M1 | E26 | SylixOS | M1 | M1 | uart1m1_xfer | &uart1 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C36 |
+-| UART | UART1_RX_M1 | E27 | SylixOS | M1 | M1 | uart1m1_xfer | &uart1 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C37 |
+-| UART | UART2_TX_M0 | P29 | SylixOS | M0 | M0 | uart2m0_xfer | &uart2 | okay (debug) | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C38 |
+-| UART | UART2_RX_M0 | R29 | SylixOS | M0 | M0 | uart2m0_xfer | &uart2 | okay (debug) | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C39 |
+-| UART | UART3_TX_M2 | AK27 | SylixOS | M2 | M0 | uart3m2_xfer | &uart3 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C40 |
+-| UART | UART3_RX_M2 | AL27 | SylixOS | M2 | M0 | uart3m2_xfer | &uart3 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C41 |
+-| UART | UART4_TX_M1 | AG23 | SylixOS | M1 | M1 | uart4m1_xfer | &uart4 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C42 |
+-| UART | UART4_RX_M1 | AH24 | SylixOS | M1 | M1 | uart4m1_xfer | &uart4 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C43 |
+-| UART | UART5_TX_M1 | AH26 | SylixOS | M1 | M1 | uart5m1_xfer | &uart5 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C44 |
+-| UART | UART5_RX_M1 | AH25 | SylixOS | M1 | M1 | uart5m1_xfer | &uart5 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C45 |
+-| UART | UART6_TX_M1 | A25 | SylixOS | M1 | M1 | uart6m1_xfer | &uart6 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C46 |
+-| UART | UART6_RX_M1 | A24 | SylixOS | M1 | M1 | uart6m1_xfer | &uart6 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C47 |
+-| UART | UART7_TX_M0 | AB30 | SylixOS | M0 | M0 | uart7m0_xfer | &uart7 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C48 |
+-| UART | UART7_RX_M0 | AB31 | SylixOS | M0 | M0 | uart7m0_xfer | &uart7 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C49 |
+-| UART | UART8_TX_M0 | AK26 | SylixOS | M0 | M0 | uart8m0_xfer | &uart8 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C50 |
+-| UART | UART8_RX_M0 | AL24 | SylixOS | M0 | M0 | uart8m0_xfer | &uart8 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C51 |
+-| UART | UART9_TX_M2 | AB28 | SylixOS | M2 | M2 | uart9m2_xfer | &uart9 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C52 |
+-| UART | UART9_RX_M2 | AA27 | SylixOS | M2 | M2 | uart9m2_xfer | &uart9 | disabled | UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致 | UART2 为 Linux 调试例外；其余否（SylixOS） | 否（mux）；是（外设归属） | C53 |
+-| SPI | SPI0_CLK_M2 | D27 | SylixOS | M2 | M2 | spi0m2_pins | &spi0 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D54 |
+-| SPI | SPI0_MOSI_M2 | D26 | SylixOS | M2 | M2 | spi0m2_pins | &spi0 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D55 |
+-| SPI | SPI0_MISO_M2 | D25 | SylixOS | M2 | M2 | spi0m2_pins | &spi0 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D56 |
+-| SPI | SPI0_CS0_M2 | E24 | SylixOS | M2 | M2 | spi0m2_pins | &spi0 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D57 |
+-| SPI | SPI0_CS1_M2 | E25 | SylixOS | M2 | M2 | spi0m2_pins | &spi0 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D58 |
+-| SPI | SPI1_CLK_M2 | F28 | SylixOS | M2 | M2 | spi1m2_pins | &spi1 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D59 |
+-| SPI | SPI1_MOSI_M2 | F27 | SylixOS | M2 | M2 | spi1m2_pins | &spi1 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D60 |
+-| SPI | SPI1_MISO_M2 | F26 | SylixOS | M2 | M2 | spi1m2_pins | &spi1 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D61 |
+-| SPI | SPI1_CS0_M2 | E28 | SylixOS | M2 | M2 | spi1m2_pins | &spi1 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D62 |
+-| SPI | SPI1_CS1_M2 | G26 | SylixOS | M2 | M2 | spi1m2_pins | &spi1 | disabled | SylixOS 所属；Linux 保留 mux 描述但不抢占引脚 | 否（SylixOS） | 是（外设片选） | D63 |
+-| I2C | I2C2_SCL_M3 | D30 | SylixOS | M3 | M3 | i2c2m3_xfer | &i2c2 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E64 |
+-| I2C | I2C2_SDA_M3 | E30 | SylixOS | M3 | M3 | i2c2m3_xfer | &i2c2 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E65 |
+-| I2C | I2C3_SCL_M0 | G27 | SylixOS | M0 | M0 | i2c3m0_xfer | &i2c3 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E66 |
+-| I2C | I2C3_SDA_M0 | G29 | SylixOS | M0 | M0 | i2c3m0_xfer | &i2c3 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E67 |
+-| I2C | I2C4_SDA_M4 | D29 | SylixOS | M4 | M4 | i2c4m4_xfer | &i2c4 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E68 |
+-| I2C | I2C4_SCL_M4 | E29 | SylixOS | M4 | M4 | i2c4m4_xfer | &i2c4 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E69 |
+-| I2C | I2C6_SDA_M1 | F30 | SylixOS | M1 | M1 | i2c6m1_xfer | &i2c6 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E70 |
+-| I2C | I2C6_SCL_M1 | E31 | SylixOS | M1 | M1 | i2c6m1_xfer | &i2c6 | disabled | SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留 | 否（SylixOS） | 是（挂载器件） | E71 |
+-| CAN | CAN0_TX_M0 | T28 | SylixOS | M0 | M0 | can0m0_pins | &can0 | disabled | CAN1 源文件为 M0，与 Excel M1 冲突；两路均为 SylixOS 所属 | 否（SylixOS，mux 已按 Excel 描述） | 是（收发器待确认） | G72 |
+-| CAN | CAN0_RX_M0 | T31 | SylixOS | M0 | M0 | can0m0_pins | &can0 | disabled | CAN1 源文件为 M0，与 Excel M1 冲突；两路均为 SylixOS 所属 | 否（SylixOS，mux 已按 Excel 描述） | 是（收发器待确认） | G73 |
+-| CAN | CAN1_TX_M1 | AM25 | SylixOS | M1 | M0 | can1m1_pins | &can1 | disabled | CAN1 源文件为 M0，与 Excel M1 冲突；两路均为 SylixOS 所属 | 否（SylixOS，mux 已按 Excel 描述） | 是（收发器待确认） | G74 |
+-| CAN | CAN1_RX_M1 | AK25 | SylixOS | M1 | M0 | can1m1_pins | &can1 | disabled | CAN1 源文件为 M0，与 Excel M1 冲突；两路均为 SylixOS 所属 | 否（SylixOS，mux 已按 Excel 描述） | 是（收发器待确认） | G75 |
+-| eMMC | eMMC_D0 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H76 |
+-| eMMC | eMMC_D1 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H77 |
+-| eMMC | eMMC_D2 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H78 |
+-| eMMC | eMMC_D3 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H79 |
+-| eMMC | eMMC_D4 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H80 |
+-| eMMC | eMMC_D5 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H81 |
+-| eMMC | eMMC_D6 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H82 |
+-| eMMC | eMMC_D7 | — | SylixOS | — | — | emmc_bus8 | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H83 |
+-| eMMC | eMMC_CMD | — | SylixOS | — | — | emmc_cmd | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H84 |
+-| eMMC | eMMC_CLKOUT | — | SylixOS | — | — | emmc_clk | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H85 |
+-| eMMC | eMMC_DATA_STROBE | — | SylixOS | — | — | emmc_data_strobe | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H86 |
+-| eMMC | eMMC_RSTn | — | SylixOS | — | — | emmc_rstnout | &sdhci | disabled | Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射 | 否（SylixOS） | 是（电压/HS400/启动介质） | H87 |
+-| SD | SDMMC_D0 | AD2 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I88 |
+-| SD | SDMMC_D1 | AD1 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I89 |
+-| SD | SDMMC_D2 | AF2 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I90 |
+-| SD | SDMMC_D3 | AF1 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I91 |
+-| SD | SDMMC_CMD | AE2 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I92 |
+-| SD | SDMMC_CLK | AE1 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I93 |
+-| SD | SDMMC_DET_L | P31 | SylixOS | — | disabled; DET active-high | sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det | &sdmmc | disabled | Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled | 否（SylixOS） | 是（SDMMC_DET_L 极性） | I94 |
+-| SARADC | SARADC_IN0 | AM16 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J95 |
+-| SARADC | SARADC_IN1 | AL16 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J96 |
+-| SARADC | SARADC_IN2 | AK16 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J97 |
+-| SARADC | SARADC_IN3 | AN17 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J98 |
+-| SARADC | SARADC_IN4 | AM17 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J99 |
+-| SARADC | SARADC_IN5 | AK15 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J100 |
+-| SARADC | SARADC_IN6 | AL17 | SylixOS | — | — | SARADC channel (no pinctrl label) | &saradc | disabled | Excel 所属 SylixOS，Linux 不创建按键/检测消费者 | 否（SylixOS） | 是（通道电压/阈值） | J101 |
+-| GPIO | GPIO0_D3_u | U33 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio0 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K102 |
+-| GPIO | GPIO3_A6_d | AH27 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio3 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K103 |
+-| GPIO | GPIO3_B2_d | AE28 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio3 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K104 |
+-| GPIO | GPIO3_C0_d | Y29 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio3 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K105 |
+-| GPIO | GPIO3_C1_d | Y27 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio3 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K106 |
+-| GPIO | GPIO3_C6_u | AG26 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio3 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K107 |
+-| GPIO | GPIO1_A4_d | B25 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio1 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K108 |
+-| GPIO | GPIO0_D0_d | W31 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio0 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K109 |
+-| GPIO | GPIO1_A6_d | C24 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio1 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K110 |
+-| GPIO | GPIO0_A0_d | P33 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio0 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K111 |
+-| GPIO | GPIO0_B0_z | L30 | SylixOS | — | — | GPIO controller (no Linux consumer) | &gpio0 | disabled | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K112 |
+-| GPIO | GPIO0_B2_u | K29 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio0 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K113 |
+-| GPIO | GPIO0_C2_d | T32 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio0 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K114 |
+-| GPIO | GPIO1_D4_d | D28 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio1 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K115 |
+-| GPIO | GPIO2_C3_d | AD30 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio2 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K116 |
+-| GPIO | GPIO2_C4_d | AC30 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio2 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K117 |
+-| GPIO | GPIO2_C5_d | AE30 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio2 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K118 |
+-| GPIO | GPIO1_A7_u | C25 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio1 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K119 |
+-| GPIO | GPIO4_B4_u | AL26 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio4 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K120 |
+-| GPIO | GPIO4_A2_d | AM29 | Linux | — | — | GPIO controller (no Linux consumer) | &gpio4 | available | 黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点 | Linux 行保留 GPIO；其余否（SylixOS） | 是（方向/上下拉/消费者） | K121 |
+-| PWM | PWM0_M2 | A26 | SylixOS | M2 | M2 | pwm0m2_pins | &pwm0 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F122 |
+-| PWM | PWM1_M2 | A27 | SylixOS | M2 | M2 | pwm1m2_pins | &pwm1 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F123 |
+-| PWM | PWM2_M0 | R30 | SylixOS | M0 | M0 | pwm2m0_pins | &pwm2 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F124 |
+-| PWM | PWM4_M0 | P30 | SylixOS | M0 | M0 | pwm4m0_pins | &pwm4 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F125 |
+-| PWM | PWM5_M1 | T29 | SylixOS | M1 | M1 | pwm5m1_pins | &pwm5 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F126 |
+-| PWM | PWM6_M0 | V31 | SylixOS | M0 | M0 | pwm6m0_pins | &pwm6 | disabled | SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO | 否（SylixOS） | 是（负载极性/频率） | F127 |
+-| USB | TYPEC0_OTG_DP | AL12 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L128 |
+-| USB | TYPEC0_OTG_DM | AM12 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L129 |
+-| USB | TYPEC0_SBU1 | AL15 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L130 |
+-| USB | TYPEC0_SBU2 | AM15 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L131 |
+-| USB | TYPEC0_SSTX1P | AP14 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L132 |
+-| USB | TYPEC0_SSTX1N | AN14 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L133 |
+-| USB | TYPEC0_SSRX1P | AN13 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L134 |
+-| USB | TYPEC0_SSRX1N | AP13 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L135 |
+-| USB | TYPEC0_SSTX2P | AP16 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L136 |
+-| USB | TYPEC0_SSTX2N | AN16 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L137 |
+-| USB | TYPEC0_SSRX2P | AN15 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L138 |
+-| USB | TYPEC0_SSRX2N | AP15 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L139 |
+-| USB | TYPEC1_OTG_DP | AK9 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L140 |
+-| USB | TYPEC1_OTG_DM | AL9 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L141 |
+-| USB | TYPEC1_SBU1 | AL10 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L142 |
+-| USB | TYPEC1_SBU2 | AM10 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L143 |
+-| USB | TYPEC1_SSTX1P | AP9 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L144 |
+-| USB | TYPEC1_SSTX1N | AN9 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L145 |
+-| USB | TYPEC1_SSRX1P | AN8 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L146 |
+-| USB | TYPEC1_SSRX1N | AP8 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L147 |
+-| USB | TYPEC1_SSTX2P | AP11 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L148 |
+-| USB | TYPEC1_SSTX2N | AN11 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L149 |
+-| USB | TYPEC1_SSRX2P | AN10 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L150 |
+-| USB | TYPEC1_SSRX2N | AP10 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L151 |
+-| USB | USB20_HOST0_DP | AK6 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L152 |
+-| USB | USB20_HOST0_DM | AL6 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L153 |
+-| USB | USB20_HOST1_DP | AL7 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L154 |
+-| USB | USB20_HOST1_DM | AM7 | Linux | — | Type-C0 partial; Type-C1/host depends on v11 defaults | usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1 | Type-C0/1 + USB host PHY | okay | Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认 | 是（Linux） | 是（PD/VBUS/lane flip） | L155 |
+-| HDMI_RX | HDMI_RX_D0P | AG5 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M156 |
+-| HDMI_RX | HDMI_RX_D0N | AG4 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M157 |
+-| HDMI_RX | HDMI_RX_D1P | AH6 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M158 |
+-| HDMI_RX | HDMI_RX_D1N | AH5 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M159 |
+-| HDMI_RX | HDMI_RX_D2P | AJ5 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M160 |
+-| HDMI_RX | HDMI_RX_D2N | AJ4 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M161 |
+-| HDMI_RX | HDMI_RX_CLKP | AF6 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M162 |
+-| HDMI_RX | HDMI_RX_CLKN | AF5 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M163 |
+-| HDMI_RX | HDMI_RX_SCL_M1 | AG25 | Linux | M1 | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M164 |
+-| HDMI_RX | HDMI_RX_SDA_M1 | AG24 | Linux | M1 | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M165 |
+-| HDMI_RX | HDMI_RX_HPDOUT_M0 | AJ27 | Linux | M0 | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M166 |
+-| HDMI_RX | HDMI_RX_CEC_M0 | AJ26 | Linux | M0 | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M167 |
+-| HDMI_RX | HDMI_RX_DET_L | AL30 | Linux | — | disabled; hdmim1_rx | hdmim1_rx (CEC/SCL/SDA/HPD) | &hdmirx_ctrler | okay | Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认 | 是（Linux） | 是（HPD/CEC/DET） | M168 |
+-| HDMI_TX | HDMI_TX0_D0P | AJ2 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N169 |
+-| HDMI_TX | HDMI_TX0_D0N | AJ1 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N170 |
+-| HDMI_TX | HDMI_TX0_D1P | AK3 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N171 |
+-| HDMI_TX | HDMI_TX0_D1N | AK2 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N172 |
+-| HDMI_TX | HDMI_TX0_D2P | AL2 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N173 |
+-| HDMI_TX | HDMI_TX0_D2N | AL1 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N174 |
+-| HDMI_TX | HDMI_TX0_D3P | AH3 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N175 |
+-| HDMI_TX | HDMI_TX0_D3N | AH2 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N176 |
+-| HDMI_TX | HDMI_TX0_SCL_M0 | AJ28 | Linux | M0 | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N177 |
+-| HDMI_TX | HDMI_TX0_SDA_M0 | AJ25 | Linux | M0 | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N178 |
+-| HDMI_TX | HDMI_TX0_HPD_M0 | B26 | Linux | M0 | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N179 |
+-| HDMI_TX | HDMI_TX0_CEC_M0 | AK24 | Linux | M0 | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N180 |
+-| HDMI_TX | HDMI0_TX_ON_H | AK30 | Linux | — | HDMI0 okay in v11; Linux entry disabled | hdmim0_tx0_scl/sda/hpd/cec | &hdmi0 / &hdptxphy_hdmi0 | okay | Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占 | 是（Linux） | 是（TX_ON/PHY 电源） | N181 |
+-| PCIe | PCIE30_PORT0_REF_CLKP | E33 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O182 |
+-| PCIe | PCIE30_PORT0_REF_CLKN | E34 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O183 |
+-| PCIe | PCIE30_PORT0_TX0P | D32 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O184 |
+-| PCIe | PCIE30_PORT0_TX0N | D33 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O185 |
+-| PCIe | PCIE30_PORT0_RX0P | G33 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O186 |
+-| PCIe | PCIE30_PORT0_RX0N | G34 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O187 |
+-| PCIe | PCIE30_PORT0_TX1P | C33 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O188 |
+-| PCIe | PCIE30_PORT0_TX1N | C34 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O189 |
+-| PCIe | PCIE30_PORT0_RX1P | F32 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O190 |
+-| PCIe | PCIE30_PORT0_RX1N | F33 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O191 |
+-| PCIe | PCIE30_PORT1_REF_CLKP | A28 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O192 |
+-| PCIe | PCIE30_PORT1_REF_CLKN | B28 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O193 |
+-| PCIe | PCIE30_PORT1_TX0P | B30 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O194 |
+-| PCIe | PCIE30_PORT1_TX0N | A30 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O195 |
+-| PCIe | PCIE30_PORT1_RX0P | B32 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O196 |
+-| PCIe | PCIE30_PORT1_RX0N | A32 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O197 |
+-| PCIe | PCIE30_PORT1_TX1P | C29 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O198 |
+-| PCIe | PCIE30_PORT1_TX1N | B29 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O199 |
+-| PCIe | PCIE30_PORT1_RX1P | C31 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O200 |
+-| PCIe | PCIE30_PORT1_RX1N | B31 | Linux | — | disabled | pcie30x4m1_pins (sideband) | &pcie30phy / &pcie3x4 | okay | Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认 | 是（Linux） | 是（refclk/reset/power） | O201 |
+-| MIPI | MIPI_CSI0_RX_D0N | AG34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P202 |
+-| MIPI | MIPI_CSI0_RX_D0P | AG33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P203 |
+-| MIPI | MIPI_CSI0_RX_D1N | AH34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P204 |
+-| MIPI | MIPI_CSI0_RX_D1P | AH33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P205 |
+-| MIPI | MIPI_CSI0_RX_D2N | AK34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P206 |
+-| MIPI | MIPI_CSI0_RX_D2P | AK33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P207 |
+-| MIPI | MIPI_CSI0_RX_D3N | AL34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P208 |
+-| MIPI | MIPI_CSI0_RX_D3P | AL33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P209 |
+-| MIPI | MIPI_CSI0_RX_CLK0N | AJ34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P210 |
+-| MIPI | MIPI_CSI0_RX_CLK0P | AJ33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P211 |
+-| MIPI | MIPI_CSI0_RX_CLK1N | AM34 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P212 |
+-| MIPI | MIPI_CSI0_RX_CLK1P | AM33 | Linux | — | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P213 |
+-| MIPI | MIPI_CAMERA3_CLK_M0 | F24 | 未标注 | M0 | disabled | csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk | CSI0 graph / IMX415 endpoint | okay (pipeline); sensor disabled | Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测 | 是（pipeline）；sensor 否（待确认） | 是（lane/clock/power/sensor） | P214 |
+-
+-## 关键冲突和兼容处理
+ 
+-- UART3：Excel 为 M2，EVB7 SylixOS 入口为 M0；Linux 专用 dtsi 使用 `uart3m2_xfer`，节点仍按所属系统 disabled。
+-- CAN1：Excel 为 M1，EVB7 入口为 M0；Linux 专用 dtsi 使用 `can1m1_pins`，节点仍按所属系统 disabled。
+-- GMAC0/GMAC1：Excel 两组 RGMII 全量保留，Linux 节点均打开；PHY 地址、reset GPIO、TX/RX delay 需原理图/实测。
+-- HDMI TX0：Linux 入口打开 `hdmi0`、`hdptxphy_hdmi0`、`route_hdmi0`，并绑定 `hdmim0_tx0_*`。
+-- HDMI RX：Linux 入口打开 `hdmirx_ctrler`，绑定 `hdmim1_rx`，补 `hdmirx-det-gpios`；HPD/CEC/DET 极性仍需原理图确认。
+-- PCIe 3.0 x4：打开 `pcie30phy` aggregation 和 `pcie3x4`，绑定 `pcie30x4m1_pins`；reset、refclk、3.3 V 电源待确认。
+-- MIPI CSI0：建立 DPHY→CSI host→RKCIF 四 lane graph；IMX415 sensor 节点保留 endpoint 但 disabled，等待 sensor、电源、时钟和 lane 实测。
+-- USB Type-C：PHY、role switch、PD 控制器、VBUS 分开；当前 connector/role graph 可编译，VBUS enable GPIO 和 HUSB311 地址待确认。
+-- `SDMMC_DET_L`：Linux 节点 disabled，描述使用 active-low；Excel/原理图必须最终确认，不能按节点名称单独推断。
+-- 黄色 GPIO：没有 Linux 消费者的引脚未分配给 Wi-Fi、蓝牙、PCIe、MIPI 或电源节点。AP6398S 仅在板型 overlay 中提供固件。
++| 接口 | 信号 | RK3588 球位 | 原表系统 | 配置或接线 | 原表位置 |
++| --- | --- | --- | --- | --- | --- |
++| GMAC | GMAC0_RXD0 | AD32 | Linux | &gmac0 / gmac0_rx_bus2 | B2 |
++| GMAC | GMAC0_RXD1 | AD31 | Linux | &gmac0 / gmac0_rx_bus2 | B3 |
++| GMAC | GMAC0_RXD2 | AC32 | Linux | &gmac0 / gmac0_rgmii_bus | B4 |
++| GMAC | GMAC0_RXD3 | AC31 | Linux | &gmac0 / gmac0_rgmii_bus | B5 |
++| GMAC | GMAC0_TXD0 | AD33 | Linux | &gmac0 / gmac0_tx_bus2 | B6 |
++| GMAC | GMAC0_TXD1 | AD34 | Linux | &gmac0 / gmac0_tx_bus2 | B7 |
++| GMAC | GMAC0_TXD2 | AC33 | Linux | &gmac0 / gmac0_rgmii_bus | B8 |
++| GMAC | GMAC0_TXD3 | AC34 | Linux | &gmac0 / gmac0_rgmii_bus | B9 |
++| GMAC | GMAC0_RXDV_CRS | AE31 | Linux | &gmac0 / gmac0_rx_bus2 | B10 |
++| GMAC | GMAC0_RXCLK | AE32 | Linux | &gmac0 / gmac0_rgmii_clk | B11 |
++| GMAC | GMAC0_TXEN | AE34 | Linux | &gmac0 / gmac0_tx_bus2 | B12 |
++| GMAC | GMAC0_TXCLK | AE33 | Linux | &gmac0 / gmac0_rgmii_clk | B13 |
++| GMAC | GMAC0_MDIO | AB33 | Linux | &gmac0 / gmac0_miim | B14 |
++| GMAC | GMAC0_MDC | AB34 | Linux | &gmac0 / gmac0_miim | B15 |
++| GMAC | GMAC0_MCLKINOUT | AF34 | Linux | &gmac0 / gmac0_clkinout | B16 |
++| GMAC | GMAC0_RSTn | AJ24 | Linux | &gmac0 / PHY 复位 GPIO3_C7 低有效 | B17 |
++| GMAC | GMAC1_RXD0 | AG29 | Linux | &gmac1 / gmac1_rx_bus2 | B18 |
++| GMAC | GMAC1_RXD1 | AG28 | Linux | &gmac1 / gmac1_rx_bus2 | B19 |
++| GMAC | GMAC1_RXD2 | AD27 | Linux | &gmac1 / gmac1_rgmii_bus | B20 |
++| GMAC | GMAC1_RXD3 | AE27 | Linux | &gmac1 / gmac1_rgmii_bus | B21 |
++| GMAC | GMAC1_TXD0 | AC28 | Linux | &gmac1 / gmac1_tx_bus2 | B22 |
++| GMAC | GMAC1_TXD1 | AC29 | Linux | &gmac1 / gmac1_tx_bus2 | B23 |
++| GMAC | GMAC1_TXD2 | AA29 | Linux | &gmac1 / gmac1_rgmii_bus | B24 |
++| GMAC | GMAC1_TXD3 | AA30 | Linux | &gmac1 / gmac1_rgmii_bus | B25 |
++| GMAC | GMAC1_RXDV_CRS | AH29 | Linux | &gmac1 / gmac1_rx_bus2 | B26 |
++| GMAC | GMAC1_RXCLK | AH30 | Linux | &gmac1 / gmac1_rgmii_clk | B27 |
++| GMAC | GMAC1_TXEN | AD29 | Linux | &gmac1 / gmac1_tx_bus2 | B28 |
++| GMAC | GMAC1_TXCLK | AD28 | Linux | &gmac1 / gmac1_rgmii_clk | B29 |
++| GMAC | GMAC1_MDIO | Y30 | Linux | &gmac1 / gmac1_miim | B30 |
++| GMAC | GMAC1_MDC | Y31 | Linux | &gmac1 / gmac1_miim | B31 |
++| GMAC | GMAC1_MCLKINOUT | AE29 | Linux | &gmac1 / gmac1_clkinout | B32 |
++| GMAC | GMAC1_RSTn | AA28 | Linux | &gmac1 / PHY 复位 GPIO3_B7 低有效 | B33 |
++| UART | UART0_TX_M2 | AL29 | SylixOS | &uart0 / uart0m2_xfer | C34 |
++| UART | UART0_RX_M2 | AL28 | SylixOS | &uart0 / uart0m2_xfer | C35 |
++| UART | UART1_TX_M1 | E26 | SylixOS | &uart1 / uart1m1_xfer | C36 |
++| UART | UART1_RX_M1 | E27 | SylixOS | &uart1 / uart1m1_xfer | C37 |
++| UART | UART2_TX_M0 | P29 | SylixOS | &uart2 / uart2m0_xfer | C38 |
++| UART | UART2_RX_M0 | R29 | SylixOS | &uart2 / uart2m0_xfer | C39 |
++| UART | UART3_TX_M2 | AK27 | SylixOS | &uart3 / uart3m2_xfer | C40 |
++| UART | UART3_RX_M2 | AL27 | SylixOS | &uart3 / uart3m2_xfer | C41 |
++| UART | UART4_TX_M1 | AG23 | SylixOS | &uart4 / uart4m1_xfer | C42 |
++| UART | UART4_RX_M1 | AH24 | SylixOS | &uart4 / uart4m1_xfer | C43 |
++| UART | UART5_TX_M1 | AH26 | SylixOS | &uart5 / uart5m1_xfer | C44 |
++| UART | UART5_RX_M1 | AH25 | SylixOS | &uart5 / uart5m1_xfer | C45 |
++| UART | UART6_TX_M1 | A25 | SylixOS | &uart6 / uart6m1_xfer | C46 |
++| UART | UART6_RX_M1 | A24 | SylixOS | &uart6 / uart6m1_xfer | C47 |
++| UART | UART7_TX_M0 | AB30 | SylixOS | &uart7 / uart7m0_xfer | C48 |
++| UART | UART7_RX_M0 | AB31 | SylixOS | &uart7 / uart7m0_xfer | C49 |
++| UART | UART8_TX_M0 | AK26 | SylixOS | &uart8 / uart8m0_xfer | C50 |
++| UART | UART8_RX_M0 | AL24 | SylixOS | &uart8 / uart8m0_xfer | C51 |
++| UART | UART9_TX_M2 | AB28 | SylixOS | &uart9 / uart9m2_xfer | C52 |
++| UART | UART9_RX_M2 | AA27 | SylixOS | &uart9 / uart9m2_xfer | C53 |
++| SPI | SPI0_CLK_M2 | D27 | SylixOS | &spi0 / spi0m2_pins | D54 |
++| SPI | SPI0_MOSI_M2 | D26 | SylixOS | &spi0 / spi0m2_pins | D55 |
++| SPI | SPI0_MISO_M2 | D25 | SylixOS | &spi0 / spi0m2_pins | D56 |
++| SPI | SPI0_CS0_M2 | E24 | SylixOS | &spi0 / spi0m2_cs0 | D57 |
++| SPI | SPI0_CS1_M2 | E25 | SylixOS | &spi0 / spi0m2_cs1 | D58 |
++| SPI | SPI1_CLK_M2 | F28 | SylixOS | &spi1 / spi1m2_pins | D59 |
++| SPI | SPI1_MOSI_M2 | F27 | SylixOS | &spi1 / spi1m2_pins | D60 |
++| SPI | SPI1_MISO_M2 | F26 | SylixOS | &spi1 / spi1m2_pins | D61 |
++| SPI | SPI1_CS0_M2 | E28 | SylixOS | &spi1 / spi1m2_cs0 | D62 |
++| SPI | SPI1_CS1_M2 | G26 | SylixOS | &spi1 / spi1m2_cs1 | D63 |
++| I2C | I2C2_SCL_M3 | D30 | SylixOS | &i2c2 / i2c2m3_xfer | E64 |
++| I2C | I2C2_SDA_M3 | E30 | SylixOS | &i2c2 / i2c2m3_xfer | E65 |
++| I2C | I2C3_SCL_M0 | G27 | SylixOS | &i2c3 / i2c3m0_xfer | E66 |
++| I2C | I2C3_SDA_M0 | G29 | SylixOS | &i2c3 / i2c3m0_xfer | E67 |
++| I2C | I2C4_SDA_M4 | D29 | SylixOS | &i2c4 / i2c4m4_xfer | E68 |
++| I2C | I2C4_SCL_M4 | E29 | SylixOS | &i2c4 / i2c4m4_xfer | E69 |
++| I2C | I2C6_SDA_M1 | F30 | SylixOS | &i2c6 / i2c6m1_xfer | E70 |
++| I2C | I2C6_SCL_M1 | E31 | SylixOS | &i2c6 / i2c6m1_xfer | E71 |
++| eMMC | eMMC_D0 | Y33 | SylixOS | &sdhci / emmc_bus8 | H76 |
++| eMMC | eMMC_D1 | W33 | SylixOS | &sdhci / emmc_bus8 | H77 |
++| eMMC | eMMC_D2 | V32 | SylixOS | &sdhci / emmc_bus8 | H78 |
++| eMMC | eMMC_D3 | AA33 | SylixOS | &sdhci / emmc_bus8 | H79 |
++| eMMC | eMMC_D4 | Y32 | SylixOS | &sdhci / emmc_bus8 | H80 |
++| eMMC | eMMC_D5 | AA32 | SylixOS | &sdhci / emmc_bus8 | H81 |
++| eMMC | eMMC_D6 | W32 | SylixOS | &sdhci / emmc_bus8 | H82 |
++| eMMC | eMMC_D7 | V33 | SylixOS | &sdhci / emmc_bus8 | H83 |
++| eMMC | eMMC_CMD | W34 | SylixOS | &sdhci / emmc_cmd | H84 |
++| eMMC | eMMC_CLKOUT | V34 | SylixOS | &sdhci / emmc_clk | H85 |
++| eMMC | eMMC_DATA_STROBE | Y34 | SylixOS | &sdhci / emmc_data_strobe | H86 |
++| eMMC | eMMC_RSTn | AA34 | SylixOS | &sdhci / emmc_rstnout | H87 |
++| USB | TYPEC0_OTG_DP | AL12 | Linux | &usbdrd_dwc3_0 / u2phy0_otg | L129 |
++| USB | TYPEC0_OTG_DM | AM12 | Linux | &usbdrd_dwc3_0 / u2phy0_otg | L130 |
++| USB | TYPEC0_SBU1 | AL15 | Linux | Type-C0 SBU 辅助线（DP 未纳入数据口验收） | L131 |
++| USB | TYPEC0_SBU2 | AM15 | Linux | Type-C0 SBU 辅助线（DP 未纳入数据口验收） | L132 |
++| USB | TYPEC0_SSTX1P | AP14 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L133 |
++| USB | TYPEC0_SSTX1N | AN14 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L134 |
++| USB | TYPEC0_SSRX1P | AN13 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L135 |
++| USB | TYPEC0_SSRX1N | AP13 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L136 |
++| USB | TYPEC0_SSTX2P | AP16 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L137 |
++| USB | TYPEC0_SSTX2N | AN16 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L138 |
++| USB | TYPEC0_SSRX2P | AN15 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L139 |
++| USB | TYPEC0_SSRX2N | AP15 | Linux | &usbdrd_dwc3_0 / usbdp_phy0_u3 | L140 |
++| USB | TYPEC1_OTG_DP | AK9 | Linux | &usbdrd_dwc3_1 / u2phy1_otg | L141 |
++| USB | TYPEC1_OTG_DM | AL9 | Linux | &usbdrd_dwc3_1 / u2phy1_otg | L142 |
++| USB | TYPEC1_SBU1 | AL10 | Linux | Type-C1 SBU 辅助线（DP 未纳入数据口验收） | L143 |
++| USB | TYPEC1_SBU2 | AM10 | Linux | Type-C1 SBU 辅助线（DP 未纳入数据口验收） | L144 |
++| USB | TYPEC1_SSTX1P | AP9 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L145 |
++| USB | TYPEC1_SSTX1N | AN9 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L146 |
++| USB | TYPEC1_SSRX1P | AN8 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L147 |
++| USB | TYPEC1_SSRX1N | AP8 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L148 |
++| USB | TYPEC1_SSTX2P | AP11 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L149 |
++| USB | TYPEC1_SSTX2N | AN11 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L150 |
++| USB | TYPEC1_SSRX2P | AN10 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L151 |
++| USB | TYPEC1_SSRX2N | AP10 | Linux | &usbdrd_dwc3_1 / usbdp_phy1_u3 | L152 |
++| USB | USB20_HOST0_DP | AK6 | Linux | &usb_host0_ehci/ohci / u2phy2_host / U8 / NET2 | L153 |
++| USB | USB20_HOST0_DM | AL6 | Linux | &usb_host0_ehci/ohci / u2phy2_host / U8 / NET2 | L154 |
++| USB | USB20_HOST1_DP | AL7 | Linux | &usb_host1_ehci/ohci / u2phy3_host / U9 / NET3 | L155 |
++| USB | USB20_HOST1_DM | AM7 | Linux | &usb_host1_ehci/ohci / u2phy3_host / U9 / NET3 | L156 |
+ 
+-## 未决项分类
++## 对外连接与启动
+ 
+-| 类别 | 当前处理 |
+-| --- | --- |
+-| 需要原理图确认 | GMAC PHY/reset/delay、SDMMC_DET_L、USB VBUS/PD、HDMI HPD/CEC/DET、PCIe reset/refclk/power、MIPI sensor/clock/lane、所有外设电气方向 |
+-| 需要 U-Boot/DDR 确认 | EVB7 `MiniLoaderAll.bin`、`uboot.img`、`syboot.img`、DDR/TPL 和最终 loader；第一阶段不接入 Linux 构建 |
+-| 需要实机验证 | 双网口链路、HDMI RX/TX、PCIe FPGA link、USB-C role/DP altmode、MIPI capture、AP6398S Wi-Fi/蓝牙 |
+-| 暂按 Excel 推断 | 所有黄色 mux、所属系统和业务用途；矩阵中的 disabled 仅表达 Linux 第一阶段归属，不否定物理存在 |
++- UART0 M2（AL29 TX、AL28 RX）经 FPGA 引出 Linux 控制台，1500000 8N1。UART1–9 供业务使用。主板第 2 页的 J56 仍接 UART2 M0。早期固件日志取决于 loader 和 FPGA 的初始化。
++- SPI0/1 均使用 M2，分别启用两个原生片选。I²C2/3/4/6 分别使用 M3/M0/M4/M1。具体 SPI 从设备、片选模式和频率由外设资料决定。Linux 5.10 rk3x I²C 驱动使用中断或轮询，I²C DMA 尚未验证。
++- USB0/1 是两路 USB 3.0 Type-C OTG 控制器。接口主板第 5 页的 J194 只引出 Type-C1 的 D+/D−。SuperSpeed 对外连接、翻转和角色切换以实装联调为准。
++- USB2/3 是两路 USB 2.0 Host。电源板第 4 页的 U8/U9 均为 CH397A，各引出一路 10/100 Mbit/s 以太网，分别对应 NET2/NET3。Linux 按实际 USB 描述符枚举网卡，CDC-ECM 模式使用 cdc_ether。
++- RK1 的 GMAC1 经 RTL8211FI 接面板 NET1，GMAC0 经 RTL8211FI 接 RK2 板内互联。各自的 MDIO 地址为 1。参考时钟方向按 PHY CLKOUT 回到 MCLKINOUT 的图纸配置，RGMII 时序需在板上验证。
++- CPU 的 MMC0 别名指向 8 位 eMMC。工程镜像布局为 eMMC 第一分区放 boot、第二分区放 ext4 根文件系统。HDMI、PCIe、摄像头和可移除 SD 均未纳入这版外设。
+diff --git a/docs/evb7-kernel-compatibility.md b/docs/evb7-kernel-compatibility.md
+index 93bfa40..7f54718 100644
+--- a/docs/evb7-kernel-compatibility.md
++++ b/docs/evb7-kernel-compatibility.md
+@@ -22,14 +22,21 @@
+ ## 板级最小兼容改动
+ 
+ - 新入口 `rk3588-evb7-openEuler.dts` 只包含 `rk3588-evb7-openEuler.dtsi` 和当前 `rk3588-linux.dtsi`。
+-- `rk3588-evb7-openEuler.dtsi` 定义 EVB7 电源占位、GMAC/RGMII、Excel mux 的 UART/SPI/I2C/CAN/PWM/eMMC/SD 描述，以及 HDMI、USB、PCIe、CSI0 图连接。
+-- SylixOS 所属控制器保留 pinctrl 映射但默认 disabled；UART2 只作为 Linux early-console 例外。
+-- IMX415 节点保留四 lane endpoint 但 disabled；sensor 电源、xvclk、pwdn 和真实 lane 需要原理图/实机确认。
+-- `rk3588-evb7-openEuler.dtsi` 没有 `bootdisk`、SylixOS bootargs、Android 分区或 `rk3588j.dtsi`。
++- RK1 单 openEuler 启用 UART0–9、SPI0/1、I²C2/3/4/6、两路 GMAC、四个 USB 数据口和 8 位 eMMC。UART0 M2 经 FPGA 输出 Linux 控制台，板级入口关闭通用 Linux 文件默认启用的 UART2 FIQ debugger。
++- 新版 Excel 的球位、复用及 Linux 接管情况见 [RK1 接口矩阵](evb7-excel-dts-interface-matrix.md)。GPIO1_C6/C7 的 I²C4 M4 已按电平转换器两端接线确认。
++- HDMI、摄像头和 PCIe 在 RK1 DTB 中关闭。eMMC 引用 RK806 上的 3.3 V VCC 和 1.8 V VCCQ。
+ 
+ ## 验证记录
+ 
+-标准 `make ARCH=arm64 rk3588-evb7-openEuler.dtb` 在当前容器于 `scripts/kconfig/lexer.lex.c` 阶段因缺少 `flex` 失败；这属于构建环境依赖，不是 DTS 语法错误。按内核 Makefile 的 `-x assembler-with-cpp` 方式执行等价预处理和 DTC：
++初次执行标准 `make` 时，当前容器缺少 `flex`/`bison`，在 `scripts/kconfig` 阶段停止；这属于构建环境依赖，不是 DTS 语法错误。随后将 Ubuntu 24.04 的 `flex`、`bison`、`mkimage`、`dracut` 及依赖解压安装到用户目录 `/home/jiangkai/.local/evb7-tools`，并使用 `BISON_PKGDATADIR` 适配用户目录。现在完整 DTB 构建已通过：
++
++```text
++make ARCH=arm64 olddefconfig
++make ARCH=arm64 rockchip/rk3588-evb7-openEuler.dtb
++make ARCH=arm64 dtbs
++```
++
++仍保留以下等价预处理和 DTC 流程作为不依赖 Kconfig 的快速验证：
+ 
+ ```text
+ cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp ... rk3588-evb7-openEuler.dts
+diff --git a/docs/evb7-openEuler-boot-validation.md b/docs/evb7-openEuler-boot-validation.md
+index df2c580..4259351 100644
+--- a/docs/evb7-openEuler-boot-validation.md
++++ b/docs/evb7-openEuler-boot-validation.md
+@@ -9,6 +9,6 @@ rk3588-evb7-openEuler.dtb
+ extlinux/extlinux.conf
+ ```
+ 
+-`extlinux.conf` 的 `fdt` 行明确指向 `rk3588-evb7-openEuler.dtb`，没有引用 Firefly、ROC 或 SylixOS DTB。`Image`/`initrd.img` 复用当前工作区已有 openEuler boot 构建产物；EVB7 DTB 是本阶段按当前 5.10 kernel 预处理和 DTC 生成的版本。
++`extlinux.conf` 的 fdt 指向 `rk3588-evb7-openEuler.dtb`。其 append 直接取自本次编出的 DTB，指定 `console=ttyS0,1500000n8`、`root=/dev/mmcblk0p2`、ext4 和 rootwait。RK1 板级 DTB 将 mmc0 分配给 eMMC。SBC 镜像构建脚本在 GPT 的第一分区放 boot、第二分区放 ext4 根文件系统。
+ 
+-该目录只验证 DTB 名称、bootargs 和文件布局，不执行 `gen_image.sh`，也不写入 EVB7 `MiniLoaderAll.bin`、`uboot.img` 或 `update.img`。
++`Image` 和 `initrd.img` 沿用此前的构建产物。本次核对已编译的 DTB、extlinux 及引脚复用。实机启动、eMMC 实际分区和早期固件串口仍需在板上核验。上板检查项目见 [第一阶段验证记录](evb7-stage1-validation.md)。
+diff --git a/docs/evb7-stage1-validation.md b/docs/evb7-stage1-validation.md
+index 59a4049..9a13536 100644
+--- a/docs/evb7-stage1-validation.md
++++ b/docs/evb7-stage1-validation.md
+@@ -1,18 +1,21 @@
+ # EVB7 第一阶段验证记录
+ 
+-已执行：
++以 `board-input/RK3588对外设备树接口表_最终版_电路图冲突标注后修改.xlsx` 的 Sheet1 核对 98 项接口信号和 12 项 eMMC 信号。工作簿保留原始所属系统字段，板级配置按 RK1 单 openEuler 分配。
+ 
+-```text
++```bash
+ python3 tools/evb7_excel_matrix.py
+-  wrote .../docs/evb7-excel-dts-interface-matrix.md (213 yellow signals)
++python3 tools/validate_evb7_stage1.py --boot-dir openeuler-sbc-sig/scripts/build/evb7-openEuler-boot
++```
++
++设备树构建现已通过用户目录工具链完成：
+ 
+-python3 tools/validate_evb7_stage1.py
+-  yellow_signals=213
+-  matrix_rows=213
+-  VALIDATION OK
++```text
++make ARCH=arm64 olddefconfig
++make ARCH=arm64 rockchip/rk3588-evb7-openEuler.dtb
++make ARCH=arm64 dtbs
+ ```
+ 
+-设备树等价构建（内核 `make` 因环境缺少 `flex` 无法进入 syncconfig，见兼容记录）：
++另外保留以下等价预处理和 DTC 流程：
+ 
+ ```text
+ cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+@@ -29,21 +32,21 @@ dtc -@ -I dts -O dtb \
+ # exit 0; only existing RK3588 graph/unit-address warnings
+ ```
+ 
+-DTB 内容检查：
++## RK1 编译结果
+ 
+-```text
+-model      = RK3588 EVB7 openEuler
+-compatible = rockchip,rk3588-evb7 rockchip,rk3588
+-GMAC0/1    = okay
+-HDMI TX0   = okay
+-HDMI RX    = okay
+-PCIe x4    = okay
+-CSI0 graph = okay; IMX415 sensor = disabled pending hardware confirmation
+-Type-C0/1 = okay
+-SD/eMMC    = disabled according to Excel SylixOS ownership
+-chosen.bootargs = Linux extlinux template; root UUID remains the builder placeholder
+-```
++| 项目 | 从 DTB 和启动目录核对的配置 |
++| --- | --- |
++| 控制台 | stdout-path 为 `serial0:1500000n8`，Linux 控制台为 `ttyS0`。UART0 M2 使用 AL29/AL28。UART2 的 FIQ 调试节点已关闭。 |
++| 串行总线 | UART0–9、I²C2/3/4/6、SPI0/1 全部启用，复用组与修订表逐组匹配。两路 SPI 各两个片选。 |
++| USB | USB0/1 为支持 SuperSpeed 的双角色 DWC3，USB2/3 的 EHCI/OHCI 和 USB2 PHY 均启用。两路 CH397A 经 USB 枚举，分别接 NET2、NET3。 |
++| GMAC | 各自 MDIO 上的 RTL8211FI 地址均为 1。GMAC0 对应板内互联，GMAC1 对应 NET1。 |
++| eMMC | mmc0 对应 8 位不可移除 eMMC，连接 VCC 和 VCCQ。extlinux 与 DTB 均指定工程 GPT 布局中的第二分区 `/dev/mmcblk0p2`、ext4 和 rootwait。 |
++| 引脚占用 | 对上述 UART、I²C、SPI、PMIC 的 SPI2、eMMC、两路 GMAC 及各自 PHY 复位脚做静态检查，86 个 GPIO-bank 引脚无重复。USB 专用差分引脚按控制器的 PHY 引用单独检查。 |
++| 其他 | HDMI TX/RX、PCIe x4、摄像头链路和可移除 SD 关闭。 |
+ 
+-`git diff --check` 在根仓库、当前 kernel 子仓库和 sbc 构建子仓库均通过。没有把 `rk3588j.dtsi`、SylixOS `bootargs`、`bootdisk` 或 `SYS_STATUS_VIDEO_SVEP` 引入新 Linux DTS。
++## 实物验收
+ 
+-对 Linux 第一阶段实际启用的 GMAC0/1、UART2、HDMI TX0/RX、PCIe x4 pinctrl group 做了静态 pin tuple 去重：17 个 group、41 个 pin tuple，重复数为 0。
++1. 将 FPGA 的 UART0 透传到可接线的调试端，用 1500000 8N1 接收 Linux 日志。原理图上的 J56 仍为 UART2。loader 阶段的串口由相应固件单独设置。
++2. 用 `findmnt /` 和 `lsblk -f` 确认根文件系统来自 eMMC。此配置对应工程生成的 boot 分区 1、ext4 根分区 2，现板若保留旧的 syboot/filesys 分区布局，部署时需匹配实际分区。
++3. 用 `lsusb -t`、`ip -br link` 和 `ethtool` 分别检验两颗 CH397A 的枚举及百兆链路。两个 USB 3.0 口的实际 SuperSpeed、正反插及角色切换需用已知良好的设备和线材验证，公开图中 J194 仅画出 USB 2.0 数据对。
++4. 串口、SPI 在 FPGA 上的引出和片选需按实际逻辑验证。I²C 常规读写与 DMA 分开验收，当前 rk3x I²C 驱动实现中断或轮询传输。
+diff --git a/tools/evb7_excel_matrix.py b/tools/evb7_excel_matrix.py
+index f11f0ed..274a72b 100644
+--- a/tools/evb7_excel_matrix.py
++++ b/tools/evb7_excel_matrix.py
+@@ -1,57 +1,36 @@
+ #!/usr/bin/env python3
+-"""Generate the EVB7 Excel-to-Linux-DTS audit matrix.
+-
+-The workbook is deliberately read as data_only=False so the signal text and
+-merged ownership cells remain auditable.  Yellow is the workbook's final
+-truth (RGB FFFFFF00).
+-"""
++"""Build the RK1 openEuler interface matrix from the revised workbook."""
+ from __future__ import annotations
+ 
+ import re
+-from collections import Counter, defaultdict
++from collections import Counter
++from dataclasses import dataclass
+ from pathlib import Path
+ 
+ from openpyxl import load_workbook
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+-XLSX = ROOT / "board-input/RK3588对外设备树接口表_最终版.xlsx"
++XLSX = ROOT / "board-input/RK3588对外设备树接口表_最终版_电路图冲突标注后修改.xlsx"
+ OUT = ROOT / "docs/evb7-excel-dts-interface-matrix.md"
++COLUMNS = {2: "GMAC", 3: "UART", 4: "SPI", 5: "I2C", 8: "eMMC", 12: "USB"}
+ 
+-CATEGORY_BY_COL = {
+-    2: "网口",
+-    3: "UART",
+-    4: "SPI",
+-    5: "I2C",
+-    6: "PWM",
+-    7: "CAN",
+-    8: "eMMC",
+-    9: "SD",
+-    10: "SARADC",
+-    11: "GPIO",
+-    12: "USB",
+-    13: "HDMI_RX",
+-    14: "HDMI_TX",
+-    15: "PCIe",
+-    16: "MIPI",
++# Sheet1 leaves Q76:Q87 blank. These BGA balls come from core schematic PDF p.4.
++EMMC_BALLS = {
++    "eMMC_D0": "Y33", "eMMC_D1": "W33", "eMMC_D2": "V32", "eMMC_D3": "AA33",
++    "eMMC_D4": "Y32", "eMMC_D5": "AA32", "eMMC_D6": "W32", "eMMC_D7": "V33",
++    "eMMC_CMD": "W34", "eMMC_CLKOUT": "V34", "eMMC_DATA_STROBE": "Y34", "eMMC_RSTn": "AA34",
+ }
++# Only this green pair has a verified in-scope mux (core p.6 and interface board p.12).
++I2C4_PINS = {("I2C4_SDA_M4", "D29"), ("I2C4_SCL_M4", "E29")}
+ 
+-GROUP = {
+-    "网口": dict(source="GMAC0/1 未按板级 mux 覆盖", labels="gmac{n}_miim; gmac{n}_rx_bus2; gmac{n}_tx_bus2; gmac{n}_rgmii_clk; gmac{n}_rgmii_bus", target="&gmac{n}", status="okay", conflict="EVB7 v11 只显式配置 GMAC1；Linux 入口未给 GMAC0 业务定义", enable="是", schematic="是（PHY 地址、reset、delay）"),
+-    "UART": dict(source="UART0 M2 / UART1 M1 / UART2 M0 / UART3 M0 / UART4 M1 / UART5 M1 / UART6 M1 / UART7 M0 / UART8 M0 / UART9 M2", labels="uart{n}m{m}_xfer", target="&uart{n}", status="UART2 okay；其余 disabled", conflict="UART3 的 EVB7 源文件为 M0，与 Excel M2 冲突；其余 mux 与 Excel 一致", enable="UART2 为 Linux 调试例外；其余否（SylixOS）", schematic="否（mux）；是（外设归属）"),
+-    "SPI": dict(source="SPI0 M2 / SPI1 M2", labels="spi{n}m2_pins + spi{n}m2_cs0/cs1", target="&spi{n}", status="disabled", conflict="SylixOS 所属；Linux 保留 mux 描述但不抢占引脚", enable="否（SylixOS）", schematic="是（外设片选）"),
+-    "I2C": dict(source="I2C2 M3 / I2C3 M0 / I2C4 M4 / I2C6 M1", labels="i2c{n}m{m}_xfer", target="&i2c{n}", status="disabled", conflict="SylixOS 所属；I2C3 仅为后续 CSI0 sensor 控制总线预留", enable="否（SylixOS）", schematic="是（挂载器件）"),
+-    "PWM": dict(source="EVB7 源文件为 PWM0 M2 / PWM1 M2 / PWM2 M0 / PWM4 M0 / PWM5 M1 / PWM6 M0", labels="pwm{n}m{m}_pins", target="&pwm{n}", status="disabled", conflict="SylixOS 所属；不让风扇/背光节点抢占 Excel GPIO", enable="否（SylixOS）", schematic="是（负载极性/频率）"),
+-    "CAN": dict(source="CAN0 M0 / CAN1 M0", labels="can{n}m{m}_pins", target="&can{n}", status="disabled", conflict="CAN1 源文件为 M0，与 Excel M1 冲突；两路均为 SylixOS 所属", enable="否（SylixOS，mux 已按 Excel 描述）", schematic="是（收发器待确认）"),
+-    "eMMC": dict(source="sdhci boot-device；板级未显式绑定 eMMC pinctrl", labels="emmc_bus8; emmc_clk; emmc_cmd; emmc_data_strobe; emmc_rstnout", target="&sdhci", status="disabled", conflict="Excel 所属 SylixOS；当前 Linux DTB 只保留控制器与 pinctrl 映射", enable="否（SylixOS）", schematic="是（电压/HS400/启动介质）"),
+-    "SD": dict(source="sdmmc disabled；cd-gpios active-high（源文件）", labels="sdmmc_bus4; sdmmc_clk; sdmmc_cmd; sdmmc_det", target="&sdmmc", status="disabled", conflict="Excel 为 SDMMC_DET_L；源文件 active-high 与低有效命名冲突，Linux 保持 disabled", enable="否（SylixOS）", schematic="是（SDMMC_DET_L 极性）"),
+-    "SARADC": dict(source="&saradc okay（SylixOS 入口）", labels="（SARADC 通道，无 pinctrl label）", target="&saradc", status="disabled", conflict="Excel 所属 SylixOS，Linux 不创建按键/检测消费者", enable="否（SylixOS）", schematic="是（通道电压/阈值）"),
+-    "GPIO": dict(source="无统一外设消费者；部分被 SylixOS 分组", labels="GPIO controller（无 pinctrl consumer）", target="&gpio{bank}", status="available", conflict="黄色 GPIO 没有 Linux 消费者时不分配给 Wi-Fi/蓝牙/PCIe/MIPI/电源节点", enable="Linux 行保留 GPIO；其余否（SylixOS）", schematic="是（方向/上下拉/消费者）"),
+-    "USB": dict(source="EVB7 Type-C0 role/PHY 描述；PD 控制器未启用", labels="usbdp_phy0/1; u2phy0/1; usbdrd_dwc3_0/1", target="Type-C0/Type-C1 + USB host", status="okay", conflict="Type-C PHY、role switch、PD、VBUS 分开；VBUS enable GPIO 待原理图确认", enable="是（Linux）", schematic="是（PD/VBUS/lane flip）"),
+-    "HDMI_RX": dict(source="hdmirx_ctrler disabled（源文件）+ hdmim1_rx pinctrl", labels="hdmim1_rx; hdmim1_rx_scl/sda/cec/hpdin", target="&hdmirx_ctrler", status="okay", conflict="Linux 入口补齐 RX HPD/CEC/detect；DET 极性需原理图确认", enable="是（Linux）", schematic="是（HPD/CEC/DET）"),
+-    "HDMI_TX": dict(source="EVB7 源文件 HDMI0 okay；Linux Sylix 入口禁用", labels="hdmim0_tx0_scl/sda/hpd/cec", target="&hdmi0 + &hdptxphy_hdmi0", status="okay", conflict="Excel 要求 HDMI TX0；Linux 专用入口重新打开 TX0 并保持 TX1 不抢占", enable="是（Linux）", schematic="是（TX_ON/PHY 电源）"),
+-    "PCIe": dict(source="pcie30phy/pcie3x4 disabled（源文件）", labels="pcie30x4m1_pins", target="&pcie30phy + &pcie3x4", status="okay", conflict="Excel 为 PCIe 3.0 x4；打开 aggregation 与 x4 控制器，reset/power 待确认", enable="是（Linux）", schematic="是（refclk/reset/power）"),
+-    "MIPI": dict(source="imx415/csi2_dphy0/mipi2 pipeline disabled（源文件）", labels="csi2_dphy0; csi2_dphy0_hw; mipi0_csi2; mipim0_camera3_clk", target="CSI0 DPHY + CSI host + RKCIF + IMX415 endpoint", status="pipeline okay；sensor disabled", conflict="Excel 要求 CSI0 四 lane；Linux 专用入口补四 lane graph，sensor 电源/时钟待实测", enable="是（pipeline）；sensor 否（待确认）", schematic="是（lane/clock/power/sensor）"),
+-}
++
++@dataclass(frozen=True)
++class Signal:
++    kind: str
++    name: str
++    ball: str
++    coord: str
++    excel_os: str
+ 
+ 
+ def merged_value(ws, row: int, col: int):
+@@ -64,154 +43,110 @@ def merged_value(ws, row: int, col: int):
+     return None
+ 
+ 
+-def mux(signal: str) -> str:
+-    m = re.search(r"_M(\d+)", signal)
+-    return f"M{m.group(1)}" if m else "—"
+-
+-
+-def n_from_signal(signal: str) -> str:
+-    m = re.match(r"(?:GMAC|UART|SPI|I2C|CAN|PWM)(\d+)", signal)
+-    return m.group(1) if m else "?"
+-
+-
+-def current_mux(category: str, signal: str) -> str:
+-    if category == "网口":
+-        return "GMAC0 未配置；GMAC1 rgmii-rxid"
+-    if category == "UART":
+-        n = n_from_signal(signal)
+-        return {"0":"M2", "1":"M1", "2":"M0", "3":"M0", "4":"M1", "5":"M1", "6":"M1", "7":"M0", "8":"M0", "9":"M2"}.get(n, "—")
+-    if category == "SPI": return "M2"
+-    if category == "I2C": return {"2":"M3", "3":"M0", "4":"M4", "6":"M1"}.get(n_from_signal(signal), "—")
+-    if category == "CAN": return "M0"
+-    if category == "PWM": return {"0":"M2", "1":"M2", "2":"M0", "4":"M0", "5":"M1", "6":"M0"}.get(n_from_signal(signal), "—")
+-    if category == "GMAC": return "GMAC1 rgmii-rxid only; GMAC0 absent"
+-    if category == "SD": return "disabled; DET active-high"
+-    if category == "HDMI_RX": return "disabled; hdmim1_rx"
+-    if category == "HDMI_TX": return "HDMI0 okay in v11; Linux entry disabled"
+-    if category == "PCIe": return "disabled"
+-    if category == "MIPI": return "disabled"
+-    if category == "USB": return "Type-C0 partial; Type-C1/host depends on v11 defaults"
+-    return "—"
+-
+-
+-def kernel_label(category: str, signal: str) -> str:
+-    n = n_from_signal(signal)
+-    m = mux(signal)
+-    m_num = m.removeprefix("M")
+-    if category == "网口":
+-        g = "0" if signal.startswith("GMAC0") else "1"
+-        if "MDIO" in signal or "MDC" in signal: return f"gmac{g}_miim"
+-        if "MCLKINOUT" in signal: return f"gmac{g}_clkinout"
+-        if "RXD" in signal or "RXDV" in signal: return f"gmac{g}_rx_bus2 / gmac{g}_rgmii_bus"
+-        if "TXD" in signal or "TXEN" in signal: return f"gmac{g}_tx_bus2 / gmac{g}_rgmii_bus"
+-        if "CLK" in signal: return f"gmac{g}_rgmii_clk"
+-        return "reset GPIO (no pinctrl label)"
+-    if category in {"UART", "SPI", "I2C", "CAN", "PWM"}:
+-        base = {"UART":f"uart{n}m{m_num}_xfer", "SPI":f"spi{n}m{m_num}_pins", "I2C":f"i2c{n}m{m_num}_xfer", "CAN":f"can{n}m{m_num}_pins", "PWM":f"pwm{n}m{m_num}_pins"}[category]
+-        return base
+-    if category == "eMMC":
+-        return {"D0":"emmc_bus8", "D1":"emmc_bus8", "D2":"emmc_bus8", "D3":"emmc_bus8", "D4":"emmc_bus8", "D5":"emmc_bus8", "D6":"emmc_bus8", "D7":"emmc_bus8", "CMD":"emmc_cmd", "CLKOUT":"emmc_clk", "DATA_STROBE":"emmc_data_strobe", "RSTn":"emmc_rstnout"}.get(signal.removeprefix("eMMC_"), "emmc_*")
+-    if category == "SD": return "sdmmc_bus4 / sdmmc_cmd / sdmmc_clk / sdmmc_det"
+-    if category == "SARADC": return "SARADC channel (no pinctrl label)"
+-    if category == "GPIO": return "GPIO controller (no Linux consumer)"
+-    if category == "USB": return "usbdp_phy0/1, u2phy0/1, usbdrd_dwc3_0/1"
+-    if category == "HDMI_RX": return "hdmim1_rx (CEC/SCL/SDA/HPD)"
+-    if category == "HDMI_TX": return "hdmim0_tx0_scl/sda/hpd/cec"
+-    if category == "PCIe": return "pcie30x4m1_pins (sideband)"
+-    if category == "MIPI": return "csi2_dphy0 + mipi0_csi2 + mipim0_camera3_clk"
+-    return "—"
+-
+-
+-def target(category: str, signal: str) -> str:
+-    if category == "网口": return "&gmac0" if signal.startswith("GMAC0") else "&gmac1"
+-    if category in {"UART", "SPI", "I2C", "CAN", "PWM"}: return f"&{category.lower()}{n_from_signal(signal)}"
+-    if category == "eMMC": return "&sdhci"
+-    if category == "SD": return "&sdmmc"
+-    if category == "SARADC": return "&saradc"
+-    if category == "GPIO":
+-        bank = re.search(r"GPIO(\d+)_", signal)
+-        return f"&gpio{bank.group(1)}" if bank else "GPIO controller"
+-    if category == "USB": return "Type-C0/1 + USB host PHY"
+-    if category == "HDMI_RX": return "&hdmirx_ctrler"
+-    if category == "HDMI_TX": return "&hdmi0 / &hdptxphy_hdmi0"
+-    if category == "PCIe": return "&pcie30phy / &pcie3x4"
+-    if category == "MIPI": return "CSI0 graph / IMX415 endpoint"
+-    return "—"
+-
+-
+-def row_status(category: str, signal: str, system: str) -> str:
+-    if category == "网口" or category in {"USB", "HDMI_RX", "HDMI_TX", "PCIe"}: return "okay"
+-    if category == "MIPI": return "okay (pipeline); sensor disabled"
+-    if category == "UART" and signal.startswith("UART2_"): return "okay (debug)"
+-    if category == "GPIO" and system == "Linux": return "available"
+-    return "disabled"
+-
+-
+-def escape(v) -> str:
+-    return str(v if v is not None else "—").replace("|", "\\|").replace("\n", " ")
+-
+-
+-def main() -> None:
+-    ws = load_workbook(XLSX, data_only=True).active
+-    rows = []
+-    counts = Counter()
+-    for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
+-        for cell in row:
+-            if cell.column not in CATEGORY_BY_COL or cell.value is None:
++def read_signals() -> list[Signal]:
++    wb = load_workbook(XLSX, data_only=True)
++    ws = wb["Sheet1"]
++    signals = []
++    for row in ws.iter_rows(min_row=2):
++        ball = row[16].value
++        for col, kind in COLUMNS.items():
++            cell = row[col - 1]
++            color = cell.fill.fgColor
++            if not cell.value or cell.fill.patternType != "solid" or color.type != "rgb":
+                 continue
+-            rgb = cell.fill.fgColor.rgb if cell.fill and cell.fill.fgColor.type == "rgb" else None
+-            if not rgb or rgb.upper() not in {"FFFFFF00", "00FFFF00"}:
++            rgb = color.rgb[-6:].upper()
++            confirmed_i2c4 = kind == "I2C" and rgb == "92D050" and (cell.value, ball) in I2C4_PINS
++            if rgb != "FFFF00" and not confirmed_i2c4:
+                 continue
+-            category = CATEGORY_BY_COL[cell.column]
+-            signal = str(cell.value)
+-            system = merged_value(ws, cell.row, 19) or "未标注"
+-            pin = merged_value(ws, cell.row, 17) or "—"
+-            spec = GROUP[category]
+-            counts[category] += 1
+-            rows.append((category, signal, pin, system, mux(signal), current_mux(category, signal), kernel_label(category, signal), target(category, signal), row_status(category, signal, system), spec["conflict"], spec["enable"], spec["schematic"], cell.coordinate))
+-
++            pin = ball or EMMC_BALLS.get(cell.value)
++            if not pin:
++                raise ValueError(f"{cell.coordinate} ({cell.value}) 缺少球位")
++            signals.append(Signal(kind, cell.value, pin, cell.coordinate, merged_value(ws, cell.row, 19) or "未标注"))
++    wb.close()
++    return signals
++
++
++def bus_binding(signal: Signal) -> tuple[str, str]:
++    match = re.fullmatch(r"(UART|SPI|I2C)(\d+)_(\w+)_M(\d+)", signal.name)
++    if not match:
++        raise ValueError(f"{signal.coord} 的复用名无法识别：{signal.name}")
++    kind, number, func, mux = match.groups()
++    controller = f"{kind.lower()}{number}"
++    group = "xfer"
++    if kind == "SPI":
++        group = func.lower() if func.startswith("CS") else "pins"
++    return controller, f"{controller}m{mux}_{group}"
++
++
++def binding(signal: Signal) -> str:
++    name = signal.name
++    if signal.kind in ("UART", "SPI", "I2C"):
++        controller, group = bus_binding(signal)
++        return f"&{controller} / {group}"
++    if signal.kind == "GMAC":
++        controller, func = name.lower().split("_", 1)
++        if func == "rstn":
++            gpio = {"gmac0": "GPIO3_C7", "gmac1": "GPIO3_B7"}[controller]
++            return f"&{controller} / PHY 复位 {gpio} 低有效"
++        if func in ("mdc", "mdio"):
++            group = "miim"
++        elif func == "mclkinout":
++            group = "clkinout"
++        elif func in ("rxclk", "txclk"):
++            group = "rgmii_clk"
++        elif func in ("rxd0", "rxd1", "rxdv_crs"):
++            group = "rx_bus2"
++        elif func in ("txd0", "txd1", "txen"):
++            group = "tx_bus2"
++        else:
++            group = "rgmii_bus"
++        return f"&{controller} / {controller}_{group}"
++    if signal.kind == "eMMC":
++        func = name.removeprefix("eMMC_")
++        groups = {"CMD": "cmd", "CLKOUT": "clk", "DATA_STROBE": "data_strobe", "RSTn": "rstnout"}
++        return "&sdhci / emmc_" + (groups[func] if func in groups else "bus8")
++    port, _, func = name.partition("_")
++    if port in ("TYPEC0", "TYPEC1"):
++        n = port[-1]
++        if func.startswith("SBU"):
++            return f"Type-C{n} SBU 辅助线（DP 未纳入数据口验收）"
++        phy = f"u2phy{n}_otg" if func.startswith("OTG") else f"usbdp_phy{n}_u3"
++        return f"&usbdrd_dwc3_{n} / {phy}"
++    if name.startswith("USB20_HOST0_"):
++        return "&usb_host0_ehci/ohci / u2phy2_host / U8 / NET2"
++    if name.startswith("USB20_HOST1_"):
++        return "&usb_host1_ehci/ohci / u2phy3_host / U9 / NET3"
++    raise ValueError(f"{signal.coord} 的 USB 信号无法识别：{name}")
++
++
++def render(signals: list[Signal]) -> str:
++    counts = Counter(s.kind for s in signals)
++    external = len(signals) - counts["eMMC"]
+     lines = [
+-        "# EVB7 Excel 到 Linux DTS 接口矩阵",
+-        "",
+-        f"来源：`{XLSX.relative_to(ROOT)}`；黄色单元格按 RGB `FFFFFF00` 识别，共 **{len(rows)}** 个（验收预期 213）。",
+-        "目标实现：`openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts` 与 `.dtsi`。",
+-        "",
+-        "`Excel mux` 是最终硬件真值；`EVB7 源 mux` 来自 `board-input/evb7/rk3588_evb7.dts`、`rk3588-evb7-v11.dtsi`、`rk3588-evb7-v11-imx415.dtsi`；`kernel label` 是当前 openEuler 5.10 内核的 pinctrl label。SylixOS 所属接口保留 mux 和控制器映射但默认 disabled；UART2 仅作为 Linux early-console 例外。",
+-        "",
+-        "## 分类计数",
+-        "",
+-        "| 分类 | 黄色信号数 |",
+-        "| --- | ---: |",
++        "# RK1 单 openEuler 接口矩阵", "",
++        f"输入为 `{XLSX.name}` 的 Sheet1。五类接口共 {external} 条，eMMC 启动另计 {counts['eMMC']} 条。",
++        "球位和复用按修订表。I²C4 的绿色 M4 两行已经对图确认。eMMC 的球位取自核心板 PDF 第 4 页。",
++        "“原表系统”保留工作簿原文。表中所有已启用的控制器均由 RK1 的 openEuler 管理。",
++        "", "| 接口 | 信号数 |", "| --- | ---: |",
+     ]
+-    lines += [f"| {k} | {counts[k]} |" for k in CATEGORY_BY_COL.values()]
+-    lines += ["", "## 逐信号矩阵", "", "| 类别 | Excel 信号 | 3588 pin | 所属系统 | Excel mux | EVB7 源 mux | 当前 kernel pinctrl label | 目标节点 | 目标状态 | 冲突/兼容结论 | Linux 决策 | 原理图确认 | Excel 单元格 |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+-    for r in rows:
+-        lines.append("| " + " | ".join(escape(x) for x in r) + " |")
++    lines.extend(f"| {kind} | {counts[kind]} |" for kind in COLUMNS.values())
++    lines += ["", "| 接口 | 信号 | RK3588 球位 | 原表系统 | 配置或接线 | 原表位置 |",
++              "| --- | --- | --- | --- | --- | --- |"]
++    for s in signals:
++        lines.append(f"| {s.kind} | {s.name} | {s.ball} | {s.excel_os} | {binding(s)} | {s.coord} |")
+     lines += [
+-        "", "## 关键冲突和兼容处理", "",
+-        "- UART3：Excel 为 M2，EVB7 SylixOS 入口为 M0；Linux 专用 dtsi 使用 `uart3m2_xfer`，节点仍按所属系统 disabled。",
+-        "- CAN1：Excel 为 M1，EVB7 入口为 M0；Linux 专用 dtsi 使用 `can1m1_pins`，节点仍按所属系统 disabled。",
+-        "- GMAC0/GMAC1：Excel 两组 RGMII 全量保留，Linux 节点均打开；PHY 地址、reset GPIO、TX/RX delay 需原理图/实测。",
+-        "- HDMI TX0：Linux 入口打开 `hdmi0`、`hdptxphy_hdmi0`、`route_hdmi0`，并绑定 `hdmim0_tx0_*`。",
+-        "- HDMI RX：Linux 入口打开 `hdmirx_ctrler`，绑定 `hdmim1_rx`，补 `hdmirx-det-gpios`；HPD/CEC/DET 极性仍需原理图确认。",
+-        "- PCIe 3.0 x4：打开 `pcie30phy` aggregation 和 `pcie3x4`，绑定 `pcie30x4m1_pins`；reset、refclk、3.3 V 电源待确认。",
+-        "- MIPI CSI0：建立 DPHY→CSI host→RKCIF 四 lane graph；IMX415 sensor 节点保留 endpoint 但 disabled，等待 sensor、电源、时钟和 lane 实测。",
+-        "- USB Type-C：PHY、role switch、PD 控制器、VBUS 分开；当前 connector/role graph 可编译，VBUS enable GPIO 和 HUSB311 地址待确认。",
+-        "- `SDMMC_DET_L`：Linux 节点 disabled，描述使用 active-low；Excel/原理图必须最终确认，不能按节点名称单独推断。",
+-        "- 黄色 GPIO：没有 Linux 消费者的引脚未分配给 Wi-Fi、蓝牙、PCIe、MIPI 或电源节点。AP6398S 仅在板型 overlay 中提供固件。",
+-        "",
+-        "## 未决项分类",
+-        "",
+-        "| 类别 | 当前处理 |",
+-        "| --- | --- |",
+-        "| 需要原理图确认 | GMAC PHY/reset/delay、SDMMC_DET_L、USB VBUS/PD、HDMI HPD/CEC/DET、PCIe reset/refclk/power、MIPI sensor/clock/lane、所有外设电气方向 |",
+-        "| 需要 U-Boot/DDR 确认 | EVB7 `MiniLoaderAll.bin`、`uboot.img`、`syboot.img`、DDR/TPL 和最终 loader；第一阶段不接入 Linux 构建 |",
+-        "| 需要实机验证 | 双网口链路、HDMI RX/TX、PCIe FPGA link、USB-C role/DP altmode、MIPI capture、AP6398S Wi-Fi/蓝牙 |",
+-        "| 暂按 Excel 推断 | 所有黄色 mux、所属系统和业务用途；矩阵中的 disabled 仅表达 Linux 第一阶段归属，不否定物理存在 |",
++        "", "## 对外连接与启动", "",
++        "- UART0 M2（AL29 TX、AL28 RX）经 FPGA 引出 Linux 控制台，1500000 8N1。UART1–9 供业务使用。主板第 2 页的 J56 仍接 UART2 M0。早期固件日志取决于 loader 和 FPGA 的初始化。",
++        "- SPI0/1 均使用 M2，分别启用两个原生片选。I²C2/3/4/6 分别使用 M3/M0/M4/M1。具体 SPI 从设备、片选模式和频率由外设资料决定。Linux 5.10 rk3x I²C 驱动使用中断或轮询，I²C DMA 尚未验证。",
++        "- USB0/1 是两路 USB 3.0 Type-C OTG 控制器。接口主板第 5 页的 J194 只引出 Type-C1 的 D+/D−。SuperSpeed 对外连接、翻转和角色切换以实装联调为准。",
++        "- USB2/3 是两路 USB 2.0 Host。电源板第 4 页的 U8/U9 均为 CH397A，各引出一路 10/100 Mbit/s 以太网，分别对应 NET2/NET3。Linux 按实际 USB 描述符枚举网卡，CDC-ECM 模式使用 cdc_ether。",
++        "- RK1 的 GMAC1 经 RTL8211FI 接面板 NET1，GMAC0 经 RTL8211FI 接 RK2 板内互联。各自的 MDIO 地址为 1。参考时钟方向按 PHY CLKOUT 回到 MCLKINOUT 的图纸配置，RGMII 时序需在板上验证。",
++        "- CPU 的 MMC0 别名指向 8 位 eMMC。工程镜像布局为 eMMC 第一分区放 boot、第二分区放 ext4 根文件系统。HDMI、PCIe、摄像头和可移除 SD 均未纳入这版外设。",
+     ]
+-    OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+-    print(f"wrote {OUT} ({len(rows)} yellow signals)")
++    return "\n".join(lines) + "\n"
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    rows = read_signals()
++    OUT.write_text(render(rows), encoding="utf-8")
++    print(f"{OUT.name}: {len(rows)} 条启用接口与启动信号")
+diff --git a/tools/validate_evb7_stage1.py b/tools/validate_evb7_stage1.py
+index f4783ea..f16f96c 100644
+--- a/tools/validate_evb7_stage1.py
++++ b/tools/validate_evb7_stage1.py
+@@ -1,103 +1,178 @@
+ #!/usr/bin/env python3
++"""Validate the revised RK1 workbook, built DTB, and optionally a staged boot directory."""
+ from __future__ import annotations
+ 
+-import re
+-import subprocess
++import argparse
++from collections import Counter, defaultdict
++from functools import lru_cache
+ from pathlib import Path
+-
+-from openpyxl import load_workbook
+-
+-ROOT = Path(__file__).resolve().parents[1]
+-XLSX = ROOT / "board-input/RK3588对外设备树接口表_最终版.xlsx"
+-DTS = ROOT / "openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts"
+-DTSI = DTS.with_suffix(".dtsi")
+-MAKEFILE = DTS.parent / "Makefile"
+-MATRIX = ROOT / "docs/evb7-excel-dts-interface-matrix.md"
+-DTB = DTS.with_suffix(".dtb")
+-
+-
+-def run(*args: str) -> str:
+-    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+-
+-
+-def yellow_count() -> int:
+-    ws = load_workbook(XLSX, data_only=True).active
+-    count = 0
+-    for row in ws.iter_rows(min_row=2):
+-        for cell in row:
+-            rgb = cell.fill.fgColor.rgb if cell.fill and cell.fill.fgColor.type == "rgb" else None
+-            if cell.value is not None and rgb and rgb.upper() in {"FFFFFF00", "00FFFF00"}:
+-                count += 1
+-    return count
+-
+-
+-def check_source() -> list[str]:
+-    errors: list[str] = []
+-    text = DTS.read_text() + DTSI.read_text()
+-    required = [
+-        "uart3m2_xfer", "can1m1_pins", "gmac0", "gmac1", "hdmi0",
+-        "hdmirx_ctrler", "pcie30phy", "pcie3x4", "csi2_dphy0", "mipi0_csi2",
+-        "usbdrd_dwc3_0", "usbdp_phy0", "sdhci", "sdmmc",
+-    ]
+-    for item in required:
+-        if item not in text:
+-            errors.append(f"missing required DTS token: {item}")
+-    for bad in ("rk3588j.dtsi", "SYS_STATUS_VIDEO_SVEP", "bootdisk", "kdlog=no", "rfsmap="):
+-        if bad in text:
+-            errors.append(f"forbidden token in Linux EVB7 DTS: {bad}")
+-    if "dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3588-evb7-openEuler.dtb" not in MAKEFILE.read_text():
+-        errors.append("DTS Makefile target missing")
+-    return errors
+-
+-
+-def check_labels() -> list[str]:
+-    label_text = "\n".join(p.read_text(errors="ignore") for p in (DTS.parent / "rk3588.dtsi", DTS.parent / "rk3588s.dtsi", DTS.parent / "rk3588s-pinctrl.dtsi", DTS.parent / "rk3588-vccio3-pinctrl.dtsi", DTS.parent / "rockchip-pinconf.dtsi", DTS.parent / "rk3588-rk806-single.dtsi"))
+-    defs = set(re.findall(r"\b([A-Za-z_][\w]*):\s*[\w@.-]+\s*\{", label_text))
+-    refs = set(re.findall(r"&([A-Za-z_][\w]*)", DTSI.read_text()))
+-    # Labels introduced inside the board dtsi or standard constants are not
+-    # expected in the generic SoC files.
+-    own = set(re.findall(r"\b([A-Za-z_][\w]*):\s*[\w@.-]+\s*\{", DTSI.read_text()))
+-    ignored = {"pcfg_pull_none", "pcfg_pull_up", "pcfg_pull_down", "pcfg_output_low", "gpio0", "gpio1", "gpio2", "gpio3", "gpio4"}
+-    missing = sorted((refs - defs - own) - ignored)
+-    return [f"missing current-kernel label: {x}" for x in missing]
+-
+-
+-def check_dtb() -> list[str]:
+-    errors: list[str] = []
+-    if not DTB.exists():
+-        return [f"DTB missing: {DTB}"]
+-    try:
+-        model = run("fdtget", "-t", "s", str(DTB), "/", "model").strip()
+-        compatible = run("fdtget", "-t", "s", str(DTB), "/", "compatible")
+-    except (OSError, subprocess.CalledProcessError) as exc:
+-        return [f"fdtget failed: {exc}"]
+-    if model != "RK3588 EVB7 openEuler":
+-        errors.append(f"unexpected model: {model!r}")
+-    if "rockchip,rk3588-evb7" not in compatible or "rockchip,rk3588" not in compatible:
+-        errors.append(f"unexpected compatible: {compatible!r}")
+-    return errors
+-
+-
+-def main() -> int:
+-    errors: list[str] = []
+-    count = yellow_count()
+-    print(f"yellow_signals={count}")
+-    if count != 213:
+-        errors.append(f"expected 213 yellow signals, got {count}")
+-    matrix_rows = sum(1 for line in MATRIX.read_text(encoding="utf-8").splitlines() if re.search(r"\| [A-Z]+\d+ \|$", line))
+-    print(f"matrix_rows={matrix_rows}")
+-    if matrix_rows != 213:
+-        errors.append(f"expected 213 matrix rows, got {matrix_rows}")
+-    errors.extend(check_source())
+-    errors.extend(check_labels())
+-    errors.extend(check_dtb())
+-    if errors:
+-        print("VALIDATION FAILED")
+-        print("\n".join(f"- {e}" for e in errors))
+-        return 1
+-    print("VALIDATION OK")
+-    return 0
++import subprocess
++import sys
++
++from evb7_excel_matrix import OUT, ROOT, bus_binding, read_signals, render
++
++KERNEL = ROOT / "openEuler-RK3588-kernel"
++DTB = KERNEL / "arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtb"
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError(message)
++
++
++@lru_cache(maxsize=None)
++def prop(node, key, fmt="s"):
++    result = subprocess.run(["fdtget", "-t", fmt, str(DTB), node, key], capture_output=True, text=True)
++    require(result.returncode == 0, f"{node} {key} — {result.stderr.strip()}")
++    return result.stdout.strip()
++
++
++def expect(node, key, value, fmt="s"):
++    actual = prop(node, key, fmt)
++    require(actual == value, f"{node} {key} — expected {value!r}, got {actual!r}")
++
++
++def alias(name):
++    return prop("/aliases", name)
++
++
++def handle(node):
++    return prop(node, "phandle", "u")
++
++
++def check_pins(node, family, groups, claimed):
++    expect(node, "status", "okay")
++    paths = [f"/pinctrl/{family}/{group}" for group in groups]
++    actual = set(prop(node, "pinctrl-0", "u").split())
++    require(actual == {handle(p) for p in paths}, f"{node} default pinctrl differs from {groups}")
++    for path in paths:
++        cells = [int(s) for s in prop(path, "rockchip,pins", "u").split()]
++        require(len(cells) % 4 == 0, f"{path} incomplete pin tuple")
++        for i in range(0, len(cells), 4):
++            key = tuple(cells[i:i + 2])
++            require(key not in claimed, f"{path} shares {key} with {claimed.get(key)}")
++            claimed[key] = path
++
++
++def check_dtb(rows):
++    claimed = {}
++    expect("/", "model", "RK3588 EVB7 RK1 openEuler")
++    expect("/chosen", "stdout-path", "serial0:1500000n8")
++    args = prop("/chosen", "bootargs").split()
++    require([a for a in args if a.startswith("console=")] == ["console=ttyS0,1500000n8"], "unexpected console")
++    require([a for a in args if a.startswith("root=")] == ["root=/dev/mmcblk0p2"], "unexpected root")
++    require("rootfstype=ext4" in args and "rootwait" in args, "incomplete eMMC root arguments")
++    expect("/fiq-debugger", "status", "disabled")
++
++    workbook_groups = defaultdict(set)
++    for signal in rows:
++        if signal.kind in ("UART", "I2C", "SPI"):
++            controller, group = bus_binding(signal)
++            workbook_groups[controller].add(group.replace("_", "-"))
++    for n in range(10):
++        node = alias(f"serial{n}")
++        check_pins(node, f"uart{n}", workbook_groups[f"uart{n}"], claimed)
++        if n:
++            expect(node, "dma-names", "tx rx")
++    for n in (2, 3, 4, 6):
++        check_pins(alias(f"i2c{n}"), f"i2c{n}", workbook_groups[f"i2c{n}"], claimed)
++    for n in (0, 1):
++        node = alias(f"spi{n}")
++        expect(node, "num-cs", "2", "u")
++        check_pins(node, f"spi{n}", workbook_groups[f"spi{n}"], claimed)
++    check_pins(alias("spi2"), "spi2", ["spi2m2-pins", "spi2m2-cs0"], claimed)  # RK806 PMIC
++
++    mmc = alias("mmc0")
++    require(mmc == "/mmc@fe2e0000", "mmc0 is not eMMC")
++    expect(mmc, "bus-width", "8", "u")
++    expect(mmc, "non-removable", "")
++    check_pins(mmc, "emmc", [f"emmc-{s}" for s in ("bus8", "clk", "cmd", "data-strobe", "rstnout")], claimed)
++    pmic = alias("spi2") + "/rk806single@0/regulators/"
++    expect(mmc, "vmmc-supply", handle(pmic + "DCDC_REG8"), "u")
++    expect(mmc, "vqmmc-supply", handle(pmic + "DCDC_REG10"), "u")
++
++    for n, reset_pin in ((0, 23), (1, 15)):  # GPIO3_C7, GPIO3_B7
++        mac = alias(f"ethernet{n}")
++        groups = [f"gmac{n}-{s}" for s in ("miim", "tx-bus2", "rx-bus2", "rgmii-clk", "rgmii-bus", "clkinout")]
++        check_pins(mac, f"gmac{n}", groups, claimed)
++        phy = mac + "/mdio/ethernet-phy@1"
++        expect(mac, "phy-handle", handle(phy), "u")
++        expect(mac, "clock_in_out", "input")
++        expect(phy, "reg", "1", "u")
++        expect(phy, "reset-gpios", f"{handle('/pinctrl/gpio@fec40000')} {reset_pin} 1", "u")
++        require((3, reset_pin) not in claimed, f"GMAC{n} PHY reset pin already claimed")
++        claimed[3, reset_pin] = phy
++
++    for n, addr in enumerate(("0", "4000", "8000", "c000")):
++        phy = f"/syscon@{0xfd5d0000 + n * 0x4000:x}/usb2-phy@{addr}"
++        port = phy + ("/otg-port" if n < 2 else "/host-port")
++        expect(phy, "status", "okay")
++        expect(port, "status", "okay")
++        if n < 2:
++            parent = f"/usbdrd3_{n}"
++            dwc = f"{parent}/usb@{0xfc000000 + n * 0x400000:x}"
++            ss_phy = f"/phy@{0xfed80000 + n * 0x10000:x}"
++            expect(parent, "status", "okay")
++            expect(dwc, "status", "okay")
++            expect(dwc, "dr_mode", "otg")
++            expect(dwc, "maximum-speed", "super-speed")
++            expect(dwc, "extcon", handle(phy), "u")
++            expect(ss_phy, "status", "okay")
++            expect(ss_phy + "/u3-port", "status", "okay")
++            expect(dwc, "phys", f"{handle(port)} {handle(ss_phy + '/u3-port')}", "u")
++        else:
++            for offset in (0, 0x40000):  # EHCI and OHCI companion for each port
++                host = f"/usb@{0xfc800000 + (n - 2) * 0x80000 + offset:x}"
++                expect(host, "status", "okay")
++                expect(host, "phys", handle(port), "u")
++    for node in ("/pcie@fe150000", "/phy@fee80000", "/hdmirx-controller@fdee0000",
++                 "/hdmi@fde80000", "/csi2-dphy0", "/usbhost3_0"):
++        expect(node, "status", "disabled")
++    return len(claimed)
++
++
++def check_boot(boot_dir):
++    lines = [line.split() for line in (boot_dir / "extlinux/extlinux.conf").read_text().splitlines()]
++    for key, filename in (("kernel", "Image"), ("initrd", "initrd.img"), ("fdt", DTB.name)):
++        require([key, "/" + filename] in lines and (boot_dir / filename).stat().st_size > 0, f"bad {key} entry")
++    require((boot_dir / DTB.name).read_bytes() == DTB.read_bytes(), "staged DTB is stale")
++    require(["append", *prop("/chosen", "bootargs").split()] in lines, "extlinux differs from compiled /chosen")
++
++
++def check_kernel_config(path):
++    config = dict(line.split("=", 1) for line in path.read_text().splitlines() if line.startswith("CONFIG_"))
++    for option in ("CONFIG_SERIAL_8250_NR_UARTS", "CONFIG_SERIAL_8250_RUNTIME_UARTS"):
++        require(int(config.get(option, "0")) >= 10, f"{option} must cover all ten UARTs")
++    for option in ("SERIAL_8250_CONSOLE", "MMC_BLOCK", "MMC_SDHCI_OF_DWCMSHC", "EXT4_FS"):
++        require(config.get("CONFIG_" + option) == "y", f"RK1 boot kernel needs built-in {option}")
++    for option in ("SERIAL_8250_DW", "I2C_RK3X", "SPI_ROCKCHIP", "DWMAC_ROCKCHIP", "REALTEK_PHY",
++                   "USB_DWC3_DUAL_ROLE", "USB_EHCI_HCD_PLATFORM", "USB_USBNET", "USB_NET_CDCETHER"):
++        require(config.get("CONFIG_" + option) in ("y", "m"), f"missing kernel support for {option}")
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--boot-dir", type=Path, help="also check an RK1 extlinux staging directory")
++    parser.add_argument("--kernel-config", type=Path, default=KERNEL / ".config",
++                        help="configuration of the kernel used with this DTB")
++    args = parser.parse_args()
++    rows = read_signals()
++    counts = Counter(row.kind for row in rows)
++    expected = {"GMAC": 32, "UART": 20, "SPI": 10, "I2C": 8, "USB": 28, "eMMC": 12}
++    require(counts == expected, f"unexpected revised workbook counts: {counts}")
++    require(len({row.ball for row in rows}) == len(rows), "duplicate ball in selected functions")
++    require(OUT.read_text(encoding="utf-8") == render(rows), "matrix is stale; run evb7_excel_matrix.py")
++    require("dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3588-evb7-openEuler.dtb" in (DTB.parent / "Makefile").read_text(),
++            "missing Kbuild target")
++    pins = check_dtb(rows)
++    check_kernel_config(args.kernel_config)
++    if args.boot_dir:
++        check_boot(args.boot_dir)
++    print(f"VALIDATION OK: 98 interface signals + 12 eMMC signals, {pins} distinct selected GPIO-bank pins")
+ 
+ 
+ if __name__ == "__main__":
+-    raise SystemExit(main())
++    try:
++        main()
++    except (OSError, ValueError) as exc:
++        sys.exit(f"VALIDATION FAILED: {exc}")

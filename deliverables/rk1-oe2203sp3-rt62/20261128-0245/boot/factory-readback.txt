@@ -1,0 +1,70 @@
+Factory package material (SHA-256, bytes, relative name)
+170e505fd1e57b1fa16d90bc6dce165981908c68707c79c4ed59196d7f7db7f2 471488 MiniLoaderAll.bin
+35c6191c689ae27fa266d26c1c8b6df25d6832b05e6ece5a84a5a67f9c503699 170 package-file
+7aef1e2bfdd53b7e16ded50f54da8832a3156d0ba4a5757c2e2222433823c185 293 parameter.txt
+383c1e139e76a008627557ae37e3e073236be0a12818b65b28565064275e9415 4194304 uboot.img
+4b04bbee19ecb664e3a5855960d5e7f612cbbd1f244491c2580f5ab406237b87 12582912 syboot.img
+ee60fc52328a1468f4225fdb2914f261ca2f59b410926861fe3497e38b380f53 188451 syboot/boot.dtb
+1f0ede5b3dc3835071673b98a24bb461c8d26176172b07b71698f3121b686baf 6250624 syboot/boot.bin
+6bcc1818e865e698f3e7aced57c2d1954e5ae0f229b30c3b5536e81e82b87f20 15832576 oem.img
+Source update b'RKFW' 33561162 81fc10ee55b4916c744b66bd0e2344ee9bdf1a02d14e17dd879968252c53b1c2
+  exact file bytes at update offset 473638 package-file
+  exact file bytes at update offset 475694 parameter.txt
+  exact file bytes at update offset 950822 uboot.img
+  exact file bytes at update offset 102 MiniLoaderAll.bin
+  exact file bytes at update offset 5145126 syboot.img
+  exact file bytes at update offset 17728038 oem.img
+# NAME	PATH
+package-file  package-file
+parameter     parameter.txt
+bootloader    MiniLoaderAll.bin
+uboot         uboot.img
+syboot        syboot.img
+filesys       oem.img
+
+FIRMWARE_VER: 1.0
+MACHINE_MODEL: RK3588
+MACHINE_ID: 007
+MANUFACTURER: RK3588
+MAGIC: 0x5041524B
+ATAG: 0x00200800
+MACHINE: 0xffffffff
+CHECK_MASK: 0x80
+PWR_HLD: 0,0,A,0,1
+TYPE: GPT
+CMDLINE: mtdparts=rk29xxnand:0x00002000@0x00002000(uboot),0x00006000@0x00004000(syboot),-@0x0000A000(filesys:grow)
+
+MiniLoader container header b'LDR ' UTF-16LE component names
+  UsbHead
+  rk3588_ddr_lp4_2112M
+  rk3588_usbplug_v1
+  FlashHead
+  FlashData
+  FlashBoot
+Two identical 2 MiB FIT slots at file offsets 0 and 0x200000.
+FIT default config conf
+FIT signature properties ['algo', 'key-name-hint', 'sign-images']
+uboot offset=0x1000 bytes=1325144 3dd5dd44a8a394c6fec449249399e87b099753a50b3626afb1cf882c00d1eb30
+   fdt_addr_r=0x08300000
+   kernel_addr_r=0x00400000
+   ramdisk_addr_r=0x0a200000
+   bootcmd=gpt fixup ${devtype} ${devnum};${devtype} dev ${devnum};fatload ${devtype} ${devnum}:2 0x9400000 boot.dtb;fatload ${devtype} ${devnum}:2 0x9500000 boot.bin;go 0x9500000
+   bootdelay=0
+   scriptaddr=0x00500000
+   fdt_addr_r=0x08300000
+   kernel_addr_r=0x00400000
+   ramdisk_addr_r=0x0a200000
+   boot_prefixes=/ /boot/
+   boot_targets=mmc1 mmc0 mtd2 mtd1 mtd0 usb0 pxe dhcp 
+   boot_extlinux=sysboot ${devtype} ${devnum}:${distro_bootpart} any ${scriptaddr} ${prefix}extlinux/extlinux.conf
+   U-Boot 2017.09-gad4f289-dirty #jia
+   booti
+   sysboot
+   U-Boot 2017.09-gad4f289-dirty #jia (Mar 03 2025 - 20:32:45 +0800)
+atf-1 offset=0x144a00 bytes=204220 a7d1d8d19101bafd813ff03c2321f6210b6df377f9dc6fb58b6d5ca31122c1ac
+atf-2 offset=0x176800 bytes=36864 4b2065349bc028b70175cc0314f4f5ddf6f86034ab55cb4ac31667bd467b68e0
+atf-3 offset=0x17f800 bytes=24576 aa71013e72d7ab4be264c1093b155ef06e65d0a263d552be25b13c8ddf285586
+optee offset=0x185800 bytes=465312 4b2d406bfcf3aaed41877fd2356ac694a808f6788e9ec2545742fd2911ef5d5d
+fdt offset=0x1f7200 bytes=8141 8ecccd16d2f12c4f5639c386e51f206eb679638495283d9297497ddfb0aae01a
+  U-Boot DT model: Rockchip RK3588 Evaluation Board
+Factory OS DT model: Rockchip RK3588 CORE LP4 V10 Board

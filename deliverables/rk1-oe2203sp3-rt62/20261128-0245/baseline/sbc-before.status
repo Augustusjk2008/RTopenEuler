@@ -1,0 +1,16 @@
+## master...origin/master
+ M scripts/build.sh
+ M scripts/build_boot.sh
+ M scripts/build_rootfs.sh
+ M scripts/configs/common/rpmlist
+ M scripts/gen_image.sh
+?? scripts/boards/evb7-openEuler.conf
+?? tmp-build-param-1794159064
+?? tmp-build-param-last-1794159064
+?? tmp-build-param-last-rootfs-1794163466
+?? tmp-build-param-last-rootfs2-1794163924
+?? tmp-build-param-last-running-1794159719
+?? tmp-build-param-rootfs-1794163466
+?? tmp-build-param-rootfs2-1794163924
+?? tmp-build-param-rootfs3-1794164029
+?? tmp-build-param-running-1794159719

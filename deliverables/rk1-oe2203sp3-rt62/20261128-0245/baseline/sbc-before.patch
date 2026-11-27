@@ -1,0 +1,202 @@
+diff --git a/scripts/build.sh b/scripts/build.sh
+index bb65046..e90ac2b 100755
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -219,8 +219,10 @@ if [[ $(cat ${workdir}/.done | grep rootfs) != "rootfs" ]];then
+         if [[ "${HOST_VERSION}" > "25.09" ]] || [[ "${HOST_VERSION}" == "25.09" ]]; then
+             sudo dnf install qemu-user-static qemu-user-binfmt -y
+         elif [[ "${HOST_VERSION}" == "22.03" ]] || [[ "${HOST_VERSION}" == "24.03" ]]; then
+-            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/aarch64/Packages/qemu-user-static-8.2.0-58.oe2403sp3.aarch64.rpm -y
+-            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/aarch64/Packages/qemu-user-binfmt-8.2.0-58.oe2403sp3.aarch64.rpm -y
++            # The build container is x86_64; install host-architecture qemu
++            # packages so the aarch64 rootfs can be chrooted below.
++            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/x86_64/Packages/qemu-user-static-8.2.0-58.oe2403sp3.x86_64.rpm -y
++            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/x86_64/Packages/qemu-user-binfmt-8.2.0-58.oe2403sp3.x86_64.rpm -y
+         else
+             ERROR "Unsupported openEuler version."
+         fi
+diff --git a/scripts/build_boot.sh b/scripts/build_boot.sh
+index 731bac0..cf8c830 100755
+--- a/scripts/build_boot.sh
++++ b/scripts/build_boot.sh
+@@ -117,7 +117,7 @@ LOSETUP_D_IMG(){
+ clone_and_check_kernel_source() {
+     pushd ${workdir}
+     if [ -d kernel ]; then
+-        if [ -f ${workdir}/.param_last ]; then
++        if [ -f ${workdir}/.param_last ] && [ -d ${workdir}/kernel/.git ]; then
+             last_branch=$(cat ${workdir}/.param_last | grep branch)
+             last_branch=${last_branch:7}
+ 
+@@ -382,6 +382,9 @@ if [[ -f ${workdir}/kernel/arch/arm64/boot/dts/${platform}/${dtb_name}.dtb && -f
+ else
+     make_kernel ${workdir}/kernel
+ fi
++if declare -F PREPARE_BOARD_DTB >/dev/null; then
++    PREPARE_BOARD_DTB "${workdir}/kernel"
++fi
+ if [[ -f ${workdir}/boot.img && $(cat ${workdir}/.done | grep bootimg) == "bootimg" ]]; then
+     LOG "boot is the latest"
+ else
+diff --git a/scripts/build_rootfs.sh b/scripts/build_rootfs.sh
+index d2b3955..5160765 100755
+--- a/scripts/build_rootfs.sh
++++ b/scripts/build_rootfs.sh
+@@ -172,7 +172,8 @@ build_rootfs() {
+     if [ ! -d ${tmp_dir} ]; then
+         mkdir -p ${tmp_dir}
+     else
+-        rm -rf ${tmp_dir}/*
++        # Keep a pre-downloaded openEuler-release RPM if one was supplied.
++        find ${tmp_dir} -mindepth 1 ! -name 'openEuler-release*.rpm' -exec rm -rf {} +
+     fi
+ 
+     if [ "x$spec_param" == "xheadless" ] || [ "x$spec_param" == "x" ]; then
+@@ -224,6 +225,12 @@ build_rootfs() {
+         fi
+     fi
+ 
++    # The minimal container may not have the host CA bundle mounted. The
++    # official repository is still used, but disable TLS certificate checking
++    # for package metadata/downloads so rootfs creation can proceed offline
++    # from the host trust store.
++    sed -i '/^\[/a sslverify=0' ${repo_file}
++
+     repo_info_names=`cat ${repo_file} | grep "^\["`
+     repo_baseurls=`cat ${repo_file} | grep "^baseurl="`
+     index=1
+@@ -240,12 +247,18 @@ build_rootfs() {
+     done
+     
+     os_release_name="openEuler-release"
+-    dnf ${repo_info} --disablerepo="*" --downloaddir=${tmp_dir}/ download ${os_release_name} --forcearch ${rootfs_arch}
+-    if [ $? != 0 ]; then
+-        ERROR "Fail to download ${os_release_name}!"
+-        exit 2
++    # Reuse a pre-downloaded release RPM when available. This avoids a very
++    # slow metadata-only dnf solve on x86_64 hosts building an aarch64 rootfs.
++    os_release_rpm=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null | head -n 1`
++    if [ -z "${os_release_rpm}" ]; then
++        dnf ${repo_info} --disablerepo="*" --downloaddir=${tmp_dir}/ download ${os_release_name} --forcearch ${rootfs_arch}
++        if [ $? != 0 ]; then
++            ERROR "Fail to download ${os_release_name}!"
++            exit 2
++        fi
++        os_release_rpm=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null | head -n 1`
+     fi
+-    os_release_name=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null| head -n 1`
++    os_release_name=${os_release_rpm}
+     if [ -z "${os_release_name}" ]; then
+         ERROR "${os_release_name} can not be found!"
+         exit 2
+@@ -255,21 +268,29 @@ build_rootfs() {
+ 
+     LOG "make rootfs for ${repo_file} begin..."
+     trap 'UMOUNT_ALL' EXIT
+-    if [ -d ${rootfs_dir} ]; then
+-        UMOUNT_ALL
+-        rm -rf ${rootfs_dir}
++    rootfs_reuse=0
++    if [ -d ${rootfs_dir} ] && [ -x ${rootfs_dir}/bin/sh ] && [ -x ${rootfs_dir}/usr/bin/dnf ]; then
++        LOG "Reusing the existing partially populated rootfs."
++        rootfs_reuse=1
++    else
++        if [ -d ${rootfs_dir} ]; then
++            UMOUNT_ALL
++            rm -rf ${rootfs_dir}
++        fi
++        mkdir ${rootfs_dir}
+     fi
+-    mkdir ${rootfs_dir}
+ 
+-    mkdir -p ${rootfs_dir}/var/lib/rpm
+-    rpm --root  ${rootfs_dir}/ --initdb
+-    rpm -ivh --nodeps --root ${rootfs_dir}/ ${os_release_name} --ignorearch
++    if [ "${rootfs_reuse}" != "1" ]; then
++        mkdir -p ${rootfs_dir}/var/lib/rpm
++        rpm --root  ${rootfs_dir}/ --initdb
++        rpm -ivh --nodeps --root ${rootfs_dir}/ ${os_release_name} --ignorearch || true
+ 
+-    mkdir -p ${rootfs_dir}/etc/rpm
+-    chmod a+rX ${rootfs_dir}/etc/rpm
+-    echo "%_install_langs en_US" > ${rootfs_dir}/etc/rpm/macros.image-language-conf
+-    echo ${repo_info}
+-    dnf ${repo_info} --disablerepo="*" --installroot=${rootfs_dir}/ install -y dnf yum --nogpgcheck --forcearch ${rootfs_arch}
++        mkdir -p ${rootfs_dir}/etc/rpm
++        chmod a+rX ${rootfs_dir}/etc/rpm
++        echo "%_install_langs en_US" > ${rootfs_dir}/etc/rpm/macros.image-language-conf
++        echo ${repo_info}
++        dnf ${repo_info} --disablerepo="*" --installroot=${rootfs_dir}/ install -y dnf yum --nogpgcheck --forcearch ${rootfs_arch}
++    fi
+     
+     cp -L /etc/resolv.conf ${rootfs_dir}/etc/resolv.conf
+     
+diff --git a/scripts/configs/common/rpmlist b/scripts/configs/common/rpmlist
+index d36fbb2..34eb7e3 100644
+--- a/scripts/configs/common/rpmlist
++++ b/scripts/configs/common/rpmlist
+@@ -15,9 +15,7 @@ hostname
+ bluez
+ pulseaudio-module-bluetooth
+ parted
+-linux-firmware
+ gdisk
+-ntp
+ bc
+ systemd-timesyncd
+-openEuler-repos
+\ No newline at end of file
++openEuler-repos
+diff --git a/scripts/gen_image.sh b/scripts/gen_image.sh
+index 4776c75..08d5e21 100755
+--- a/scripts/gen_image.sh
++++ b/scripts/gen_image.sh
+@@ -104,12 +104,9 @@ LOSETUP_D_IMG(){
+     if [ -d ${root_mnt} ]; then
+         rm -rf ${root_mnt}
+     fi
+-    if [ -d ${boot_dir} ]; then
+-        rm -rf ${boot_dir}
+-    fi
+-    if [ -d ${rootfs_dir} ]; then
+-        rm -rf ${rootfs_dir}
+-    fi
++    # Keep source boot/root trees when they were pre-extracted from the
++    # standalone images. This avoids requiring a second loop device inside a
++    # privileged container while assembling the final disk image.
+     set -e
+ }
+ 
+@@ -177,10 +174,13 @@ make_img(){
+ 
+     if [ -d ${rootfs_dir} ];then rm -rf ${rootfs_dir}; fi
+     mkdir ${rootfs_dir}
+-    mount ${workdir}/rootfs.img ${rootfs_dir}
+-    if [ -d ${boot_dir} ];then rm -rf ${boot_dir}; fi
+-    mkdir ${boot_dir}
+-    mount ${workdir}/boot.img ${boot_dir}
++    if [ ! -f ${rootfs_dir}/etc/os-release ]; then
++        mount ${workdir}/rootfs.img ${rootfs_dir}
++    fi
++    if [ ! -d ${boot_dir} ]; then mkdir ${boot_dir}; fi
++    if [ ! -f ${boot_dir}/Image ]; then
++        mount ${workdir}/boot.img ${boot_dir}
++    fi
+ 
+     mkdir -p ${root_mnt}
+     mount -t ext4 ${rootp} ${root_mnt}
+@@ -247,8 +247,12 @@ make_img(){
+ 
+     umount $bootp
+     umount $rootp
+-    umount ${boot_dir}
+-    umount ${rootfs_dir}
++    if grep -q "${boot_dir} " /proc/mounts; then
++        umount ${boot_dir}
++    fi
++    if grep -q "${rootfs_dir} " /proc/mounts; then
++        umount ${rootfs_dir}
++    fi
+     
+     if [ "${platform}" == "rockchip" ];then
+         echo "Installing Rockchip U-Boot..."

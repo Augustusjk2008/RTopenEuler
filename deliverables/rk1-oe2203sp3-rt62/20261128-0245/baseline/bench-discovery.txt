@@ -1,0 +1,17 @@
+检查时间 2026-11-28T02:49:54.210233+13:00
+$ lsusb
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 001 Device 002: ID 248a:8373 Maxxter Wireless Receiver
+Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+
+$ ls /dev/ttyUSB* /dev/ttyACM* /dev/serial/by-id/* /dev/mmcblk*
+ls: cannot access '/dev/ttyUSB*': No such file or directory
+ls: cannot access '/dev/ttyACM*': No such file or directory
+ls: cannot access '/dev/serial/by-id/*': No such file or directory
+ls: cannot access '/dev/mmcblk*': No such file or directory
+
+$ lsblk -d -o TYPE,TRAN,RM,MODEL | sed -E "/loop/d"
+TYPE TRAN   RM MODEL
+disk nvme    0 WDC WDS100T2B0C-00PXH0
