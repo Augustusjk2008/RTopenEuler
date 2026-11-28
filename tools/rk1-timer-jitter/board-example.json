@@ -1,0 +1,92 @@
+{
+  "settings": {
+    "seconds": 120,
+    "warmup": 5,
+    "periods_us": [
+      500,
+      1000
+    ],
+    "backends": [
+      "hard",
+      "soft",
+      "user"
+    ],
+    "cpus": "allowed",
+    "load_cpus": "allowed",
+    "workers": 0,
+    "memory_mib": 32,
+    "cpu_pct": 85,
+    "on_ms": 1000,
+    "off_ms": 1500,
+    "io_dir": "/var/tmp",
+    "budget_us": 0,
+    "uart_device": "/dev/ttyS1",
+    "baud": 115200,
+    "monitor_ms": 500
+  },
+  "scenarios": {
+    "board-io": {
+      "loads": [
+        "cpu",
+        "memory",
+        "disk",
+        "uart"
+      ],
+      "watch": {
+        "网口接收": {
+          "source": "/sys/class/net/eth0/statistics/rx_packets",
+          "unit": "包",
+          "min_per_s": 10
+        },
+        "网口发送": {
+          "source": "/sys/class/net/eth0/statistics/tx_packets",
+          "unit": "包",
+          "min_per_s": 10
+        },
+        "eMMC 写入": {
+          "source": "disk:mmcblk0:write_sectors",
+          "unit": "扇区",
+          "min_per_s": 1
+        },
+        "业务串口 RX": {
+          "source": "uart:ttyS1:rx",
+          "unit": "字节",
+          "min_per_s": 1
+        }
+      }
+    },
+    "board-iperf": {
+      "loads": [
+        "cpu",
+        "disk"
+      ],
+      "commands": [
+        [
+          "iperf3",
+          "-c",
+          "192.0.2.2",
+          "-B",
+          "192.0.2.1",
+          "--bidir",
+          "-t",
+          "0",
+          "-i",
+          "1",
+          "--forceflush"
+        ]
+      ],
+      "watch": {
+        "网口接收": {
+          "source": "/sys/class/net/eth0/statistics/rx_packets",
+          "unit": "包",
+          "min_per_s": 10
+        },
+        "网口发送": {
+          "source": "/sys/class/net/eth0/statistics/tx_packets",
+          "unit": "包",
+          "min_per_s": 10
+        }
+      }
+    }
+  }
+}

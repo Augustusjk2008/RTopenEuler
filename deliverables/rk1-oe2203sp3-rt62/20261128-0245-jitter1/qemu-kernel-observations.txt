@@ -1,0 +1,21 @@
+QEMU 双核预验证记录。两次均使用发布镜像与内核的独立副本。
+
+首次启动，在工具加载前
+[    2.348162] kernel BUG at source/kernel/sched/sched.h:2252!
+[    3.349159] Internal error: Oops - BUG: 0 [#1] PREEMPT_RT SMP
+[    3.349280] Modules linked in:
+[    3.349551] CPU: 0 PID: 16 Comm: irq_work/0 Not tainted 5.10.0-rk1-rt62 #1
+[    3.349654] Hardware name: linux,dummy-virt (DT)
+[    3.349798] pstate: 40000005 (nZcv daif -PAN -UAO -TCO BTYPE=--)
+[    3.349834] pc : double_lock_balance+0x2c/0x90
+[    3.349881] lr : double_lock_balance+0x2c/0x90
+[    3.349896] sp : ffffffc011b33cf0
+[    3.349934] 
+另一次验证期间
+[  128.549852] rk1 kernel: kernel BUG at source/kernel/sched/sched.h:2252!
+[  129.568505] rk1 kernel: Internal error: Oops - BUG: 0 [#1] PREEMPT_RT SMP
+[  129.568636] rk1 kernel: Modules linked in: rk1_hrjitter(O)
+[  129.568972] rk1 kernel: CPU: 1 PID: 19 Comm: irq_work/1 Tainted: G           O      5.10.0-rk1-rt62 #1
+[  129.569174] rk1 kernel: pc : double_lock_balance+0x2c/0x90
+
+正式包的单核矩阵和双核复核均完成，两个正式测试启动的最终 dmesg 未出现 Oops。RK1 真板尚待测试。

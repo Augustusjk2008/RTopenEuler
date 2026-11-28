@@ -1,0 +1,65 @@
+{
+  "build": "20261128-0245-win1",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116417890,
+    "sha256": "369b9dc16d06265e79046fd3c4510a3241de60db862312bd1fc64765faaeff61",
+    "compression": "standard ZIP DEFLATE, ZIP32, filenames at archive root",
+    "crc_and_expanded_sha256": "pass"
+  },
+  "update.img": {
+    "bytes": 583959114,
+    "sha256": "cb3e509c27594fa6227563ebe9b7789c54d2e97812f7537425c67313954b4c7c",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588",
+    "source_linux_candidate_sha256": "eeeddf13fa32679be30afb415e2cf2c89cce4b10bf1797b55253b501ec9df1d6"
+  },
+  "windows_tool": {
+    "application": "Rockchip RKDevTool v2.96, Windows x86 executable",
+    "test_host": "Wine 9.0 on Linux, isolated container, no network or attached USB board",
+    "action": "Upgrade Firmware -> Firmware -> Open update.img",
+    "displayed_firmware_version": "1.0.00",
+    "displayed_loader_version": "1.0b",
+    "displayed_chip": "RK3588",
+    "displayed_device_status": "没有发现设备",
+    "upgrade_button_activated": false,
+    "package_source": "https://dl.radxa.com/tools/windows/RKDevTool_Release_v2.96_zh.zip",
+    "tool_distribution_sha256": "9778640d5f7c5aa98c1cf6413a380a74e61186c5b512bdb4fe3ac07cd8a368fb",
+    "vendor_windows_unpackers": "RKImageMaker.exe then AFPTool.exe, all 6 inner members and the outer loader matched Linux packer input hashes"
+  },
+  "partitions": {
+    "actual_parameter_converted_with": "Rockchip rkdeveloptool 304f073752fd25c854e1bcf05d8e7f925b1f4e14, unmodified parse_parameter/create_gpt_buffer; output directed to a regular file",
+    "simulated_emmc_bytes": 805306368,
+    "gpt_primary_and_backup_crc": "pass",
+    "partition_payload_write_and_readback": "all three SHA-256 hashes matched",
+    "layout": [
+      {
+        "number": 1,
+        "name": "boot",
+        "start_lba": 40960,
+        "sectors": 90112
+      },
+      {
+        "number": 2,
+        "name": "rootfs",
+        "start_lba": 131072,
+        "sectors": 1040384
+      },
+      {
+        "number": 3,
+        "name": "uboot",
+        "start_lba": 1171456,
+        "sectors": 8192
+      }
+    ]
+  },
+  "boot": {
+    "spl": "The OEM FlashBoot AArch64 partition lookup executed against the simulated GPT with an emulated block device. It read LBA 0, 1 and 2–33 and selected the FIT at LBA 0x11e000.",
+    "uboot": "The OEM AArch64 U-Boot normal main-loop configuration lookup executed with both old and new control trees. The Windows control DT selected the expected sysboot command.",
+    "uboot_reference": "https://github.com/rockchip-linux/u-boot/blob/1c535d65b8509f388d09e49fb6961f49fda35a1d/common/cli.c",
+    "emulated_linux": "QEMU virt, actual kernel and initrd read from the final firmware boot partition, root mounted from simulated second partition /dev/vda2; login prompt reached. Emulated PL011 serial; QEMU-specific command line.",
+    "linux_boot_console": "UART0 1500000 8N1 via FPGA",
+    "physical_rk1_usb_flash_and_cold_boot": "pending"
+  },
+  "repeat_build": "New output directory, normal build entry point; 6 RKAF member digests and 6 FIT component digests were identical. Vendor envelope timestamp can differ."
+}

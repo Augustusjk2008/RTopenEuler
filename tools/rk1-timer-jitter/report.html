@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>定时器抖动 · @@TITLE@@</title>
+<style>
+:root{color-scheme:light;--ink:#172f34;--muted:#536b70;--line:#d4dfda;--green:#006e66;--amber:#a44a18;--paper:#f3f6f2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,"Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:42px 36px 60px}header{border-top:5px solid var(--green);padding:25px 0 20px}h1{font-size:clamp(30px,4vw,48px);line-height:1.15;letter-spacing:-.035em;margin:5px 0 12px}h2,h3{margin:0;color:var(--ink);line-height:1.3}h2{font-size:22px}h3{font-size:16px}p{margin:7px 0;color:var(--muted)}small,label{color:var(--muted)}
+.meta,.control,.title{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}.title{justify-content:space-between;margin-bottom:14px}.state{display:inline-block;padding:3px 10px;background:#dcece6;color:#195950;border-radius:20px;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);background:white;margin:6px 0 24px}.stats div{padding:16px 18px;border-right:1px solid var(--line)}.stats div:last-child{border:0}.stats b{font:600 clamp(19px,2.3vw,34px)/1.35 ui-monospace,monospace;display:block;letter-spacing:-.035em}
+.card{background:white;border:1px solid var(--line);border-radius:9px;padding:18px 20px;min-width:0;margin-bottom:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.plot{position:relative;height:245px;margin-top:12px}.control{margin:12px 0 18px}select{padding:7px 24px 7px 9px;border:1px solid #98b2ad;border-radius:5px;background:#fff;color:var(--ink);max-width:100%}
+.scroll{overflow:auto;max-height:345px}.scroll th{position:sticky;top:0}.overview{height:255px}.results-table{margin-top:14px}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{padding:8px;border-bottom:1px solid #e3eae5;text-align:right}th{background:#f0f5f1;color:#425e61}th:first-child,td:first-child{text-align:left}a{color:var(--green)}summary{cursor:pointer;color:var(--green)}
+#detail{font-variant-numeric:tabular-nums}.foot{font-size:13px}.notes:has(ul:empty){display:none}
+@media(max-width:800px){main{padding:20px 12px}.stats{grid-template-columns:1fr 1fr}.stats div{border-bottom:1px solid var(--line)}.grid{grid-template-columns:1fr;gap:0}.card{padding:14px}}
+@media print{body{background:white}main{max-width:none;padding:0}.card,.stats{break-inside:avoid}.plot{height:190px}.control{display:none}}
+</style></head><body><main>
+<header><div class="title"><span>@@MODEL@@ · @@KERNEL@@</span><span class="state">@@STATE@@</span></div>
+<h1>定时器抖动测试</h1><p>@@TITLE@@</p><div class="meta"><small>@@DATE@@</small><small>@@SETTINGS@@</small><small>到期延迟门限　@@BUDGET@@</small><small>间隔偏差门限　@@JBUDGET@@</small></div></header>
+<section class="stats"><div><small>最大到期延迟 · µs</small><b>@@MAX@@</b></div><div><small>合计样本</small><b>@@TOTAL@@</b></div><div><small>错过周期</small><b>@@MISSED@@</b></div><div><small>采集完整的工况</small><b>@@VALID@@</b></div></section>
+<section class="card"><div class="title"><h2>工况对比</h2><a href="summary.csv" download>逐核 CSV</a></div>
+<div class="control"><label>周期和轮次 <select id="sweep"></select></label><label>比较指标 <select id="metric"><option value="jitter_p999_us">绝对间隔偏差 P99.9</option><option value="p999_us">到期延迟 P99.9</option><option value="late_max_us">最大到期延迟</option><option value="skipped">错过周期</option></select></label></div><div class="plot overview"><canvas id="overview" aria-label="不同压力与测量位置的对比"></canvas></div>
+<details class="results-table"><summary>所有工况的数值和状态</summary><div class="scroll"><table><thead><tr><th>工况</th><th>测量位置</th><th>周期 µs</th><th>轮次</th><th>迟到 P99</th><th>迟到 P99.9</th><th>迟到 Max</th><th>|间隔偏差| P99.9</th><th>漏周期</th><th>延迟超限</th><th>间隔超限</th><th>状态</th></tr></thead><tbody>@@TABLE@@</tbody></table></div></details>
+<p class="foot">延迟与间隔偏差的单位为 µs。分位数取累计直方图桶的上界，最大值取观测时间戳。</p></section>
+<section aria-label="单工况"><h2>工况明细</h2><div class="control"><label>工况 <select id="which"></select></label><label>测量核 <select id="core"></select></label></div><p id="detail"></p>
+<div class="grid"><div class="card"><h3>抖动随时间变化</h3><p class="foot">每个时间窗保留峰值，悬停可查看该窗最大迟到的发生时刻。</p><div class="plot"><canvas id="timeline" aria-label="各时间窗最大抖动"></canvas></div></div>
+<div class="card"><h3>同一时间轴上的负载</h3><label>指标 <select id="counter"></select></label><span id="activity-total" class="foot"></span><div class="plot"><canvas id="activity" aria-label="已完成负载速率及系统状态"></canvas></div></div></div>
+<div class="grid"><div class="card"><h3>累计分布</h3><p class="foot">横轴为桶上界，纵轴为落在该延迟以内的样本百分比。</p><div class="plot"><canvas id="distribution" aria-label="延迟与间隔偏差分布"></canvas></div></div>
+<div class="card"><h3>各核到期延迟</h3><p class="foot">同一工况中每个 CPU 的 P99.9 与最大值。</p><div class="plot"><canvas id="bycpu" aria-label="各核延迟比较"></canvas></div></div></div></section>
+<details class="card notes" @@NOTEOPEN@@><summary>采集异常</summary><ul>@@NOTES@@</ul></details>
+<details class="card"><summary>指标与计数口径</summary><p>到期延迟等于观测时刻减最早待处理的绝对到期时刻。间隔偏差等于相邻观测间隔减对应计划间隔。漏掉多个周期时保留整段迟到，并另计错过周期。各测量位置在相继运行的工况中单独采集。工况对比图展示数据完整的组合，点击柱形可查看该组合的时间线。硬中断和软中断数据取自 hrtimer 回调入口，用户态数据取自线程读取 timerfd 后的时间戳。</p><p>设置门限后，完整工况需要已配置的延迟、绝对间隔偏差超限次数和错过周期均为零。缓存丢样、压力中断或缺少数据会标为不完整。每轮最大值只描述本次观测。</p></details>
+<noscript>表格已包含各工况指标。开启 JavaScript 可查看交互图表。</noscript>
+</main><script id="measurements" type="application/json">@@DATA@@</script><script>@@LIB@@</script><script>
+"use strict";
+const data=JSON.parse(document.getElementById("measurements").textContent);
+const el=id=>document.getElementById(id);
+const charts={}; const teal="#087c73", rust="#b4481e", blue="#426998";
+function item(select,value,label){select.add(new Option(label,value))}
+function series(name,points,color){return {label:name,data:points,borderColor:color,backgroundColor:color,pointRadius:points.length<4?3:0,borderWidth:2,spanGaps:false}}
+function plot(id,type,ds,x,y,extra={}){
+ if(charts[id]) charts[id].destroy();
+ charts[id]=new Chart(el(id),{type,data:{datasets:ds},options:{animation:false,parsing:false,normalized:false,responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:false},
+ scales:{x:{type:"linear",title:{display:true,text:x},grid:{color:"#e6ede9"}},y:{beginAtZero:true,title:{display:true,text:y},grid:{color:"#e6ede9"}},...extra.scales},
+ plugins:{legend:{display:ds.length>1,labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{afterLabel:c=>c.raw.peak!=null?"峰值发生于 "+c.raw.peak.toFixed(6)+" s":""}}}}});
+}
+const fmt=n=>n==null?"—":n.toLocaleString("zh-CN",{maximumFractionDigits:3});
+function redraw(){
+ const c=data.cases[+el("which").value]; if(!c)return;
+ const cpu=el("core").value, row=c.cores[cpu], unit=el("counter").value;
+ const m=row&&row.metrics;
+ el("detail").textContent=m?"CPU "+cpu+" · 有符号间隔偏差 "+fmt(m.jitter_min_us)+" 至 "+fmt(m.jitter_max_us)+" µs · 到期延迟 P99.9 ≤ "+fmt(m.p999_us)+" µs · 探针缓存丢样 "+m.dropped:"此工况没有完整的逐核采样";
+ const wins=row?row.windows:[];
+ const timeData=[series("到期延迟",wins.map(p=>({x:p[0],y:p[1],peak:p[3]})),teal),series("|间隔偏差|",wins.map(p=>({x:p[0],y:p[2]})),rust)];
+ if(data.budget)timeData.push({...series("门限",[{x:0,y:data.budget},{x:data.duration,y:data.budget}],blue),borderDash:[5,4]});
+ if(data.jitterBudget)timeData.push({...series("间隔门限",[{x:0,y:data.jitterBudget},{x:data.duration,y:data.jitterBudget}],"#805b8d"),borderDash:[3,3]});
+ const xmax=data.duration;
+ const timeScale={scales:{x:{type:"linear",min:0,max:xmax,title:{display:true,text:"测量开始后 (s)"}}}};
+ plot("timeline","line",timeData,"测量开始后 (s)","µs",timeScale);
+ const activity=c.activity[unit]||[];
+ el("activity-total").textContent=Object.prototype.hasOwnProperty.call(c.activity_totals,unit)?" · 已完成 "+fmt(c.activity_totals[unit])+" "+c.units[unit]:"";
+ plot("activity","line",[series(unit,activity.map(p=>({x:p[0],y:p[1]})),blue)],"测量开始后 (s)",c.units[unit]?c.units[unit]+"/s":unit,timeScale);
+ const cdf=hist=>{let n=0;const total=hist.reduce((a,b)=>a+b[1],0);return hist.map(p=>({x:Math.max(0.5,p[0]),y:100*(n+=p[1])/total}))};
+ plot("distribution","line",[series("到期延迟",cdf(row?row.late:[]),teal),series("|间隔偏差|",cdf(row?row.jitter:[]),rust)],"µs","累计样本 (%)",{scales:{x:{type:"logarithmic",title:{display:true,text:"桶上界 (µs，对数轴)"}},y:{min:0,max:100,title:{display:true,text:"累计样本 (%)"}}}});
+ const cores=Object.entries(c.cores);
+ if(charts.bycpu)charts.bycpu.destroy();
+ charts.bycpu=new Chart(el("bycpu"),{type:"bar",data:{labels:cores.map(([n])=>"CPU "+n),datasets:[{label:"P99.9",backgroundColor:teal,data:cores.map(([,r])=>r.metrics.p999_us)},{label:"Max",backgroundColor:rust,data:cores.map(([,r])=>r.metrics.late_max_us)}]},options:{animation:false,responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:"µs"}}}}});
+}
+function overview(){
+ const subset=data.cases.filter(c=>c.period+"/"+c.repeat===el("sweep").value);
+ const metric=el("metric").value, labels=[...new Set(subset.map(c=>c.name))];
+ const colors={hard:teal,soft:rust,user:blue};
+ const selected=c=>c.status==="pass"||c.status==="fail"||c.status==="recorded";
+ const sets=[...new Set(subset.map(c=>c.backend))].map(backend=>({label:data.backends[backend],backgroundColor:colors[backend],data:labels.map(n=>{const c=subset.find(o=>o.name===n&&o.backend===backend);return c&&selected(c)?c.all[metric]:null})}));
+ if(charts.overview)charts.overview.destroy();
+ charts.overview=new Chart(el("overview"),{type:"bar",data:{labels,datasets:sets},options:{animation:false,responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:metric==="skipped"?"周期数":"µs"}}},onClick:(e,hit)=>{if(!hit.length)return;const bar=hit[0],name=labels[bar.index],backend=sets[bar.datasetIndex].label;const c=subset.find(x=>x.name===name&&data.backends[x.backend]===backend);el("which").value=data.cases.indexOf(c);changeCase()}}});
+}
+function changeCase(){
+ const c=data.cases[+el("which").value]; if(!c)return;
+ el("core").replaceChildren();for(const n of Object.keys(c.cores))item(el("core"),n,"CPU "+n);
+ el("counter").replaceChildren();for(const n of Object.keys(c.activity))item(el("counter"),n,n);
+ redraw();
+}
+data.cases.forEach((c,i)=>item(el("which"),i,c.name+" · "+data.backends[c.backend]+" · "+c.period+" µs · 第 "+c.repeat+" 轮"));
+for(const v of new Set(data.cases.map(c=>c.period+"/"+c.repeat))){const [period,rep]=v.split("/");item(el("sweep"),v,period+" µs · 第 "+rep+" 轮")}
+el("sweep").onchange=overview;el("metric").onchange=overview;overview();
+el("which").onchange=changeCase;el("core").onchange=redraw;el("counter").onchange=redraw;changeCase();
+</script></body></html>

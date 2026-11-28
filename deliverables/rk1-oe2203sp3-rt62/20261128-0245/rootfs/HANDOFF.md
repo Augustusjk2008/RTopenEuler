@@ -1,40 +1,78 @@
-# RK1 用户空间、模块和早期启动交接
+# RK1 根文件系统交接与现场使用
 
-构建号 20261128-0245，内核 ABI 为 `5.10.0-rk1-rt62`。集成输入就绪。
+**文档目的**　帮助镜像集成人员取对根文件系统和启动文件，也让现场人员知道首次如何登录、哪些功能已经离线验证、哪些结果要到板上采集。
 
-| 用途 | 仓库相对路径 | SHA-256 |
+**适用读者**　打包 RK1 候选镜像的工程人员、安装维护人员和台架测试人员。
+
+**所属部门（项目分工）**　根文件系统组负责软件包、根分区和早期启动文件。启动与镜像组将它们装入整盘，系统集成与验收组负责真板验收。
+
+**主要内容**　按核对交接文件、首次登录和选装工具的顺序给出操作依据，再说明裁剪收益、模拟启动和复建结果。
+
+## 1. 集成前核对两个文件
+
+本批构建号为 **20261128-0245**，适用系统为 openEuler 22.03 LTS SP3（长期支持版第 3 个服务包），目标为 64 位 ARM 处理器（AArch64）。启动要用两个不同的文件。引导程序先把内核和早期临时根文件系统 `initrd.img` 载入内存，再由早期启动程序找到板载闪存（eMMC）第二分区，切换到存有运行系统的 ext4 根文件系统。
+
+| 集成用途 | 仓库根目录下的文件 | 原始文件 SHA-256 校验值 |
 |---|---|---|
-| GPT 第 2 分区 ext4 | `tmp/rk1-20261128-0245/rootfs/rootfs.img` | `8cf9d01654635d3e3f38bb365637266bf0c5ad58ab749687352caef5eec5caf9` |
-| FAT boot 内的 initrd | `tmp/rk1-20261128-0245/rootfs/initrd.img` | `cb7d22ffb9054022e50ca64809c173ac7661361e1fcbf73d702f56af28a1c15b` |
+| 放进第 1 分区（FAT32，引导程序读取启动文件的格式） | `tmp/rk1-20261128-0245/rootfs/initrd.img` | `cb7d22ffb9054022e50ca64809c173ac7661361e1fcbf73d702f56af28a1c15b` |
+| 作为第 2 分区的 ext4 内容 | `tmp/rk1-20261128-0245/rootfs/rootfs.img` | `8cf9d01654635d3e3f38bb365637266bf0c5ad58ab749687352caef5eec5caf9` |
 
-交付目录的 `light.final.img.xz` 解压后对应表中 ext4，`initrd.img` 与表中 initrd 相同。对照版 `full.final.img.xz` 含同批 22 个模块。两版均通过 RPM 签名、包闭包、目标侧动态加载器、模块 vermagic 和 e2fsck 检查。早期启动程序和动态解释器已解包核对，共 113 个 AArch64 ELF，细目见 `initrd.arch.json`。
+两个原始文件均可从本交付目录取回。进入本文档所在目录执行以下命令，将输出与表中对应行比对。第二条对解压后的字节计算摘要，可省去临时分区文件。
 
-轻量版 ext4 实占 356,667,392 字节，对照版 610,435,072 字节，节省 253,767,680 字节，约 41.57%。本版 min eMMC、RK1 冷启动、串口实物登录、日志运行上限和实时延迟均待台架。首次引导需要可信物理 UART0，在 1500000 8N1 上设置管理员密码。随后可在串口安装 SSH 公钥。
+```bash
+sha256sum initrd.img
+xz -dc light.final.img.xz | sha256sum
+```
 
-## 离线执行结果
+正式内核的版本标识为 `5.10.0-rk1-rt62`。轻量和对照根分区各带同一批 22 个驱动模块。构建时已检查每个模块的内核兼容标识（vermagic），重新生成模块索引，并用 `e2fsck` 检查 ext4 结构。解开 initrd 后，`/init` 指向系统启动程序 systemd，动态加载器为 `/usr/lib/ld-linux-aarch64.so.1`。档案中的 113 个 ELF 文件（Linux 程序、库等使用的二进制格式）均为 AArch64。合成整盘和迁入同板备份时，请按引导交接说明操作。[架构检查](initrd.arch.json) · [整盘回读记录](../validation/candidate-readback.json) · [安装与恢复说明](../boot/README.md)
 
-QEMU virt 使用同一 `Image`、initrd 和 ext4，在 2 核 AArch64、1 GiB 内存、virtio 临时写入层中成功挂载根分区、切换至真实 systemd、启动 sshd 并显示 `rk1 login:`。测试使用 `/dev/vda` 和 `ttyAMA0`，内核命令行关闭硬件限定的 fstab、UART0 注册服务；原始文件保持交接哈希。原始日志见 `qemu-rootfs.serial.log`。
+## 2. 准备首次登录和所需工具
 
-独立空目录复建保留同一内核和锁定 RPM。initrd 的 SHA-256 完全相同；ext4 同为 532,676,608 字节，已用和剩余块数相同。对两个 ext4 的只读导出逐一比较 13,212 条路径的内容、所有者、组和模式，13,206 条相同。6 处差异分别为 RPMDB 两个文件、DNF 历史数据库三个文件及 Java 信任库；后者 145 个证书的别名、类型和 DER 校验值相同。复建 ext4 的 SHA-256 为 `9e1c0184d066e40e41f6eb99ab4f04009a06c8fd5b917fe516238c4cca5bc5d3`。本次比对未覆盖所有 xattr；原镜像 `/usr/bin/ping` 的 file capability 已从 ext4 回读。
+1. **准备串口。** 现场按板卡接线确认 UART0（Linux 的调试串口）已经过板上的可编程逻辑芯片（FPGA）引出。终端设置为 1500000 波特、8 位数据、无校验、1 位停止位，即 8N1。
+2. **设置管理员密码。** 系统设计为首次启动在 UART0 运行 `passwd`。由现场操作者为 `root` 设置密码。需要从网络维护时，串口登录后可将管理员的 SSH（加密远程登录）公钥加入 `/root/.ssh/authorized_keys`。SSH 服务首次启动生成本机密钥，密码方式的 SSH 登录已关闭。[首次登录程序的离线验证](enrollment-test.log)
+3. **按任务选装。** 将下表对应的离线包复制到板上临时测试目录，解压后以管理员身份运行对应脚本。脚本核验包文件摘要和签名，使用系统软件包管理器 DNF 安装并记录事务。现场如需返回原候选镜像状态，使用测试前保存的同板备份。[离线安装脚本](tools/install-kit.sh)
 
-| 根文件系统口径 | 轻量版 | 未裁剪对照 |
-|---|---:|---:|
-| RPM 数，排除 RPM 信任库虚拟记录 | 169 | 260 |
-| ext4 逻辑字节 | 532,676,608 | 869,269,504 |
-| ext4 已用字节，含元数据与 journal | 356,667,392 | 610,435,072 |
-| ext4 可用字节，保留块比例为零 | 176,009,216 | 258,834,432 |
-| rootfs 单分区 xz 字节 | 67,275,368 | 133,560,140 |
-| 已安装同 ABI 模块 | 22 | 22 |
+| 用途 | 在同一测试目录依次执行 | 增加的内容及已测结果 |
+|---|---|---|
+| 台架诊断 | `tar -xJf bench-offline.tar.xz` → `bash bench/install.sh` | 6 个增量 RPM 安装包，另有测调度延迟的 `cyclictest`、串口回环脚本 `uart-loop.py` 和许可证。安装目录实占增加 10,399,744 字节。 |
+| 处理 JPEG 图片 | `tar -xJf image-offline.tar.xz` → `bash image/install.sh` | 安装 `libjpeg-turbo`、`libjpeg-turbo-utils` 和 `turbojpeg`。这三个包提供 JPEG 读写工具和程序库，安装目录增加 1,273,856 字节（约 1.21 MiB）。 |
 
-两版都启用串口维护、NetworkManager 有线网络和 SSH 公钥入口，使用相同 fstab 和 32 MiB 持久 journal 上限。全量版额外使用原通用清单的音频、无线、蓝牙、Vim 等依赖和完整语言文件，未添加历史板卡固件。轻量版保留许可证、RPM 数据库、DNF、证书、udev 规则及 AArch64 C/C++ 运行库。基础版的 libpng 是 slang 的传递依赖。 `*.largest-rpms.tsv` 和 `*.dirs.txt` 分别给出包内声明字节及目录实占；`*.metrics` 的 ext4 已用按块读取，不能直接与 RPM 声明大小相加。
+离线试验在独立的目标系统副本中执行。台架工具已检查 `cyclictest` 的帮助输出，以及 `iperf3`、`i2c-tools`、`usbutils` 的版本。软件伪串口以 115200 波特发回 256 字节，收发两端的 CRC32 数据校验值均为 `29058c73`。图像包将固定的 8×8 灰色像素图（PPM 格式）编码为 JPEG 压缩图，再解码为红、绿、蓝三通道图像，与原图逐字节一致。实际串口接线、相机采集和实时延迟需另行测量。[台架离线包](bench-offline.tar.xz) · [图像离线包](image-offline.tar.xz) · [原始扩展测试日志](extensions.log)
 
-容量按已安装树和模块、条目数、元数据、journal、运行余量计算，并在建档后回读。轻量版预留 32 MiB 持久系统日志、16 MiB 运行空间、64 MiB 升级空间；全量版升级预算取树大小的 15%。`journald.conf.d/20-rk1.conf` 将单个持久 journal 限为 4 MiB、运行期日志限为 8 MiB。该配置上限不涵盖任意应用自行写出的日志文件。实机实际日志增长、启动时间、服务运行集和空闲内存尚待测量。
+如果想确认 JPEG 包在手里的板上能用，可以在测试副本安装后新建一个目录，在其中生成一张 8×8 的纯灰色图，压成 JPEG，再解开比较。此处的 PPM 是直接存放像素值的图片格式。对这张固定样图，`cmp` 成功时没有输出，两个 PPM 文件的 SHA-256 都应为 `54b483f419a1a0299b45bc392706d926d444fa1db9d59d9bb7cd924fb9b21535`。实际照片按业务要求核对解码尺寸和允许的像素误差。[三个软件包的版本清单](image.lock.tsv) · [样图验证记录](extensions.log)
 
-## 扩展与维护
+```bash
+python3 -c 'import sys; sys.stdout.buffer.write(b"P6\n8 8\n255\n" + bytes([127]) * 192)' > gray.ppm
+cjpeg -quality 100 -outfile gray.jpg gray.ppm
+djpeg -rgb -outfile decoded.ppm gray.jpg
+cmp gray.ppm decoded.ppm
+sha256sum gray.ppm decoded.ppm
+```
 
-- `bench-offline.tar.xz` 含 6 个签名增量 RPM、`cyclictest`、`uart-loop.py` 和 rt-tests 许可证。目标侧已通过依赖检查、cyclictest 帮助输出、iperf3/i2c-tools/usbutils 版本、115200 波特率软件伪串口 256 字节收发，双方 CRC32 均为 29058c73。测得安装树增加 10,399,744 字节。原始记录见 `extensions.log`。物理 UART 和 RT 延迟仍需台架测量。
-- `image-offline.tar.xz` 含 JPEG 编解码工具及其 3 个增量 RPM。目标侧对固定 8×8 灰色 PPM 图进行了 JPEG 编码和 RGB 解码，逐字节比较一致。安装树增加 1,273,856 字节。未预装 OpenCV、RKNN 或训练框架；本次没有采集相机帧。
-- 将所需离线包复制到**临时测试目录**并解压，以板上管理员执行 `bash bench/install.sh` 或 `bash image/install.sh`。安装工具校验清单 SHA-256 与 RPM 签名，保留 DNF 事务记录。临时部署如需恢复，使用同一镜像的备份。RT 测试编译来源、符号和许可位于 `bench-src/`、`bench-tools/`。rt-tests 2.3 对应 openEuler oee_archive 提交 `66511b177169e3f300df95bf1cb4bcd8ac07d14a` 的 LFS 对象 `43eacd76945db265b681cb2b7f0835d84ce9bceeaa9443ff31bfce59030d9abf`；使用与发布系统相同的 SP3 glibc 2.34 头文件和库进行交叉链接。SP3 签名 glibc/systemd 的调试符号在 `debug.lock.tsv` 对应包中，留在离线缓存。
-- 首次上板由可信操作者在 UART0 的 passwd 提示设置 root 密码。sshd 首次启动生成主机密钥。任何网络密码登录均关闭；获得串口后可将管理员公钥写入自己的 `authorized_keys`。
+## 3. 怎样理解裁剪数据
 
-另在一次性根目录上通过目标侧 passwd 设置随机密码，随后以伪终端运行目标 PAM 的 `/bin/login`，实际进入 root shell 并执行校验命令。测试副本随容器清除，日志仅保存结果，见 `enrollment-test.log`。
+两版采用相同内核、模块、分区挂载表、有线网络管理、串口与 SSH 维护入口。对照版额外安装了原通用清单中的音频、无线、蓝牙、Vim 等依赖，保留完整语言文件。轻量版保留英文和 C 语言环境、证书、许可证、设备事件规则、RPM 包数据库、DNF 及 C/C++ 运行库。基础版中的 libpng 由 slang 库依赖引入。历史板卡专属固件、整套 OpenCV 图像处理库、瑞芯微神经网络运行软件（RKNN）和训练框架均未装入轻量版。[包依赖记录](dependency-reasons.txt) · [轻量版逐包清单](light.final.rpm.tsv)
+
+| 指标 | 轻量版 | 未裁剪对照 | 怎么读 |
+|---|---:|---:|---|
+| 已安装 RPM 包数 | 169 | 260 | 排除公钥在包数据库中的虚拟记录 |
+| 根分区逻辑大小，字节 | 532,676,608 | 869,269,504 | 把分区完整写入存储需要的空间 |
+| ext4 已用，字节 | 356,667,392 | 610,435,072 | 按已用块计算，包含文件、文件系统管理信息和 ext4 日志 |
+| ext4 可用，字节 | 176,009,216 | 258,834,432 | 构建完成时的空闲块，管理员专用保留块比例为零 |
+| 根分区 XZ 压缩大小，字节 | 67,275,368 | 133,560,140 | 传输单个根分区压缩件的大小，整盘还包含启动分区等内容 |
+
+**按 ext4 已用空间比较，轻量版节省 253,767,680 字节，约 41.57%。** `*.metrics` 记录文件系统实测值，`*.largest-rpms.tsv` 使用包内声明的安装字节，`*.dirs.txt` 按目录统计实占。后两者可用于查找大文件的来源。[轻量版容量](light.final.metrics) · [对照版容量](full.final.metrics) · [较大的 RPM](light.largest-rpms.tsv) · [目录实占](light.final.dirs.txt)
+
+容量计算另给运行和升级留出空间。轻量版为持久系统日志留 32 MiB，为运行和升级分别留 16 MiB、64 MiB（1 MiB 等于 1,048,576 字节）。对照版升级预算取已安装目录大小的 15%。系统日志服务 journald 的配置文件为 `/etc/systemd/journald.conf.d/20-rk1.conf`，持久日志总上限 32 MiB，单文件上限 4 MiB，内存中的运行期日志上限 8 MiB。应用自己写出的日志由各应用管理。最小实装 eMMC 容量、日志实际增长、冷启动耗时、已启动服务和空闲内存均待同板测量。
+
+## 4. 交接结果能证明什么
+
+- **ARM 模拟启动已到登录提示。** QEMU 虚拟机以 2 核 AArch64、1 GiB 内存运行同一内核 `Image`、initrd 和轻量 ext4。系统挂载根分区、切换至 systemd、启动 SSH 服务并显示 `rk1 login:`。本次用虚拟磁盘 `/dev/vda`、虚拟串口 `ttyAMA0` 和临时写入层，跳过板上专用的挂载表与 UART0 首次设密服务。另在一次性副本上，用随机密码执行目标侧 `passwd`，通过伪终端和 PAM（Linux 登录认证机制）的 `/bin/login` 进入管理员命令行。RK1 真板冷启动、UART0 实物登录及接口验收仍待现场留证。[模拟串口日志](qemu-rootfs.serial.log) · [认证测试记录](enrollment-test.log)
+- **从 RPM 新装后复核了系统内容。** 独立空目录使用同批内核和锁定的软件包，重建的 initrd 逐字节相同。轻量 ext4 的逻辑、已用和可用容量一致，重新安装所得文件的 SHA-256 为 `9e1c0184d066e40e41f6eb99ab4f04009a06c8fd5b917fe516238c4cca5bc5d3`。对只读导出的 13,212 条路径比对内容、所有者、组和权限，13,206 条一致。6 处差异落在 RPM 数据库两个文件、DNF 事务库三个文件和 Java 证书库一个文件。145 个证书的别名、类型和证书编码摘要均一致。扩展属性未逐项对比，另从原镜像回读了 `/usr/bin/ping` 的文件能力，即 Linux 单独授予这个程序的系统权限。[逐路径比对](rebuild-payloads.json) · [证书比对](rebuild-evidence/java-trust.json)
+- **复现原候选件摘要时使用保存的分区文件。** 集成组用已核对的内核、原先保存的 `light.final.img.xz` 和 `initrd.img` 重打整盘，得到了与本批候选件相同的压缩件摘要和分区清单。现场验收使用的文件应核对此摘要。[固定输入重打包记录](../validation/exact-repack.log) · [候选整盘校验清单](../SHA256SUMS)
+
+要重编台架工具，请查复建说明。rt-tests 2.3 源码位于 `bench-src/`，编译产物、独立调试符号和许可证位于 `bench-tools/`。系统 C 运行库 glibc 与 systemd 的匹配调试符号另外保存在离线 RPM 缓存，可按清单取用。[复建说明](重建说明.md) · [调试包清单](debug.lock.tsv)
+
+## 变更记录
+
+- 2026-11-28　按集成、登录和选装工具重排交接步骤，解释各项容量和日志预算，并分别标出模拟启动、重新安装软件包、固定文件重打包与实机待验的范围。

@@ -1,1 +1,15 @@
-内核组件交接完成。release=5.10.0-rk1-rt62，Image、DTB、22 个 AArch64 模块及 depmod 索引可集成，模块 staging 为 W/kernel-modules。本目录 kernel-artifacts.sha256 记录哈希。独立干净复建的 Image、DTB、config、savedefconfig、两个符号表、release、模块和归档内容一致。双核 QEMU virt 已运行用户态 /init，realtime=1，SCHED_FIFO、绝对定时器、CPU1 上下线和任务迁移均通过。已核对 98+12 条信号，真板外设、eMMC 冷启动和延迟性能待测。
+RK1 内核组件交接单 · 构建 20261128-0245
+
+文档目的　帮助镜像集成人员取到同一批内核、板级文件和驱动模块，并核对它们是否配套。
+适用读者　启动与镜像、根文件系统、集成与验收的工程人员。
+所属部门（项目分工）　内核与实时移植组交付内核与驱动，系统集成与验收组核对镜像中的文件并安排真板验收。
+主要内容　组件位置、取件顺序、已有验证和真板待验项。
+
+1. 在本目录读取 KERNELRELEASE，确认版本为 5.10.0-rk1-rt62。运行 sha256sum -c kernel-artifacts.sha256 核对组件文件。
+2. 启动分区使用本目录的 Image 和 rk3588-evb7-openEuler.dtb。Image 是 64 位 ARM 内核，DTB 是告诉内核如何访问 RK1 硬件的二进制设备树。根文件系统使用 modules.tar.xz 中的 lib/modules/5.10.0-rk1-rt62/。本次安装暂存目录在项目根目录下的 tmp/rk1-20261128-0245/kernel-modules/，已包含 22 个 AArch64 模块及 depmod 生成的依赖索引。
+3. 复核时查 logs/rebuild-compare.tsv。独立干净复建的 Image、DTB、配置、两份符号表、版本、模块及索引内容一致，重打的模块归档也一致。logs/stage1.log 记录 98 条接口信号和 12 条板载闪存（eMMC）信号通过静态核对。
+4. logs/qemu-virt-serial.log 记录双核 QEMU 模拟机已运行用户态 /init，实时内核标志 realtime=1。先进先出实时调度、绝对定时器、CPU1 上下线和任务迁移均通过。eMMC 冷启动、实际外设收发和负载下最坏延迟仍需 RK1 真板测量。冲突处理、复建命令及限制见同目录的移植记录.md。
+
+变更记录
+
+- 2026-11-28　补明交接责任，按查版本、取文件、查证据和安排真板验收的顺序整理操作，并写全模块暂存路径。

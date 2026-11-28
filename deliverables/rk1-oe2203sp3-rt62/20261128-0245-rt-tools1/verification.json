@@ -1,0 +1,29 @@
+{
+  "artifact": "RK1-RT-Tools-20261128-0245.zip",
+  "bytes": 2090617,
+  "sha256": "e27dd22ba7a1abaee6ad2b66c67b71daaa978ab29bca2a6f67b6c5b20e1796eb",
+  "target": "RK1 AArch64 openEuler 22.03 LTS SP3 5.10.0-rk1-rt62",
+  "cyclictest_sha256": "52b50482669db2deb526596d4b24c2f5a8e86c7175361fbd9bdc837ce106f299",
+  "validation": {
+    "machine": "QEMU virt, 2 emulated AArch64 CPUs, no network, temporary copy of the released rootfs",
+    "input_rootfs_sha256": "8cf9d01654635d3e3f38bb365637266bf0c5ad58ab749687352caef5eec5caf9",
+    "board_instructions_tested": [
+      "ZIP checksum",
+      "python3 -m zipfile -e",
+      "bash rk1-rt-test.sh install",
+      "bash rk1-rt-test.sh quick",
+      "repeat install"
+    ],
+    "rpm_signatures_checked": 6,
+    "kernel_realtime": 1,
+    "quick_requested_seconds": 30,
+    "guest_cpus_reporting": [
+      0,
+      1
+    ],
+    "guest_samples": 59913,
+    "cyclictest_json_and_histogram": "pass",
+    "summary_json": "pass",
+    "physical_RK1_latency": "pending; no physical RK1 used"
+  }
+}

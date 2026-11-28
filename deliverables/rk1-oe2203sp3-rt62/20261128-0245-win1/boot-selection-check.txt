@@ -1,0 +1,5 @@
+Original control DT, OEM main loop: gpt fixup ${devtype} ${devnum};${devtype} dev ${devnum};fatload ${devtype} ${devnum}:2 0x9400000 boot.dtb;fatload ${devtype} ${devnum}:2 0x9500000 boot.bin;go 0x9500000
+Windows control DT, OEM main loop: setenv kernel_addr_r 0x00400000; setenv fdt_addr_r 0x08300000; setenv ramdisk_addr_r 0x0a200000; if mmc dev 0 0; then sysboot mmc 0:1 fat 0x05480000 /extlinux/extlinux.conf; fi
+FlashBoot SHA256 df8d63124747be356b38b5e5cac6579eaf06e35956f78d07f0065659989a9e3b
+emulated OEM SPL reading GPT [[0, 1], [1, 1], [2, 32]] messages ['No misc partition\n'] selects LBA 0x11e000 PC 0x3c30
+PASS vendor SPL named lookup selected the actual FIT at p3; original U-Boot selected extlinux on p1

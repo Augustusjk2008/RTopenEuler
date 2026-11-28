@@ -1,0 +1,10 @@
+{
+  "sdk": "rk1-sdk-20261128-0245-linux-x86_64",
+  "sdk_lock_sha256": "a0023642beccae6eb7b87903e9e970521acfb5de6ea2a63237c8ea5bc67ec951",
+  "kernel": "5.10.0-rk1-rt62",
+  "module_vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+  "gcc": "12.3.1",
+  "target": "aarch64-openeuler-linux-gnu",
+  "elf_sha256": "5e9147371b04e4905286fa72605c1bcfc36f40e110862f863625d8689fd27d35",
+  "module_sha256": "fd3950999212a98f96584d9129ceda750e2a13c965d02574890e6804abf70474"
+}

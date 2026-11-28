@@ -1,261 +1,98 @@
-## 目标
+# 2026 年 11 月 10 日第一阶段计划 · 按原接口表适配 EVB7 设备树
 
-以 [RK3588 对外设备树接口表](/home/jiangkai/apps/agents/general-guotaihaitong/board-input/RK3588对外设备树接口表_最终版.xlsx) 为最终硬件接口依据，以 EVB7 DTS 作为节点结构、驱动写法和 SoC 资源的参考，完成当前 openEuler 5.10 内核中的 EVB7 Linux 设备树适配。
+**文档目的**　保留第一阶段以哪张接口表为准、怎样选择 Linux 板级源码、当时准备交付什么，供追溯设计决定。
 
-第一阶段只解决：
+**适用读者**　核对老版本接口的人、维护板级内核和启动脚本的工程人员，以及需要判断新旧验收范围的集成人员。
 
-- Excel 接口到 Linux DTS 的映射；
-- 当前内核与 EVB7 DTS 的版本兼容；
-- 设备树编译和静态一致性验证；
-- 为后续 openEuler 启动准备可用的 EVB7 Linux DTB。
+**所属部门（项目分工）**　系统集成与验收组汇总接口、内核兼容和构建三项检查。内核与实时移植组维护板级源码，启动与镜像组维护启动目录。
 
-第一阶段暂不承诺完成：
+**主要内容**　以下步骤和验收条件对应 11 月 10 日的原计划。开头列出后来采用的口径，方便读者选择正确的表和测试单。
 
-- EVB7 专用 DDR/TPL/U-Boot 最终集成；
-- eMMC 烧写和量产 `update.img`；
-- 所有外设的实机功能验证；
-- 电源时序、PHY 延时、摄像头时钟等必须依赖原理图或实测的最终确认。
+## 先确认要查哪个版本
 
-## 已确认的约束
+| 查阅目的 | 应用的接口口径 |
+|---|---|
+| 追溯 11 月 10 日决定 | 当时以原工作簿中 213 个黄色信号为准。球位、复用、用途或操作系统归属与设备树冲突时，按表中决定处理。Linux 和 SylixOS 分别拥有部分接口。原表见[11 月 10 日使用的接口表](../../board-input/RK3588对外设备树接口表_最终版.xlsx)。 |
+| 构建或验收 11 月 28 日 RK1 | 后续根据电路图修订接口表，采用 RK1 单一 openEuler。新范围是 98 条对外接口信号加 12 条板载闪存 eMMC 信号。串口 UART0–9 归 Linux，UART0 为控制台。控制器局域网（CAN）、HDMI 视频、PCIe 高速扩展、可移除 SD 卡和 MIPI 摄像头链路均在本版对外验收范围之外。现行范围见[修订版接口矩阵](../evb7-excel-dts-interface-matrix.md)和[11 月 28 日实施计划](2026-11-28-0245-rk1-轻量化-openeuler-实时镜像构建-实机验收与报告交付.md)。 |
 
-- Excel 黄色单元格是最终接口真值，共 213 个黄色信号。
-- Excel 与 DTS 冲突时，Excel 的 pin、mux、接口归属和业务用途优先。
-- `board-input/evb7/rk3588-evb7-v11-linux.dts` 是 openEuler 应使用的 Linux 入口 DTS。
-- `board-input/evb7/rk3588_evb7.dts` 包含 SylixOS/Android 专用 bootargs 和 bootdisk，不作为 openEuler 入口。
-- 目标芯片按普通 RK3588 处理，不引入 `board-input/evb7/rk3588j.dtsi` 的 RK3588J 限频覆盖。
-- 现有 `openEuler-RK3588-kernel` 是较旧的 5.10 Rockchip 内核，不能直接覆盖为 EVB7 压缩包中的新版本 SoC DTS。
-- 当前 openEuler 工程的 RT 补丁、内核配置和 rootfs 流程继续复用。
+## 当时要交付到哪一步
 
-## 并行审计要求
+第一阶段要让 openEuler 5.10 读懂这块板。工作从 Excel 的每个物理信号出发，在设备树源文件（DTS）中找到对应的控制器、引脚组和电源，编译成二进制设备树（DTB），再检查启动菜单能找到它。生产镜像、eMMC 烧写、板上全部外设收发和量产包 `update.img` 留给后续阶段。内存初始化固件（DDR/TPL）、启动引导程序 U-Boot、电源时序、网络物理层收发器（PHY）延时和摄像头时钟仍需原理图或实机确认。
 
-执行时必须先检查 TCB 集群状态，然后使用 tcb-cluster 并行启动以下三个只读任务。每个任务使用当前执行会话的 `run_id`，不允许修改同一文件。
+当时计划沿用现有的实时内核（RT）补丁、内核配置和根文件系统（rootfs）构建流程。此项是当时的复用假设。后续对比源码后，11 月 28 日方案改为在保留 RK3588 驱动的板级支持包上适配 rt62，初始文件系统也重新按目标架构制作。[内核移植记录](../../deliverables/rk1-oe2203sp3-rt62/20261128-0245/kernel/移植记录.md)
 
-### 任务一：Excel 接口审计
+## 第一步　分三路只读审计
 
-对比：
+原计划要求主代理先检查 TCB 任务集群状态，用同一执行会话的 `run_id` 通过 `tcb-cluster` 并行启动以下三项只读任务。主代理轮询并等待三项完成，再合并结论，避免多个任务同时修改同一文件。
 
-- Excel 黄色信号；
-- `board-input/evb7/rk3588-evb7-v11-linux.dts`；
-- `board-input/evb7/rk3588_evb7.dts`；
-- `board-input/evb7/rk3588-evb7-v11.dtsi`；
-- `board-input/evb7/rk3588-evb7-v11-imx415.dtsi`；
-- 当前 Firefly DTS。
+| 审计方向 | 当时要求读取的输入 | 应交回的结论 |
+|---|---|---|
+| 接口映射 | 黄色信号、Firefly 板的现有 DTS，及 `board-input/evb7/` 下的 `rk3588-evb7-v11-linux.dts`、`rk3588_evb7.dts`、`rk3588-evb7-v11.dtsi`、`rk3588-evb7-v11-imx415.dtsi`。DTSI 是由入口引用的设备树公共描述文件。 | 每个信号一行，写明 Excel 和 EVB7 各自选择的引脚复用（mux）、现有内核的引脚组标签、目标节点和状态、冲突原因、是否启用、是否还需查图。 |
+| 内核兼容 | 比较 `board-input/evb7/` 和 `openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/` 的 `rk3588.dtsi`、`rk3588s.dtsi`、`rk3588s-pinctrl.dtsi`、`rk3588-vccio3-pinctrl.dtsi`。 | 列出新增、删除的节点和标签，设备树绑定常量的差异，内存控制器（DMC）、电压与频率工作点（OPP）、电源域的变化，并指出板级最少要改哪几处。 |
+| 构建和启动 | 查 `openeuler-sbc-sig/scripts/` 下的 `build_boot.sh`、`build.sh`、`gen_image.sh`、`boards/firefly-itx-3588j.conf`、`bin/u-boot/firefly-rk3588/`，与解包的原厂材料 `board-input/evb7-image-unpacked/` 对照。 | 确定 DTB 文件名和 Makefile 编译目标、内核启动参数（bootargs）、能否单独生成 boot 目录，并标明哪些引导固件只能先用来对照、哪些留给下一阶段。 |
 
-输出逐类映射矩阵：
+接口矩阵原本覆盖网口、通用异步串口（UART）、串行外设总线（SPI）、两线总线（I²C）、CAN 总线、eMMC/SD、逐次逼近模数转换器（SARADC）、通用输入输出引脚（GPIO）、脉宽调制（PWM）、USB、HDMI 视频收发、PCIe 高速扩展和 MIPI 摄像头。原计划要求即使接口在 Linux 下关闭，也解释该引脚属于谁、是否可作 GPIO，并防止无线网、蓝牙、扩展卡、摄像头或电源节点占用它。
 
-- 网口；
-- UART；
-- SPI；
-- I2C；
-- CAN；
-- eMMC/SD；
-- SARADC；
-- GPIO；
-- PWM；
-- USB；
-- HDMI RX/TX；
-- PCIe；
-- MIPI。
+## 第二步　确定 Linux 入口和芯片基础描述
 
-矩阵必须包含：
-
-- Excel 要求的 mux；
-- EVB7 DTS 当前 mux；
-- 当前 openEuler kernel 可用的 pinctrl label；
-- 目标节点；
-- 目标状态；
-- 冲突原因；
-- 是否启用；
-- 是否需要原理图确认。
-
-### 任务二：内核版本兼容审计
-
-比较：
-
-- `board-input/evb7/rk3588.dtsi`
-- `board-input/evb7/rk3588s.dtsi`
-- `board-input/evb7/rk3588s-pinctrl.dtsi`
-- `board-input/evb7/rk3588-vccio3-pinctrl.dtsi`
-- 当前 `openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/` 对应文件。
-
-重点识别：
-
-- 缺失的 label；
-- 新增或删除的节点；
-- 新增的 dt-binding 宏；
-- DMC/OPP/电源域差异；
-- EVB7 DTS 在当前内核上的最小兼容修改。
-
-已知编译问题 `SYS_STATUS_VIDEO_SVEP` 必须单独处理：
-
-- 优先使用当前内核已有的 system-status 定义；
-- 不直接把新 SoC DTS 或新头文件整份覆盖进旧内核；
-- 如果该状态在当前 5.10 驱动中没有对应语义，应删除或降级该条目，并在兼容记录中说明；
-- 只有确认语义一致时，才回移缺失宏。
-
-### 任务三：构建流程审计
-
-检查：
-
-- `openeuler-sbc-sig/scripts/build_boot.sh`
-- `openeuler-sbc-sig/scripts/build.sh`
-- `openeuler-sbc-sig/scripts/gen_image.sh`
-- `openeuler-sbc-sig/scripts/boards/firefly-itx-3588j.conf`
-- `openeuler-sbc-sig/scripts/bin/u-boot/firefly-rk3588/`
-- `board-input/evb7-image-unpacked/`
-
-确认第一阶段需要的最小构建入口：
-
-- DTB 名称；
-- kernel DTS Makefile 目标；
-- Linux bootargs；
-- 是否可以只生成 DTB/boot 文件；
-- 哪些 U-Boot 文件暂时只能作为参考；
-- 哪些文件必须留到第二阶段处理。
-
-主 agent 必须等待并轮询三个任务全部完成后，再合并审计结果。
-
-## 设备树实现步骤
-
-### 1. 建立 EVB7 Linux 专用文件
-
-在当前 kernel 的 Rockchip DTS 目录新增板级文件，建议使用独立名称，避免覆盖压缩包原文件：
-
-- `openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts`
-- `openEuler-RK3588-kernel/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi`
-
-入口 DTS 使用：
+原计划选 `rk3588-evb7-v11-linux.dts` 作 Linux 入口的参考。`rk3588_evb7.dts` 含 SylixOS/Android 的启动参数、启动盘标识（bootdisk UUID）和文件系统设置，这些内容不能沿用到 openEuler。计划在内核的 Rockchip 设备树目录分别新增入口 `rk3588-evb7-openEuler.dts` 和板级公共文件 `rk3588-evb7-openEuler.dtsi`，保留压缩包原件。原定的包含顺序和板型标识如下。
 
 ```dts
 #include "rk3588-evb7-openEuler.dtsi"
 #include "rk3588-linux.dtsi"
 ```
 
-入口中设置：
-
 ```dts
 model = "RK3588 EVB7 openEuler";
 compatible = "rockchip,rk3588-evb7", "rockchip,rk3588";
 ```
 
-不要直接使用 SylixOS 入口中的：
-
-- `chosen.bootargs`；
-- `bootdisk` UUID；
-- SylixOS 文件系统参数；
-- Android 专用内容。
-
-### 2. 选择 SoC 基础文件
-
-使用当前 openEuler kernel 已有的：
-
-- `rk3588.dtsi`
-- `rk3588s.dtsi`
-- `rk3588s-pinctrl.dtsi`
-- `rk3588-vccio3-pinctrl.dtsi`
-
-只从 EVB7 压缩包移植板级节点和必要兼容定义，不整体替换当前 SoC 文件。
-
-必须保留普通 RK3588 的 OPP 逻辑，不引入：
+后一版本把实际 `model` 写为 `RK3588 EVB7 RK1 openEuler`。以上示例保留原计划的名字。芯片按普通 RK3588 处理，继续用现有 5.10 内核的四个通用 DTSI 文件。板级补丁只带入板上接线和有驱动依据的定义。原计划明确排除下面这行，以免套用 RK3588J 的限频工作点。
 
 ```dts
 #include "rk3588j.dtsi"
 ```
 
-### 3. 按 Excel 生成接口映射
+兼容审计要单独记录 `SYS_STATUS_VIDEO_SVEP`。先在现有驱动里找出谁会产生这一系统状态、它对应哪个内存频率档位。若没有可比的行为，移除该条目或使用已证实适用的档位，记录影响。确认行为一致后才回移缺少的宏名，避免用新头文件整体覆盖旧内核。[四份源码的兼容判断](../evb7-kernel-compatibility.md)
 
-以接口矩阵为唯一修改清单。
+## 第三步　按原表逐项落实业务归属
 
-必须优先处理的已知问题：
+以下是 11 月 10 日要求审计和实施的原始决定。M0、M1、M2 表示同一信号可选择的不同引脚组。
 
-- UART3 按 Excel 选择 M2，不沿用 Sylix DTS 的 M0；
-- CAN1 按 Excel 选择 M1，不沿用 EVB7 的 M0；
-- GMAC0、GMAC1 按 Excel 的 Linux 业务需求核对；
-- HDMI TX0 按 Excel 打开；
-- HDMI RX 按 Excel 打开并补 HPD/CEC/检测 GPIO；
-- PCIe 3.0 x4 按 Excel 打开 `pcie30phy` 和 `pcie3x4`；
-- MIPI 按 Excel 的 CSI0 lane 定义补齐 DPHY、CSI、RKCIF 和 sensor endpoint；
-- USB Type-C 的 PHY、role switch、PD 控制器和 VBUS 电源分开处理；
-- eMMC 明确绑定控制器和 pinctrl；
-- SD 是否启用由 Excel 的所属系统和第一阶段 Linux 目标决定；
-- `SDMMC_DET_L` 的极性必须按 Excel/硬件定义确认，不能只按节点名字猜测；
-- 黄色 GPIO 如果没有 Linux 外设消费者，则保持可用 GPIO，不能被 EVB7 Wi-Fi、蓝牙、PCIe、MIPI、电源节点抢占。
+| 原计划对象 | 当时的决定和需要核对的地方 |
+|---|---|
+| 串口、CAN、网口 | UART3 选 M2，Sylix 入口原用 M0。CAN1 选 M1，EVB7 原用 M0。逐一核对两个千兆以太网控制器 GMAC0/1 的 Linux 业务归属。 |
+| 视频、扩展、摄像头 | 按原表打开 HDMI TX0 和 HDMI RX，给输入端补热插拔检测（HPD）、设备控制（CEC）和检测引脚。打开 PCIe 3.0 x4 的 `pcie30phy` 和 `pcie3x4`。摄像头按 CSI0 的数据通道（lane）补齐物理接口 DPHY、串行接收控制器 CSI、Rockchip 采集控制器 RKCIF 和传感器端点。 |
+| USB Type-C | 分别核对物理收发器、主机/设备角色切换、供电协商控制器（PD）和端口总线电源（VBUS）。只启用其中一个节点不能证明端口可用。 |
+| 存储 | eMMC 明确绑定到控制器和引脚组。可移除 SD 卡按原表系统归属决定是否启用，插卡检测 `SDMMC_DET_L` 的有效电平要查硬件定义。 |
+| GPIO 和系统归属 | 原表标 Linux 的功能默认启用或给出可启用描述。标 SylixOS 的信号保留物理映射，按需留作 GPIO 或复用候选。没有 Linux 外设消费者的黄色引脚应保持可用。对默认关闭的节点写清原因。 |
 
-### 4. 处理业务归属
+## 第四步　接入编译和历史启动目录
 
-Excel 中标记为 Linux 的接口，第一阶段 Linux DTB 默认启用或完成可启用描述。
-
-Excel 中标记为 SylixOS 的接口：
-
-- 不强行加入 Linux 外设驱动；
-- 如果需要保留为可用 GPIO 或 pinmux，写入矩阵；
-- 默认不启用会抢占 Linux 业务 pin 的节点；
-- 在文档中记录“物理存在、Linux 默认未启用”的原因。
-
-### 5. 加入 DTB 编译入口
-
-修改临时或正式 kernel DTS Makefile：
+在 Rockchip 设备树目录的 Makefile 加入本板目标，板级专用行为只写在本板文件里。
 
 ```make
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3588-evb7-openEuler.dtb
 ```
 
-不要在第一阶段修改通用 `rk3588.dtsi` 的板级行为来兼容 EVB7。
+原计划提议增加独立板型 `openeuler-sbc-sig/scripts/boards/evb7-openEuler.conf`，使用 `dtb_name=rk3588-evb7-openEuler`、`platform=rockchip`、`soc_name=rk3588`、`arch=arm64`、`bootmode=extlinux`、`part_table=gpt`、`boot_size=256`。extlinux 是启动菜单格式，GPT 是磁盘分区表格式，`boot_size` 是当时的引导分区大小提议。查交付版容量时以实际分区记录为准。[交付镜像分区记录](../../deliverables/rk1-oe2203sp3-rt62/20261128-0245/boot/image-layout.json)
 
-## openEuler 构建接入
+第一阶段预期生成内核 `Image` 和本板 DTB，在 boot 目录准备 `Image`、初始内存文件系统 initrd、DTB 与 `extlinux.conf`。当时拟沿用现有 rootfs 流程，采用 AP6398S 无线固件覆盖目录。11 月 28 日轻量版取消了这项覆盖。旧 SylixOS 的 `uboot.img` 与脚本要求的 `idbloader.img`、`u-boot.itb` 格式不同，因此当时未将其指定为 `local_uboot_dir` 的可用成品，量产 `update.img` 留给后续阶段。
 
-第一阶段增加一个独立板型配置，例如：
+## 第五步　按原口径验证并交接
 
-`openeuler-sbc-sig/scripts/boards/evb7-openEuler.conf`
-
-配置至少包含：
-
-- `dtb_name=rk3588-evb7-openEuler`
-- `platform=rockchip`
-- `soc_name=rk3588`
-- `arch=arm64`
-- `bootmode=extlinux`
-- `part_table=gpt`
-- `boot_size=256`
-
-`local_uboot_dir` 暂不把 SylixOS `uboot.img` 直接伪装成当前脚本需要的 `idbloader.img/u-boot.itb`。
-
-第一阶段只要求：
-
-- kernel Image 编译；
-- EVB7 Linux DTB 编译；
-- boot 目录中生成 Image、initrd、EVB7 DTB、extlinux.conf；
-- rootfs 继续使用现有 openEuler rootfs 流程；
-- 固件覆盖使用 AP6398S 目录；
-- 不生成最终可烧写 `update.img`。
-
-## 验证步骤
-
-### 静态验证
-
-执行：
-
-- 黄色信号数量校验，预期 213；
-- Excel 与接口矩阵逐项校验；
-- pinmux 重复占用检查；
-- `git diff --check`；
-- 检查普通 RK3588 未引入 `rk3588j.dtsi`；
-- 检查 SylixOS bootargs 未进入 Linux DTS；
-- 检查 rootfs、bootargs、DTB 名称一致。
-
-### 设备树编译验证
-
-优先使用：
+1. 对照原 Excel 逐项检查 213 个黄色信号都有映射结论。复核引脚复用有无重复、Linux/SylixOS 归属、保留 GPIO 和待查原理图项。用 `git diff --check` 检查改动文本。
+2. 在对应内核源码根目录加载 RK3588 默认配置后编译单板 DTB。原计划命令的第二行省略了目录前缀，此处按实际 Kbuild 目标补上 `rockchip/`。
 
 ```bash
 make ARCH=arm64 openeuler_rk3588_defconfig
-make ARCH=arm64 rk3588-evb7-openEuler.dtb
+make ARCH=arm64 rockchip/rk3588-evb7-openEuler.dtb
 ```
 
-如果构建环境缺少 Kconfig 依赖，使用等价的预处理和 DTC 流程验证：
+若缺少生成内核配置所需的工具，当时计划先独立验证 DTS。以下命令也在内核源码根目录运行，先展开公共文件和宏，再用设备树编译器 DTC 生成临时 DTB。
 
 ```bash
-cpp -nostdinc -undef -D__DTS__ \
+cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
   -I include \
   -I arch/arm64/boot/dts \
   -I arch/arm64/boot/dts/rockchip \
@@ -268,62 +105,13 @@ dtc -@ -I dts -O dtb \
   /tmp/rk3588-evb7-openEuler.pre.dts
 ```
 
-编译失败时必须记录：
+3. 用 `fdtdump` 展开 DTB，或用 `fdtget` 读指定属性。检查 `compatible`、`model`、各接口的启停状态 `status`、引脚组 `pinctrl-0`、复位与供电 GPIO。覆盖 GMAC0/1、UART、SPI/I²C/CAN、eMMC/SD、USB、HDMI、PCIe、MIPI 及 AP6398S 无线网/蓝牙节点。每项能反查到原接口矩阵。
+4. 核对普通 RK3588 的通用文件、OPP 和 Linux 启动参数。确认未引入 RK3588J 限频或 SylixOS 的启动参数、分区和文件系统定义。检查 rootfs、内核参数、启动菜单和 DTB 文件名指向同一板型。
+5. 交付两个板级源文件、Makefile 条目、独立板型配置、接口矩阵、兼容记录、生成的 DTB、boot 目录检查结果及未决问题清单。编译受阻要记录文件、行号、缺少的宏或标签、补丁方案及运行影响。原计划允许单列编译阻塞的解决方案，验收中的“已生成并核对 DTB”仍需对应成品与结果。
+6. 原计划将引脚推断、需原理图确认、需 DDR/U-Boot 确认和需实机验证分别登记。尤其列出电源管理芯片（PMIC）、PHY、电源时序及启动介质风险。第一阶段以设备树和启动目录交接为止，实板写入、U-Boot、GPT 整盘和量产包另行验收。
 
-- 文件；
-- 行号；
-- 缺失 label 或宏；
-- 采用的兼容处理；
-- 是否影响运行时功能。
+按修订表完成的第一阶段结果另有[板级验证记录](../evb7-stage1-validation.md)。交付候选镜像及其真板待验项见[实施与验收报告](../../deliverables/rk1-oe2203sp3-rt62/20261128-0245/RK1-openEuler-RT实施与验收报告.md)。
 
-### DTB 内容验证
+## 变更记录
 
-使用 `fdtdump` 或 `fdtget` 检查：
-
-- `compatible`；
-- `model`；
-- GMAC0/1；
-- UART；
-- SPI/I2C/CAN；
-- eMMC/SD；
-- USB；
-- HDMI；
-- PCIe；
-- MIPI；
-- `status`；
-- `pinctrl-0`；
-- reset/power GPIO；
-- AP6398S Wi‑Fi/蓝牙节点。
-
-检查结果必须能反向对应到接口矩阵。
-
-## 第一阶段交付物
-
-- `rk3588-evb7-openEuler.dts`
-- `rk3588-evb7-openEuler.dtsi`
-- DTS Makefile 条目
-- `evb7-openEuler.conf`
-- Excel 到 DTS 的接口矩阵
-- 当前 5.10 内核兼容性记录
-- 编译生成的 EVB7 Linux DTB
-- boot 目录验证结果
-- 未解决问题清单，特别标记：
-  - 需要原理图确认；
-  - 需要 U-Boot/DDR 确认；
-  - 需要实机验证；
-  - 暂时按 Excel 推断。
-
-## 验收标准
-
-第一阶段完成的判断标准：
-
-1. Excel 213 个黄色信号均有映射结论；
-2. Excel 与 DTS 冲突时，最终 DTS 采用 Excel 的 mux 和业务归属；
-3. EVB7 Linux DTS 能在当前 openEuler kernel 基础上编译，或所有阻塞点都有明确兼容补丁方案；
-4. 不覆盖当前通用 RK3588 SoC DTS；
-5. 不引入 RK3588J 专用 OPP 限频；
-6. 不把 SylixOS bootargs、分区定义或 SylixOS 文件系统带入 openEuler；
-7. EVB7 Linux DTB 能生成并通过 `fdtdump/fdtget` 检查；
-8. 生成的 boot 配置指向 EVB7 DTB；
-9. 所有未决的 DDR、PMIC、PHY、电源和启动介质问题被单独列出；
-10. 第一阶段结束时不宣称已经可以量产烧写，第二阶段再处理 EVB7 loader/U-Boot、GPT/update.img 和实机验证。
+- 2026-11-28　标明原表 213 项、两系统归属和原阶段验收条件，保留当时对视频、PCIe、摄像头和无线固件的决定，补充修订表去向并校正单板编译命令。

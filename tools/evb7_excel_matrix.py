@@ -123,26 +123,49 @@ def render(signals: list[Signal]) -> str:
     counts = Counter(s.kind for s in signals)
     external = len(signals) - counts["eMMC"]
     lines = [
-        "# RK1 单 openEuler 接口矩阵", "",
-        f"输入为 `{XLSX.name}` 的 Sheet1。五类接口共 {external} 条，eMMC 启动另计 {counts['eMMC']} 条。",
-        "球位和复用按修订表。I²C4 的绿色 M4 两行已经对图确认。eMMC 的球位取自核心板 PDF 第 4 页。",
-        "“原表系统”保留工作簿原文。表中所有已启用的控制器均由 RK1 的 openEuler 管理。",
-        "", "| 接口 | 信号数 |", "| --- | ---: |",
+        "# RK1 接口与芯片引脚对照表", "",
+        "**文档目的**　根据原理图和 Excel，查出一根信号线接到芯片哪里，以及 Linux 应使用哪一组引脚。", "",
+        "**适用读者**　负责板卡接线、硬件配置和台架测试的人员。", "",
+        "**所属部门（项目分工）**　内核与实时移植组维护板级配置。硬件和 FPGA 联调人员核对实际接线。", "",
+        f"**主要内容**　列出 {external} 条接口信号和 {counts['eMMC']} 条板载存储信号，"
+        "并说明调试口、网口和启动存储接到哪里。", "",
+        "## 怎样查一根线", "",
+        "以 Linux 调试串口的发送线为例。Excel 的 `C34` 写着 `UART0_TX_M2`。"
+        "`TX` 表示从芯片发出，`AL29` 是芯片底面焊球的位置。"
+        "`M2` 是这组引脚的选择编号，对应 Linux 硬件配置（设备树）里的 `&uart0 / uart0m2_xfer`。"
+        "下一行 `C35` 是接收线 `RX`，球位为 `AL28`。两根线经过可编程逻辑芯片（FPGA）后才到实际接线处。", "",
+        f"数据来自 `{XLSX.name}` 的 `Sheet1`。“原表系统”照录工作簿，"
+        "本版启用的控制器统一由 RK1 的 openEuler 管理。表中选用黄色信号，"
+        "另计已经沿 U24 电平转换芯片对图确认的两条绿色 I²C4 信号。"
+        "Excel 的 12 个 eMMC 球位留空，对照表从核心板原理图第 4 页补齐。", "",
+        "## 到板上哪里找", "",
+        "| 接口 | 实际接线或使用方法 |", "| --- | --- |",
+        "| 串口 UART | Linux 调试口用 UART0，经 FPGA 引出，速率 1500000，8 位数据、无校验、1 位停止位（8N1）。"
+        "UART1–9 供业务设备使用。主板图第 2 页的 J56 接 UART2 M0，最早的开机日志从哪里输出还要看启动固件和 FPGA。 |",
+        "| 器件总线 SPI、I²C | SPI0、SPI1 都选 M2，每组有两根片选线，用于指定本次通信的器件。"
+        "模式和时钟取实装器件手册的值。I²C2、3、4、6 分别选 M3、M0、M4、M1。"
+        "现有 rk3x I²C 驱动靠中断通知或主动查询来收发数据。由控制器直接搬运数据（DMA）这一项尚无 I²C 实测结果。 |",
+        "| USB0、USB1 | 两路 USB 3.0 Type-C 控制器均可充当主机或设备。USB0 另用于升级。主板图第 5 页的 J194 "
+        "只画出 USB1 的 D+/D− 两根 USB 2.0 数据线。USB1 的高速线出口、正反插和角色切换要用实物确认。 |",
+        "| NET2、NET3 | 电源板图第 4 页的 U8、U9 各有一颗 CH397A，将 USB2、USB3 两路主机接口分别转为"
+        " NET2、NET3 的 10/100 Mbit/s 网口。Linux 按芯片实际报告的 USB 模式选网卡驱动，CDC-ECM 模式使用 `cdc_ether`。 |",
+        "| NET1、板内网 | RK1 的 GMAC1 通过 RTL8211FI 网口芯片接面板 NET1，GMAC0 通过另一颗同型芯片接 RK2。"
+        "两颗芯片各有独立的管理总线（MDIO），地址均为 1。图中时钟由网口芯片的 CLKOUT 送回 MCLKINOUT，"
+        "芯片与网口间的 RGMII 信号时序仍需实测。 |",
+        "| 板载存储 eMMC | Linux 将 `mmc0` 分配给焊在板上的 8 位 eMMC。项目镜像的第 1 分区放启动文件，"
+        "第 2 分区存放 ext4 根文件系统。HDMI、PCIe、摄像头和可移除 SD 卡在本版验收范围以外。 |", "",
+        "## 信号数量", "",
+        "| 接口 | 信号数 |", "| --- | ---: |",
     ]
     lines.extend(f"| {kind} | {counts[kind]} |" for kind in COLUMNS.values())
-    lines += ["", "| 接口 | 信号 | RK3588 球位 | 原表系统 | 配置或接线 | 原表位置 |",
+    lines += ["", "## 按 Excel 单元格核对", "",
+              "| 接口 | 信号 | RK3588 球位 | 原表系统 | 配置或接线 | 原表位置 |",
               "| --- | --- | --- | --- | --- | --- |"]
     for s in signals:
         lines.append(f"| {s.kind} | {s.name} | {s.ball} | {s.excel_os} | {binding(s)} | {s.coord} |")
-    lines += [
-        "", "## 对外连接与启动", "",
-        "- UART0 M2（AL29 TX、AL28 RX）经 FPGA 引出 Linux 控制台，1500000 8N1。UART1–9 供业务使用。主板第 2 页的 J56 仍接 UART2 M0。早期固件日志取决于 loader 和 FPGA 的初始化。",
-        "- SPI0/1 均使用 M2，分别启用两个原生片选。I²C2/3/4/6 分别使用 M3/M0/M4/M1。具体 SPI 从设备、片选模式和频率由外设资料决定。Linux 5.10 rk3x I²C 驱动使用中断或轮询，I²C DMA 尚未验证。",
-        "- USB0/1 是两路 USB 3.0 Type-C OTG 控制器。接口主板第 5 页的 J194 只引出 Type-C1 的 D+/D−。SuperSpeed 对外连接、翻转和角色切换以实装联调为准。",
-        "- USB2/3 是两路 USB 2.0 Host。电源板第 4 页的 U8/U9 均为 CH397A，各引出一路 10/100 Mbit/s 以太网，分别对应 NET2/NET3。Linux 按实际 USB 描述符枚举网卡，CDC-ECM 模式使用 cdc_ether。",
-        "- RK1 的 GMAC1 经 RTL8211FI 接面板 NET1，GMAC0 经 RTL8211FI 接 RK2 板内互联。各自的 MDIO 地址为 1。参考时钟方向按 PHY CLKOUT 回到 MCLKINOUT 的图纸配置，RGMII 时序需在板上验证。",
-        "- CPU 的 MMC0 别名指向 8 位 eMMC。工程镜像布局为 eMMC 第一分区放 boot、第二分区放 ext4 根文件系统。HDMI、PCIe、摄像头和可移除 SD 均未纳入这版外设。",
-    ]
+    lines += ["", "本表由 `python3 tools/evb7_excel_matrix.py` 生成。维护说明文字时应同步修改生成脚本。",
+              "", "## 变更记录", "",
+              "- 2026-11-28　补充读者和项目分工。增加 UART0 的查表示例，将实物接线说明移到逐行明细之前。"]
     return "\n".join(lines) + "\n"
 
 
