@@ -44,6 +44,13 @@ cmake -S "$RK1_SDK_ROOT/examples" -B build-rk1 \
 cmake --build build-rk1
 ```
 
+也可以把代码编成共享库（`.so`），再让程序链接它。GCC 12 生成的原子操作会调用 `__aarch64_ldadd4_acq_rel` 这类辅助函数，它们只在编译器自带的静态库 `libgcc.a` 里。SDK 的 `libgcc_s.so` 是一个链接脚本，链接共享库时会把板上的 `libgcc_s.so.1` 和 `libgcc.a` 一起交给链接器，所需函数直接编进 `.so`。加上 `-Wl,-z,defs` 可以在电脑上就发现缺少的符号。
+
+```bash
+"$CXX" -std=c++17 -O2 -fPIC -shared -Wl,-z,defs mylib.cpp -o libmylib.so
+"$CXX" -std=c++17 -O2 main.cpp -L. -lmylib -o main
+```
+
 ## 3. SDK 中的库如何与镜像对应
 
 | 用途 | SDK 使用的版本和 RK1 上的条件 |
@@ -70,12 +77,12 @@ python3 tools/build_rk1_sdk.py "$PWD/tmp/rk1-sdk-build"
 
 ```bash
 inputs=$(mktemp -d)
-tar -xJf "$PWD/deliverables/rk1-oe2203sp3-rt62/20261128-0245-sdk1/rk1-sdk-extra-devel-rpms.tar.xz" -C "$inputs"
+tar -xJf "$PWD/deliverables/rk1-oe2203sp3-rt62/20261128-0245-sdk2/rk1-sdk-extra-devel-rpms.tar.xz" -C "$inputs"
 python3 tools/build_rk1_sdk.py --offline --rpm-cache "$inputs/rpms" \
   "$PWD/tmp/rk1-sdk-offline-build"
 ```
 
-脚本先核对原始工具链和各 RPM 的 SHA-256，再用 SP3 公钥逐包验签。它从这些包提取头文件、链接文件、动态加载器和许可证，组合出目标 sysroot，再用新 SDK 编译 C、C++ 示例并核对架构及解释器。输出含可解压使用的 SDK、额外开发包、版本清单、验签记录和 `SHA256SUMS`。全部构建步骤都在开发电脑上完成。
+脚本先核对原始工具链和各 RPM 的 SHA-256，再用 SP3 公钥逐包验签。它从这些包提取头文件、链接文件、动态加载器和许可证，组合出目标 sysroot，再用新 SDK 编译 C、C++ 示例并核对架构及解释器。它还以 `-Wl,-z,defs` 链接一个使用原子操作的共享库，并让一个程序链接这个库，确认共享库不会留下缺失的辅助函数。输出含可解压使用的 SDK、额外开发包、版本清单、验签记录和 `SHA256SUMS`。全部构建步骤都在开发电脑上完成。
 
 ## 如果要编译内核驱动
 
@@ -91,8 +98,9 @@ make -C "$KWORK/kernel-src" O="$KWORK/kernel-out" M="$MODULE_DIR" \
 
 ## 这版怎样验证
 
-在 x86-64 Ubuntu 24.04 上把成品解压到另一个目录，用 GCC/G++ 和 CMake 3.28 分别编译了示例。在本批轻量镜像根文件系统的临时副本里，用 QEMU 运行生成的 ARM 程序，C 程序报告 glibc 2.34，C++17 线程、文件系统和异常处理测试通过。PNG/zlib 在基础副本运行，通过 JPEG/TurboJPEG 测试的副本另装了与图像扩展包相同的库。还用配套内核编译了一个外部模块，`vermagic` 为 `5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64`。涉及真实传感器、GPIO、时序或实时延迟的程序需另在板上测试。
+在 x86-64 Ubuntu 24.04 上把成品解压到另一个目录，用 GCC/G++ 和 CMake 3.28 分别编译了示例，并用 `-Wl,-z,defs` 编译了使用原子操作的共享库。在本批轻量镜像根文件系统的临时副本里，用 QEMU 运行生成的 ARM 程序，C 程序报告 glibc 2.34，C++17 线程、文件系统和异常处理测试通过。PNG/zlib 在基础副本运行，通过 JPEG/TurboJPEG 测试的副本另装了与图像扩展包相同的库。还用配套内核编译了一个外部模块，`vermagic` 为 `5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64`。涉及真实传感器、GPIO、时序或实时延迟的程序需另在板上测试。
 
 ## 变更记录
 
 - 2026-11-28　首次整理 RK1 用户态交叉开发 SDK，固定 SP3 的 C/C++ 与图像库版本，补充成品用法、离线重建方法及外部模块所需材料。
+- 2026-11-30　发布 `20261128-0245-sdk2`。`sdk1` 的 `libgcc_s.so` 是指向 `libgcc_s.so.1` 的软链接，链接共享库时找不到 `libgcc.a` 里的原子操作辅助函数：带 `-z defs` 时直接报错，否则程序链接该库时报 “hidden symbol `__aarch64_ldadd8_acq_rel` … is referenced by DSO”。`sdk2` 改回工具链原有的链接脚本，构建脚本增加共享库检查，编译可执行程序的结果不变。已解开的 `sdk1` 可在加载环境后执行 `printf '/* GNU ld script\n   Use the shared library, but some functions are only in\n   the static library.  */\nGROUP ( libgcc_s.so.1 -lgcc )\n' > "$RK1_SYSROOT/usr/lib64/libgcc_s.so.new" && mv "$RK1_SYSROOT/usr/lib64/libgcc_s.so.new" "$RK1_SYSROOT/usr/lib64/libgcc_s.so"`，效果相同。

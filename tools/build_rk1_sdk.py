@@ -23,6 +23,14 @@ NAME = "rk1-sdk-20261128-0245-linux-x86_64"
 BUILDER = "sha256:6d547165c1a6dab57fd84ce7e55ed161d91212d8b9ce743db263999051aab3f2"
 TOOLCHAIN_SHA = "0449e58257fa888d0ed959fc5d0cf30964cc3aa193d9715d66fc973016e08b5f"
 KEY_SHA = "006e79d37c10e74c24df6d07c4efc4176515cec009daa5ed493b06f5b6ef39c1"
+# Same linker script as the original toolchain's libgcc_s.so. GCC 12 calls the
+# outline-atomics helpers (__aarch64_ldadd4_acq_rel, ...) that only libgcc.a
+# provides; SP3's libgcc_s.so.1 does not export them, so -shared links need both.
+LIBGCC_S_SCRIPT = """/* GNU ld script
+   Use the shared library, but some functions are only in
+   the static library.  */
+GROUP ( libgcc_s.so.1 -lgcc )
+"""
 
 
 def sha(path):
@@ -128,7 +136,8 @@ def make_sysroot(cpios, root):
     signed_cxx = root / "usr/lib/gcc/aarch64-linux-gnu/10.3.1/libstdc++.so"
     require(signed_cxx.resolve(strict=True) == libs / "libstdc++.so.6.0.28", "unexpected SP3 C++ runtime")
     (libs / "libstdc++.so").symlink_to(os.path.relpath(signed_cxx, libs))
-    (libs / "libgcc_s.so").symlink_to("libgcc_s.so.1")
+    require((libs / "libgcc_s.so.1").resolve(strict=True).is_file(), "missing SP3 libgcc_s.so.1")
+    (libs / "libgcc_s.so").write_text(LIBGCC_S_SCRIPT)
 
 
 def install_compiler(sdk, release, cpios):
@@ -192,6 +201,18 @@ def compile_examples(sdk, work):
         require(elf.startswith(b"\x7fELF\x02\x01") and elf[18:20] == b"\xb7\x00", f"{source}: not AArch64")
         interp = run(bindir / f"{TRIPLE}-readelf", "-lW", exe, capture_output=True, text=True).stdout
         require("Requesting program interpreter: /lib/ld-linux-aarch64.so.1" in interp, f"{source}: wrong loader")
+    # A shared library using atomics must link with -z defs and stay usable from a program.
+    (work / "atomics.cpp").write_text(
+        "#include <atomic>\n#include <memory>\n"
+        "static std::atomic<unsigned long> hits{0};\n"
+        "unsigned long bump() { auto one = std::make_shared<int>(1); return hits.fetch_add(*one) + 1; }\n")
+    (work / "use-atomics.cpp").write_text("unsigned long bump();\nint main() { return bump() == 1 ? 0 : 1; }\n")
+    gxx = bindir / f"{TRIPLE}-g++"
+    run(gxx, "-O2", "-fPIC", "-shared", "-Wl,-z,defs", work / "atomics.cpp", "-o", work / "libatomics.so")
+    run(gxx, "-O2", work / "use-atomics.cpp", "-L", work, "-latomics", "-o", work / "use-atomics.elf")
+    undefined = run(bindir / f"{TRIPLE}-nm", "-D", "--undefined-only", work / "libatomics.so",
+                    capture_output=True, text=True).stdout
+    require("__aarch64_" not in undefined, "shared library still needs libgcc helper functions")
 
 
 def make_archive(archive, directory, members):
