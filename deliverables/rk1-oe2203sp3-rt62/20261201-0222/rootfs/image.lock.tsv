@@ -1,0 +1,4 @@
+NEVRA	SHA256	BYTES	URL
+libjpeg-turbo-2.1.1-5.oe2203sp3.aarch64	4f1c7215aaec71f1d7ae5456484aaa3af8f1aefb9b3073dffe4f0cb753cfb690	123713	https://repo.openeuler.org/openEuler-22.03-LTS-SP3/OS/aarch64/Packages/libjpeg-turbo-2.1.1-5.oe2203sp3.aarch64.rpm
+libjpeg-turbo-utils-2.1.1-5.oe2203sp3.aarch64	cb7bdf625745a527da78e934ff3dbcbbe16b71fc21b481928b7d4470143fd176	91097	https://repo.openeuler.org/openEuler-22.03-LTS-SP3/everything/aarch64/Packages/libjpeg-turbo-utils-2.1.1-5.oe2203sp3.aarch64.rpm
+turbojpeg-2.1.1-5.oe2203sp3.aarch64	c57581de4220453f8eebc4b8c6dd069f9698730853428166fd373db7d80875f4	153401	https://repo.openeuler.org/openEuler-22.03-LTS-SP3/everything/aarch64/Packages/turbojpeg-2.1.1-5.oe2203sp3.aarch64.rpm

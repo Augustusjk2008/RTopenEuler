@@ -1,0 +1,7 @@
+# Kernel outputs compared with 20261128-0245 and 20261201-0222
+Image	bd81ea6cedb553ff0ae4bf78d02957700e84953cdabd8dc2b38efcb8b2006a14	identical
+config	64ae88aca7cd53881a1ef0ee15626436d4b65e195e39c4647b0c0c06cd6d114a	identical
+System.map	f005bc0dc432b2fb1f2cad80355380cc4667a0c5956750d4570c053e53c1ca4b	identical
+Module.symvers	03df095034cb29595b5c769324e49f9afaea391679a36a9c2570367c64800586	identical
+modules	bd7e2a8f316b656c488c3aa319701f10d17761a1639662fda0be1c91b2ab56b7	identical (22 .ko + depmod indexes)
+rk3588-evb7-openEuler.dtb	214f49f1d6345f87563a878ca2741f327935559cd144921ee1e8c52a20c552f9	changed: spi-max-frequency 10 MHz

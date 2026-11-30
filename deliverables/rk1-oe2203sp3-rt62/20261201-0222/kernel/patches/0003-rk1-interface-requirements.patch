@@ -1,0 +1,138 @@
+diff --git a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+index c6c72b35a..e0c9dbc82 100644
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+@@ -4,10 +4,14 @@
+ #include "rk3588-evb7-openEuler.dtsi"
+ #include "rk3588-linux.dtsi"
+ 
+-/* The RK1 eMMC is mmc0. The SBC image layout puts the ext4 root on partition 2. */
++/*
++ * The RK1 eMMC is mmc0. The SBC image layout puts the ext4 root on partition 2.
++ * The interface requirement assigns UART2 to debugging on GC41, YF3.5 and
++ * YF4.0, and UART0 to the data link on YF3.5/YF4.0, so the console is ttyS2.
++ */
+ &chosen {
+-	stdout-path = "serial0:1500000n8";
+-	bootargs = "console=ttyS0,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
++	stdout-path = "serial2:1500000n8";
++	bootargs = "console=ttyS2,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
+ };
+ 
+ &fiq_debugger {
+diff --git a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
+index 1781794e4..4de71e04a 100644
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
+@@ -134,7 +134,10 @@ rk1_phy1: ethernet-phy@1 {
+ 	};
+ };
+ 
+-/* RK1 routes UART0 M2 via the FPGA. The original debug header uses UART2 M0. */
++/*
++ * RK1 routes UART0 M2 via the FPGA; it carries the data link on YF3.5/YF4.0.
++ * UART2 M0 (UART2_*_M0_DEBUG, header J56) is the Linux console.
++ */
+ 
+ &uart0 {
+ 	pinctrl-names = "default";
+@@ -205,18 +208,49 @@ &uart9 {
+ 	status = "okay";
+ };
+ 
++/*
++ * IMUs are accessed from user space through spidev. spi-max-frequency is the
++ * requested 100 MHz ceiling; spi-rockchip limits each transfer to
++ * min(clk_spi / 2, 50 MHz), so 200 MHz clk_spi gives the 50 MHz maximum.
++ * The application sets the per-transfer speed and mode for each sensor.
++ */
+ &spi0 {
+ 	num-cs = <2>;
++	assigned-clocks = <&cru CLK_SPI0>;
++	assigned-clock-rates = <200000000>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&spi0m2_pins &spi0m2_cs0 &spi0m2_cs1>;
+ 	status = "okay";
++
++	/* Main IMU ICM20602 */
++	spidev@0 {
++		compatible = "rockchip,spidev";
++		reg = <0>;
++		spi-max-frequency = <100000000>;
++	};
+ };
+ 
+ &spi1 {
+ 	num-cs = <2>;
++	assigned-clocks = <&cru CLK_SPI1>;
++	assigned-clock-rates = <200000000>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&spi1m2_pins &spi1m2_cs0 &spi1m2_cs1>;
+ 	status = "okay";
++
++	/* Secondary IMU ICM42605 */
++	spidev@0 {
++		compatible = "rockchip,spidev";
++		reg = <0>;
++		spi-max-frequency = <100000000>;
++	};
++
++	/* Secondary IMU ICM42688 */
++	spidev@1 {
++		compatible = "rockchip,spidev";
++		reg = <1>;
++		spi-max-frequency = <100000000>;
++	};
+ };
+ 
+ &i2c2 {
+@@ -243,17 +277,22 @@ &i2c6 {
+ 	status = "okay";
+ };
+ 
++/* GC41: CAN0 to the ESCs, CAN1 to the battery BMS, both via the FPGA. */
+ &can0 {
++	assigned-clocks = <&cru CLK_CAN0>;
++	assigned-clock-rates = <200000000>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&can0m0_pins>;
+-	status = "disabled";
++	status = "okay";
+ };
+ 
+ /* Excel requires CAN1 M1; EVB7's source DTS selected M0. */
+ &can1 {
++	assigned-clocks = <&cru CLK_CAN1>;
++	assigned-clock-rates = <200000000>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&can1m1_pins>;
+-	status = "disabled";
++	status = "okay";
+ };
+ 
+ &pwm0 { pinctrl-names = "default"; pinctrl-0 = <&pwm0m2_pins>; status = "disabled"; };
+@@ -301,7 +340,12 @@ &saradc {
+ &pcie30phy { status = "disabled"; };
+ &pcie3x4 { status = "disabled"; };
+ 
+-/* Excel USB0 / USB1: two SuperSpeed-capable dual-role controllers. */
++/*
++ * Excel USB0 / USB1: two SuperSpeed-capable controllers. USB0 stays dual-role
++ * for image upgrade plus the reserved peripheral. USB1 serves the lidar
++ * network adapter only, so it is fixed to host mode (the boards carry no
++ * Type-C port controller to switch roles).
++ */
+ &u2phy0 { status = "okay"; };
+ &u2phy0_otg { status = "okay"; };
+ &usbdp_phy0 { status = "okay"; };
+@@ -320,9 +364,8 @@ &usbdrd_dwc3_0 {
+ &usbdp_phy1_u3 { status = "okay"; };
+ &usbdrd3_1 { status = "okay"; };
+ &usbdrd_dwc3_1 {
+-	dr_mode = "otg";
++	dr_mode = "host";
+ 	maximum-speed = "super-speed";
+-	extcon = <&u2phy1>;
+ 	status = "okay";
+ };
+ 

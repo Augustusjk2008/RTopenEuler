@@ -130,7 +130,7 @@ def render(signals: list[Signal]) -> str:
         f"**主要内容**　列出 {external} 条接口信号和 {counts['eMMC']} 条板载存储信号，"
         "并说明调试口、网口和启动存储接到哪里。", "",
         "## 怎样查一根线", "",
-        "以 Linux 调试串口的发送线为例。Excel 的 `C34` 写着 `UART0_TX_M2`。"
+        "以 UART0 的发送线为例。Excel 的 `C34` 写着 `UART0_TX_M2`。"
         "`TX` 表示从芯片发出，`AL29` 是芯片底面焊球的位置。"
         "`M2` 是这组引脚的选择编号，对应 Linux 硬件配置（设备树）里的 `&uart0 / uart0m2_xfer`。"
         "下一行 `C35` 是接收线 `RX`，球位为 `AL28`。两根线经过可编程逻辑芯片（FPGA）后才到实际接线处。", "",
@@ -140,13 +140,21 @@ def render(signals: list[Signal]) -> str:
         "Excel 的 12 个 eMMC 球位留空，对照表从核心板原理图第 4 页补齐。", "",
         "## 到板上哪里找", "",
         "| 接口 | 实际接线或使用方法 |", "| --- | --- |",
-        "| 串口 UART | Linux 调试口用 UART0，经 FPGA 引出，速率 1500000，8 位数据、无校验、1 位停止位（8N1）。"
-        "UART1–9 供业务设备使用。主板图第 2 页的 J56 接 UART2 M0，最早的开机日志从哪里输出还要看启动固件和 FPGA。 |",
+        "| 串口 UART | 按接口需求，Linux 调试口用 UART2 M0（`ttyS2`），即主板图第 2 页 J56 上的 `UART2_*_M0_DEBUG`，"
+        "速率 1500000，8 位数据、无校验、1 位停止位（8N1）。其余九路经 FPGA 引出供业务设备使用，"
+        "YF3.5、YF4.0 的 UART0 接数传。最早的开机日志从哪里输出还要看启动固件和 FPGA。 |",
         "| 器件总线 SPI、I²C | SPI0、SPI1 都选 M2，每组有两根片选线，用于指定本次通信的器件。"
-        "模式和时钟取实装器件手册的值。I²C2、3、4、6 分别选 M3、M0、M4、M1。"
+        "惯性测量单元由应用通过 spidev 访问：SPI0 CS0 接主 IMU ICM20602（`/dev/spidev0.0`），"
+        "SPI1 CS0、CS1 接从 IMU ICM42605、ICM42688（`/dev/spidev1.0`、`/dev/spidev1.1`）。"
+        "设备树把三个设备的最高速率设为 10 MHz，这也是 spidev 的默认传输速率，应用按器件手册设置模式和更低的速率。"
+        "I²C2、3、4、6 分别选 M3、M0、M4、M1。"
         "现有 rk3x I²C 驱动靠中断通知或主动查询来收发数据。由控制器直接搬运数据（DMA）这一项尚无 I²C 实测结果。 |",
-        "| USB0、USB1 | 两路 USB 3.0 Type-C 控制器均可充当主机或设备。USB0 另用于升级。主板图第 5 页的 J194 "
-        "只画出 USB1 的 D+/D− 两根 USB 2.0 数据线。USB1 的高速线出口、正反插和角色切换要用实物确认。 |",
+        "| USB0、USB1 | 两路 USB 3.0 Type-C 控制器。USB0 保持主机/设备双角色，用于升级和预留外设。"
+        "USB1 接激光雷达网口，固定为主机。主板图第 5 页的 J194 只画出 USB1 的 D+/D− 两根 USB 2.0 数据线，"
+        "高速线出口和正反插要用实物确认。 |",
+        "| CAN0、CAN1 | GC41 的 CAN0 选 M0（T28/T31）接电调，CAN1 选 M1（AM25/AK25）接电池 BMS，"
+        "经 FPGA 后由主板 CAN 收发器引出。Linux 网卡名为 `can0`、`can1`，用 `ip link` 设置波特率，"
+        "镜像带 can-utils。CAN 引脚不计入下表的 98 条信号，由校验脚本另查是否与其他接口冲突。 |",
         "| NET2、NET3 | 电源板图第 4 页的 U8、U9 各有一颗 CH397A，将 USB2、USB3 两路主机接口分别转为"
         " NET2、NET3 的 10/100 Mbit/s 网口。Linux 按芯片实际报告的 USB 模式选网卡驱动，CDC-ECM 模式使用 `cdc_ether`。 |",
         "| NET1、板内网 | RK1 的 GMAC1 通过 RTL8211FI 网口芯片接面板 NET1，GMAC0 通过另一颗同型芯片接 RK2。"
@@ -165,7 +173,8 @@ def render(signals: list[Signal]) -> str:
         lines.append(f"| {s.kind} | {s.name} | {s.ball} | {s.excel_os} | {binding(s)} | {s.coord} |")
     lines += ["", "本表由 `python3 tools/evb7_excel_matrix.py` 生成。维护说明文字时应同步修改生成脚本。",
               "", "## 变更记录", "",
-              "- 2026-11-28　补充读者和项目分工。增加 UART0 的查表示例，将实物接线说明移到逐行明细之前。"]
+              "- 2026-11-28　补充读者和项目分工。增加 UART0 的查表示例，将实物接线说明移到逐行明细之前。",
+              "- 2026-12-01　按接口需求改用 UART2 作调试口，补充 IMU 的 spidev 设备、USB1 固定主机和 CAN0/CAN1。SPI 设备最高速率定为 10 MHz。"]
     return "\n".join(lines) + "\n"
 
 

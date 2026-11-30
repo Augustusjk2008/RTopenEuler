@@ -57,9 +57,10 @@ def check_pins(node, family, groups, claimed):
 def check_dtb(rows):
     claimed = {}
     expect("/", "model", "RK3588 EVB7 RK1 openEuler")
-    expect("/chosen", "stdout-path", "serial0:1500000n8")
+    # UART2 M0 is the debug port in the interface requirement; UART0 is a data link.
+    expect("/chosen", "stdout-path", "serial2:1500000n8")
     args = prop("/chosen", "bootargs").split()
-    require([a for a in args if a.startswith("console=")] == ["console=ttyS0,1500000n8"], "unexpected console")
+    require([a for a in args if a.startswith("console=")] == ["console=ttyS2,1500000n8"], "unexpected console")
     require([a for a in args if a.startswith("root=")] == ["root=/dev/mmcblk0p2"], "unexpected root")
     require("rootfstype=ext4" in args and "rootwait" in args, "incomplete eMMC root arguments")
     expect("/fiq-debugger", "status", "disabled")
@@ -76,10 +77,24 @@ def check_dtb(rows):
             expect(node, "dma-names", "tx rx")
     for n in (2, 3, 4, 6):
         check_pins(alias(f"i2c{n}"), f"i2c{n}", workbook_groups[f"i2c{n}"], claimed)
-    for n in (0, 1):
+    for n, chip_selects in ((0, (0,)), (1, (0, 1))):  # ICM20602; ICM42605, ICM42688
         node = alias(f"spi{n}")
         expect(node, "num-cs", "2", "u")
+        expect(node, "assigned-clock-rates", "200000000", "u")
         check_pins(node, f"spi{n}", workbook_groups[f"spi{n}"], claimed)
+        children = set(subprocess.run(["fdtget", "-l", str(DTB), node], capture_output=True, text=True,
+                                      check=True).stdout.split())
+        require(children == {f"spidev@{cs}" for cs in chip_selects}, f"{node} spidev children: {children}")
+        for cs in chip_selects:
+            expect(f"{node}/spidev@{cs}", "compatible", "rockchip,spidev")
+            expect(f"{node}/spidev@{cs}", "reg", str(cs), "u")
+            expect(f"{node}/spidev@{cs}", "spi-max-frequency", "10000000", "u")
+    # GC41 ESC (CAN0 M0) and BMS (CAN1 M1), the yellow Excel selections.
+    for node, family, group in (("/can@fea50000", "can0", "can0m0-pins"), ("/can@fea60000", "can1", "can1m1-pins")):
+        expect(node, "compatible", "rockchip,can-2.0")
+        expect(node, "assigned-clock-rates", "200000000", "u")
+        check_pins(node, family, [group], claimed)
+    expect("/can@fea70000", "status", "disabled")
     check_pins(alias("spi2"), "spi2", ["spi2m2-pins", "spi2m2-cs0"], claimed)  # RK806 PMIC
 
     mmc = alias("mmc0")
@@ -114,9 +129,14 @@ def check_dtb(rows):
             ss_phy = f"/phy@{0xfed80000 + n * 0x10000:x}"
             expect(parent, "status", "okay")
             expect(dwc, "status", "okay")
-            expect(dwc, "dr_mode", "otg")
             expect(dwc, "maximum-speed", "super-speed")
-            expect(dwc, "extcon", handle(phy), "u")
+            if n == 0:  # image upgrade plus the reserved peripheral
+                expect(dwc, "dr_mode", "otg")
+                expect(dwc, "extcon", handle(phy), "u")
+            else:  # lidar network adapter; no Type-C port controller on the boards
+                expect(dwc, "dr_mode", "host")
+                require(subprocess.run(["fdtget", str(DTB), dwc, "extcon"], capture_output=True).returncode != 0,
+                        f"{dwc} host port must not use OTG extcon")
             expect(ss_phy, "status", "okay")
             expect(ss_phy + "/u3-port", "status", "okay")
             expect(dwc, "phys", f"{handle(port)} {handle(ss_phy + '/u3-port')}", "u")
@@ -165,7 +185,8 @@ def check_kernel_config(path):
     for option in ("SERIAL_8250_CONSOLE", "MMC_BLOCK", "MMC_SDHCI_OF_DWCMSHC", "EXT4_FS"):
         require(config.get("CONFIG_" + option) == "y", f"RK1 boot kernel needs built-in {option}")
     for option in ("SERIAL_8250_DW", "I2C_RK3X", "SPI_ROCKCHIP", "DWMAC_ROCKCHIP", "REALTEK_PHY",
-                   "USB_DWC3_DUAL_ROLE", "USB_EHCI_HCD_PLATFORM", "USB_USBNET", "USB_NET_CDCETHER"):
+                   "USB_DWC3_DUAL_ROLE", "USB_EHCI_HCD_PLATFORM", "USB_USBNET", "USB_NET_CDCETHER",
+                   "CANFD_ROCKCHIP", "CAN_RAW", "SPI_SPIDEV", "I2C_CHARDEV"):
         require(config.get("CONFIG_" + option) in ("y", "m"), f"missing kernel support for {option}")
 
 

@@ -1,0 +1,7 @@
+# Kernel outputs compared with 20261128-0245 (cmp / per-file sha256)
+Image	bd81ea6cedb553ff0ae4bf78d02957700e84953cdabd8dc2b38efcb8b2006a14	identical
+config	64ae88aca7cd53881a1ef0ee15626436d4b65e195e39c4647b0c0c06cd6d114a	identical
+System.map	f005bc0dc432b2fb1f2cad80355380cc4667a0c5956750d4570c053e53c1ca4b	identical
+Module.symvers	03df095034cb29595b5c769324e49f9afaea391679a36a9c2570367c64800586	identical
+modules	bd7e2a8f316b656c488c3aa319701f10d17761a1639662fda0be1c91b2ab56b7	identical (22 .ko + depmod indexes)
+rk3588-evb7-openEuler.dtb	c2e69f51e7fba60c4663efa9a1300854e5c91d356a8b0c418ae58e51443318d7	changed by 0003-rk1-interface-requirements.patch

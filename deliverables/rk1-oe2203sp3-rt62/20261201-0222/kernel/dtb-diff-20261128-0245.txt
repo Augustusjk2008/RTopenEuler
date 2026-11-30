@@ -1,0 +1,483 @@
+--- /tmp/req-doc-2002604/old.dts	2026-12-01 02:27:50.472152498 +1300
++++ /tmp/req-doc-2002604/new2.dts	2026-12-01 02:27:50.483152498 +1300
+@@ -3460,19 +3460,19 @@
+ 				endpoint@3 {
+ 					reg = <0x03>;
+ 					remote-endpoint = <0xb7>;
+-					phandle = <0x183>;
++					phandle = <0x182>;
+ 				};
+ 
+ 				endpoint@4 {
+ 					reg = <0x04>;
+ 					remote-endpoint = <0xb8>;
+-					phandle = <0x18d>;
++					phandle = <0x18c>;
+ 				};
+ 
+ 				endpoint@5 {
+ 					reg = <0x05>;
+ 					remote-endpoint = <0xb9>;
+-					phandle = <0x18a>;
++					phandle = <0x189>;
+ 				};
+ 			};
+ 
+@@ -3508,7 +3508,7 @@
+ 				endpoint@4 {
+ 					reg = <0x04>;
+ 					remote-endpoint = <0xbe>;
+-					phandle = <0x18e>;
++					phandle = <0x18d>;
+ 				};
+ 
+ 				endpoint@5 {
+@@ -3558,19 +3558,19 @@
+ 				endpoint@5 {
+ 					reg = <0x05>;
+ 					remote-endpoint = <0xc5>;
+-					phandle = <0x184>;
++					phandle = <0x183>;
+ 				};
+ 
+ 				endpoint@6 {
+ 					reg = <0x06>;
+ 					remote-endpoint = <0xc6>;
+-					phandle = <0x18f>;
++					phandle = <0x18e>;
+ 				};
+ 
+ 				endpoint@7 {
+ 					reg = <0x07>;
+ 					remote-endpoint = <0xc7>;
+-					phandle = <0x18b>;
++					phandle = <0x18a>;
+ 				};
+ 			};
+ 
+@@ -4772,7 +4772,7 @@
+ 			msi-controller;
+ 			#msi-cells = <0x01>;
+ 			reg = <0x00 0xfe660000 0x00 0x20000>;
+-			phandle = <0x192>;
++			phandle = <0x191>;
+ 		};
+ 	};
+ 
+@@ -4810,7 +4810,9 @@
+ 		pinctrl-0 = <0x130>;
+ 		tx-fifo-depth = <0x01>;
+ 		rx-fifo-depth = <0x06>;
+-		status = "disabled";
++		status = "okay";
++		assigned-clocks = <0x02 0x70>;
++		assigned-clock-rates = <0xbebc200>;
+ 	};
+ 
+ 	can@fea60000 {
+@@ -4825,7 +4827,9 @@
+ 		pinctrl-0 = <0x131>;
+ 		tx-fifo-depth = <0x01>;
+ 		rx-fifo-depth = <0x06>;
+-		status = "disabled";
++		status = "okay";
++		assigned-clocks = <0x02 0x72>;
++		assigned-clock-rates = <0xbebc200>;
+ 	};
+ 
+ 	can@fea70000 {
+@@ -4971,6 +4975,14 @@
+ 		pinctrl-0 = <0x13b 0x13c 0x13d>;
+ 		num-cs = <0x02>;
+ 		status = "okay";
++		assigned-clocks = <0x02 0xa3>;
++		assigned-clock-rates = <0xbebc200>;
++
++		spidev@0 {
++			compatible = "rockchip,spidev";
++			reg = <0x00>;
++			spi-max-frequency = <0x5f5e100>;
++		};
+ 	};
+ 
+ 	spi@feb10000 {
+@@ -4987,6 +4999,20 @@
+ 		pinctrl-0 = <0x13e 0x13f 0x140>;
+ 		num-cs = <0x02>;
+ 		status = "okay";
++		assigned-clocks = <0x02 0xa4>;
++		assigned-clock-rates = <0xbebc200>;
++
++		spidev@0 {
++			compatible = "rockchip,spidev";
++			reg = <0x00>;
++			spi-max-frequency = <0x5f5e100>;
++		};
++
++		spidev@1 {
++			compatible = "rockchip,spidev";
++			reg = <0x01>;
++			spi-max-frequency = <0x5f5e100>;
++		};
+ 	};
+ 
+ 	spi@feb20000 {
+@@ -6256,27 +6282,27 @@
+ 
+ 			hdmim0-tx1-hpd {
+ 				rockchip,pins = <0x01 0x06 0x05 0x176>;
+-				phandle = <0x186>;
++				phandle = <0x185>;
+ 			};
+ 
+ 			hdmim1-rx {
+ 				rockchip,pins = <0x03 0x19 0x05 0x176 0x03 0x1a 0x05 0x176 0x03 0x1b 0x05 0x176 0x03 0x1c 0x05 0x176>;
+-				phandle = <0x190>;
++				phandle = <0x18f>;
+ 			};
+ 
+ 			hdmim1-tx1-scl {
+ 				rockchip,pins = <0x03 0x16 0x05 0x176>;
+-				phandle = <0x187>;
++				phandle = <0x186>;
+ 			};
+ 
+ 			hdmim1-tx1-sda {
+ 				rockchip,pins = <0x03 0x15 0x05 0x176>;
+-				phandle = <0x188>;
++				phandle = <0x187>;
+ 			};
+ 
+ 			hdmim2-tx1-cec {
+ 				rockchip,pins = <0x03 0x14 0x05 0x176>;
+-				phandle = <0x185>;
++				phandle = <0x184>;
+ 			};
+ 		};
+ 
+@@ -7074,7 +7100,7 @@
+ 			power-domains = <0x49 0x1f>;
+ 			resets = <0x02 0x2a7>;
+ 			reset-names = "usb3-otg";
+-			dr_mode = "otg";
++			dr_mode = "host";
+ 			phys = <0x17f 0x180>;
+ 			phy-names = "usb2-phy\0usb3-phy";
+ 			phy_type = "utmi_wide";
+@@ -7084,7 +7110,6 @@
+ 			snps,dis-tx-ipgap-linecheck-quirk;
+ 			status = "okay";
+ 			maximum-speed = "super-speed";
+-			extcon = <0x181>;
+ 		};
+ 	};
+ 
+@@ -7103,7 +7128,7 @@
+ 	syscon@fd5cc000 {
+ 		compatible = "rockchip,rk3588-usbdpphy-grf\0syscon";
+ 		reg = <0x00 0xfd5cc000 0x00 0x4000>;
+-		phandle = <0x199>;
++		phandle = <0x198>;
+ 	};
+ 
+ 	syscon@fd5d4000 {
+@@ -7111,7 +7136,7 @@
+ 		reg = <0x00 0xfd5d4000 0x00 0x4000>;
+ 		#address-cells = <0x01>;
+ 		#size-cells = <0x01>;
+-		phandle = <0x198>;
++		phandle = <0x197>;
+ 
+ 		usb2-phy@4000 {
+ 			compatible = "rockchip,rk3588-usb2phy";
+@@ -7125,7 +7150,7 @@
+ 			#clock-cells = <0x00>;
+ 			rockchip,usbctrl-grf = <0x58>;
+ 			status = "okay";
+-			phandle = <0x181>;
++			phandle = <0x199>;
+ 
+ 			otg-port {
+ 				#phy-cells = <0x00>;
+@@ -7138,7 +7163,7 @@
+ 	syscon@fd5e4000 {
+ 		compatible = "rockchip,rk3588-hdptxphy-grf\0syscon";
+ 		reg = <0x00 0xfd5e4000 0x00 0x100>;
+-		phandle = <0x197>;
++		phandle = <0x196>;
+ 	};
+ 
+ 	mipi4-csi2@fdd50000 {
+@@ -7312,7 +7337,7 @@
+ 		assigned-clocks = <0x02 0x2cd>;
+ 		assigned-clock-rates = <0xf42400>;
+ 		resets = <0x02 0x389>;
+-		phys = <0x182>;
++		phys = <0x181>;
+ 		power-domains = <0x49 0x19>;
+ 		#sound-dai-cells = <0x01>;
+ 		status = "disabled";
+@@ -7328,7 +7353,7 @@
+ 
+ 				endpoint@0 {
+ 					reg = <0x00>;
+-					remote-endpoint = <0x183>;
++					remote-endpoint = <0x182>;
+ 					status = "disabled";
+ 					phandle = <0xb7>;
+ 				};
+@@ -7342,7 +7367,7 @@
+ 
+ 				endpoint@2 {
+ 					reg = <0x02>;
+-					remote-endpoint = <0x184>;
++					remote-endpoint = <0x183>;
+ 					status = "disabled";
+ 					phandle = <0xc5>;
+ 				};
+@@ -7360,11 +7385,11 @@
+ 		reset-names = "ref\0hdp";
+ 		power-domains = <0x49 0x1a>;
+ 		pinctrl-names = "default";
+-		pinctrl-0 = <0x185 0x186 0x187 0x188>;
++		pinctrl-0 = <0x184 0x185 0x186 0x187>;
+ 		reg-io-width = <0x04>;
+ 		rockchip,grf = <0xad>;
+ 		rockchip,vo1_grf = <0xb2>;
+-		phys = <0x189>;
++		phys = <0x188>;
+ 		phy-names = "hdmi";
+ 		#sound-dai-cells = <0x00>;
+ 		status = "disabled";
+@@ -7380,7 +7405,7 @@
+ 
+ 				endpoint@0 {
+ 					reg = <0x00>;
+-					remote-endpoint = <0x18a>;
++					remote-endpoint = <0x189>;
+ 					status = "disabled";
+ 					phandle = <0xb9>;
+ 				};
+@@ -7394,7 +7419,7 @@
+ 
+ 				endpoint@2 {
+ 					reg = <0x02>;
+-					remote-endpoint = <0x18b>;
++					remote-endpoint = <0x18a>;
+ 					status = "disabled";
+ 					phandle = <0xc7>;
+ 				};
+@@ -7410,7 +7435,7 @@
+ 		clock-names = "dp\0pclk\0spdif\0hclk";
+ 		resets = <0x02 0x3e4 0x02 0x3e3>;
+ 		reset-names = "dp\0apb";
+-		phys = <0x18c>;
++		phys = <0x18b>;
+ 		phy-names = "dp";
+ 		power-domains = <0x49 0x1a>;
+ 		rockchip,grf = <0xb2>;
+@@ -7427,21 +7452,21 @@
+ 
+ 				endpoint@0 {
+ 					reg = <0x00>;
+-					remote-endpoint = <0x18d>;
++					remote-endpoint = <0x18c>;
+ 					status = "disabled";
+ 					phandle = <0xb8>;
+ 				};
+ 
+ 				endpoint@1 {
+ 					reg = <0x01>;
+-					remote-endpoint = <0x18e>;
++					remote-endpoint = <0x18d>;
+ 					status = "disabled";
+ 					phandle = <0xbe>;
+ 				};
+ 
+ 				endpoint@2 {
+ 					reg = <0x02>;
+-					remote-endpoint = <0x18f>;
++					remote-endpoint = <0x18e>;
+ 					status = "disabled";
+ 					phandle = <0xc6>;
+ 				};
+@@ -7462,7 +7487,7 @@
+ 		clock-names = "aclk\0audio\0cr_para\0pclk\0ref\0hclk_s_hdmirx\0hclk_vo1";
+ 		resets = <0x02 0x3d9 0x02 0x3da 0x02 0x3db 0x02 0x3b7>;
+ 		reset-names = "rst_a\0rst_p\0rst_ref\0rst_biu";
+-		pinctrl-0 = <0x190>;
++		pinctrl-0 = <0x18f>;
+ 		pinctrl-names = "default";
+ 		status = "disabled";
+ 	};
+@@ -7479,15 +7504,15 @@
+ 		interrupt-names = "sys\0pmc\0msg\0legacy\0err";
+ 		#interrupt-cells = <0x01>;
+ 		interrupt-map-mask = <0x00 0x00 0x00 0x07>;
+-		interrupt-map = <0x00 0x00 0x00 0x01 0x191 0x00 0x00 0x00 0x00 0x02 0x191 0x01 0x00 0x00 0x00 0x03 0x191 0x02 0x00 0x00 0x00 0x04 0x191 0x03>;
++		interrupt-map = <0x00 0x00 0x00 0x01 0x190 0x00 0x00 0x00 0x00 0x02 0x190 0x01 0x00 0x00 0x00 0x03 0x190 0x02 0x00 0x00 0x00 0x04 0x190 0x03>;
+ 		linux,pci-domain = <0x00>;
+ 		num-ib-windows = <0x10>;
+ 		num-ob-windows = <0x10>;
+ 		num-viewport = <0x08>;
+ 		max-link-speed = <0x03>;
+-		msi-map = <0x00 0x192 0x00 0x1000>;
++		msi-map = <0x00 0x191 0x00 0x1000>;
+ 		num-lanes = <0x04>;
+-		phys = <0x193>;
++		phys = <0x192>;
+ 		phy-names = "pcie-phy";
+ 		power-domains = <0x49 0x22>;
+ 		ranges = <0x800 0x00 0xf0000000 0x00 0xf0000000 0x00 0x100000 0x81000000 0x00 0xf0100000 0x00 0xf0100000 0x00 0x100000 0x82000000 0x00 0xf0200000 0x00 0xf0200000 0x00 0xe00000 0xc3000000 0x09 0x00 0x09 0x00 0x00 0x40000000>;
+@@ -7504,7 +7529,7 @@
+ 			#interrupt-cells = <0x01>;
+ 			interrupt-parent = <0x01>;
+ 			interrupts = <0x00 0x104 0x01>;
+-			phandle = <0x191>;
++			phandle = <0x190>;
+ 		};
+ 	};
+ 
+@@ -7520,15 +7545,15 @@
+ 		interrupt-names = "sys\0pmc\0msg\0legacy\0err";
+ 		#interrupt-cells = <0x01>;
+ 		interrupt-map-mask = <0x00 0x00 0x00 0x07>;
+-		interrupt-map = <0x00 0x00 0x00 0x01 0x194 0x00 0x00 0x00 0x00 0x02 0x194 0x01 0x00 0x00 0x00 0x03 0x194 0x02 0x00 0x00 0x00 0x04 0x194 0x03>;
++		interrupt-map = <0x00 0x00 0x00 0x01 0x193 0x00 0x00 0x00 0x00 0x02 0x193 0x01 0x00 0x00 0x00 0x03 0x193 0x02 0x00 0x00 0x00 0x04 0x193 0x03>;
+ 		linux,pci-domain = <0x01>;
+ 		num-ib-windows = <0x10>;
+ 		num-ob-windows = <0x10>;
+ 		num-viewport = <0x08>;
+ 		max-link-speed = <0x03>;
+-		msi-map = <0x1000 0x192 0x1000 0x1000>;
++		msi-map = <0x1000 0x191 0x1000 0x1000>;
+ 		num-lanes = <0x02>;
+-		phys = <0x193>;
++		phys = <0x192>;
+ 		phy-names = "pcie-phy";
+ 		power-domains = <0x49 0x22>;
+ 		ranges = <0x800 0x00 0xf1000000 0x00 0xf1000000 0x00 0x100000 0x81000000 0x00 0xf1100000 0x00 0xf1100000 0x00 0x100000 0x82000000 0x00 0xf1200000 0x00 0xf1200000 0x00 0xe00000 0xc3000000 0x09 0x40000000 0x09 0x40000000 0x00 0x40000000>;
+@@ -7545,7 +7570,7 @@
+ 			#interrupt-cells = <0x01>;
+ 			interrupt-parent = <0x01>;
+ 			interrupts = <0x00 0xff 0x01>;
+-			phandle = <0x194>;
++			phandle = <0x193>;
+ 		};
+ 	};
+ 
+@@ -7561,7 +7586,7 @@
+ 		interrupt-names = "sys\0pmc\0msg\0legacy\0err";
+ 		#interrupt-cells = <0x01>;
+ 		interrupt-map-mask = <0x00 0x00 0x00 0x07>;
+-		interrupt-map = <0x00 0x00 0x00 0x01 0x195 0x00 0x00 0x00 0x00 0x02 0x195 0x01 0x00 0x00 0x00 0x03 0x195 0x02 0x00 0x00 0x00 0x04 0x195 0x03>;
++		interrupt-map = <0x00 0x00 0x00 0x01 0x194 0x00 0x00 0x00 0x00 0x02 0x194 0x01 0x00 0x00 0x00 0x03 0x194 0x02 0x00 0x00 0x00 0x04 0x194 0x03>;
+ 		linux,pci-domain = <0x02>;
+ 		num-ib-windows = <0x08>;
+ 		num-ob-windows = <0x08>;
+@@ -7569,7 +7594,7 @@
+ 		max-link-speed = <0x02>;
+ 		msi-map = <0x2000 0xde 0x2000 0x1000>;
+ 		num-lanes = <0x01>;
+-		phys = <0x196 0x02>;
++		phys = <0x195 0x02>;
+ 		phy-names = "pcie-phy";
+ 		ranges = <0x800 0x00 0xf2000000 0x00 0xf2000000 0x00 0x100000 0x81000000 0x00 0xf2100000 0x00 0xf2100000 0x00 0x100000 0x82000000 0x00 0xf2200000 0x00 0xf2200000 0x00 0xe00000 0xc3000000 0x09 0x80000000 0x09 0x80000000 0x00 0x40000000>;
+ 		reg = <0x00 0xfe170000 0x00 0x10000 0x0a 0x40800000 0x00 0x400000>;
+@@ -7585,7 +7610,7 @@
+ 			#interrupt-cells = <0x01>;
+ 			interrupt-parent = <0x01>;
+ 			interrupts = <0x00 0xf0 0x01>;
+-			phandle = <0x195>;
++			phandle = <0x194>;
+ 		};
+ 	};
+ 
+@@ -7596,7 +7621,7 @@
+ 		clock-names = "sata\0pmalive\0rxoob\0ref\0asic";
+ 		interrupts = <0x00 0x112 0x04>;
+ 		interrupt-names = "hostc";
+-		phys = <0x196 0x01>;
++		phys = <0x195 0x01>;
+ 		phy-names = "sata-phy";
+ 		ports-implemented = <0x01>;
+ 		status = "disabled";
+@@ -7609,10 +7634,10 @@
+ 		clock-names = "ref\0apb";
+ 		resets = <0x02 0x486 0x02 0xc003f 0x02 0xc0040 0x02 0xc0041>;
+ 		reset-names = "apb\0init\0cmn\0lane";
+-		rockchip,grf = <0x197>;
++		rockchip,grf = <0x196>;
+ 		#phy-cells = <0x00>;
+ 		status = "disabled";
+-		phandle = <0x18c>;
++		phandle = <0x18b>;
+ 	};
+ 
+ 	hdmiphy@fed70000 {
+@@ -7622,10 +7647,10 @@
+ 		clock-names = "ref\0apb";
+ 		resets = <0x02 0x491 0x02 0x486 0x02 0xc003f 0x02 0xc0040 0x02 0xc0041 0x02 0x48f 0x02 0x490>;
+ 		reset-names = "phy\0apb\0init\0cmn\0lane\0ropll\0lcpll";
+-		rockchip,grf = <0x197>;
++		rockchip,grf = <0x196>;
+ 		#phy-cells = <0x00>;
+ 		status = "disabled";
+-		phandle = <0x189>;
++		phandle = <0x188>;
+ 
+ 		clk-port {
+ 			#clock-cells = <0x00>;
+@@ -7636,11 +7661,11 @@
+ 	phy@fed90000 {
+ 		compatible = "rockchip,rk3588-usbdp-phy";
+ 		reg = <0x00 0xfed90000 0x00 0x10000>;
+-		rockchip,u2phy-grf = <0x198>;
++		rockchip,u2phy-grf = <0x197>;
+ 		rockchip,usb-grf = <0x58>;
+-		rockchip,usbdpphy-grf = <0x199>;
++		rockchip,usbdpphy-grf = <0x198>;
+ 		rockchip,vo-grf = <0x16e>;
+-		clocks = <0x02 0x2b6 0x02 0x280 0x02 0x26a 0x181>;
++		clocks = <0x02 0x2b6 0x02 0x280 0x02 0x26a 0x199>;
+ 		clock-names = "refclk\0immortal\0pclk\0utmi";
+ 		resets = <0x02 0x2f 0x02 0x30 0x02 0x31 0x02 0x32 0x02 0x484>;
+ 		reset-names = "init\0cmn\0lane\0pcs_apb\0pma_apb";
+@@ -7649,7 +7674,7 @@
+ 		dp-port {
+ 			#phy-cells = <0x00>;
+ 			status = "disabled";
+-			phandle = <0x182>;
++			phandle = <0x181>;
+ 		};
+ 
+ 		u3-port {
+@@ -7686,7 +7711,7 @@
+ 		rockchip,pipe-phy-grf = <0x19b>;
+ 		rockchip,pcie1ln-sel-bits = <0x100 0x00 0x00 0x00>;
+ 		status = "disabled";
+-		phandle = <0x196>;
++		phandle = <0x195>;
+ 	};
+ 
+ 	phy@fee80000 {
+@@ -7700,7 +7725,7 @@
+ 		rockchip,pipe-grf = <0x59>;
+ 		rockchip,phy-grf = <0x19c>;
+ 		status = "disabled";
+-		phandle = <0x193>;
++		phandle = <0x192>;
+ 	};
+ 
+ 	vcc12v-dcin {
+@@ -7785,8 +7810,8 @@
+ 	};
+ 
+ 	chosen {
+-		bootargs = "console=ttyS0,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
+-		stdout-path = "serial0:1500000n8";
++		bootargs = "console=ttyS2,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
++		stdout-path = "serial2:1500000n8";
+ 	};
+ 
+ 	cspmu@fd10c000 {

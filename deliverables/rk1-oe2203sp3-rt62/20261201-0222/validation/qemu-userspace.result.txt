@@ -1,0 +1,1 @@
+{"result": "login prompt", "machine": "QEMU virt", "root_device": "/dev/vda", "root_writes": "disposable snapshot", "physical_interfaces_tested": false}

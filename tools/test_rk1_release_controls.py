@@ -65,13 +65,13 @@ def main():
         for name in ("Image", "initrd.img", DTB_NAME):
             (stage / name).symlink_to(old_boot / name)
         good = (old_boot / "extlinux/extlinux.conf").read_text()
-        bad = good.replace("label openEuler", "label stale").replace("console=ttyS0", "console=ttyS2")
+        bad = good.replace("label openEuler", "label stale").replace("console=ttyS2", "console=ttyS0")
         (stage / "extlinux/extlinux.conf").write_text("default stale\n" + good + "\n" + bad)
         result = subprocess.run(["python3", str(ROOT / "tools/validate_evb7_stage1.py"), "--boot-dir", str(stage)],
                                 capture_output=True, text=True)
         if result.returncode != 1 or "extlinux differs" not in result.stderr:
             raise AssertionError(f"unexpected extlinux result {result.returncode}: {result.stderr}")
-        print("REJECT selected ttyS2 label —", result.stderr.strip())
+        print("REJECT selected ttyS0 label —", result.stderr.strip())
 
         disk = tmp / "gpt.img"
         with disk.open("wb") as stream:
