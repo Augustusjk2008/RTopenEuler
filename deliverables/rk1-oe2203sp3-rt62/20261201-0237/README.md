@@ -43,6 +43,7 @@ RTC（I2C4，GC41）按要求暂不处理，I2C4 总线仍可用 `/dev/i2c-4` �
 |---|---|
 | `rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz` | 整盘压缩件：第 1 分区为启动 FAT（内核、DTB、initrd、extlinux），第 2 分区为 ext4 根文件系统。烧写和恢复方法与上一批相同，只是登录串口改到 UART2。[上一批引导与恢复说明](../20261128-0245/boot/README.md) |
 | `SHA256SUMS` | 整盘压缩件的 SHA-256。 |
+| Windows 烧写包 | RKDevTool 的“升级固件”页只接受瑞芯微 `update.img`，不能直接选这里的 `.img.xz` 或解压出的 `.img`，否则报“固件识别错误”或“加载固件失败”。用 [20261201-0237-win1](../20261201-0237-win1/) 的 ZIP，内含由本批整盘生成的 `update.img`。 |
 | `kernel/` | 新 DTB、内核配置、三个内核补丁、比对表和设备树差异（相对 `20261128-0245` 和 `20261201-0222`）。 |
 | `rootfs/` | 沿用 `20261201-0222` 的轻量版根文件系统、initrd、包清单、包锁定表、can-utils 源码与二进制及构建日志。 |
 | `boot/image-layout.json` | 分区、启动文件和容量的回读记录。 |
@@ -93,3 +94,4 @@ RK1_BUILD_ID=$id bash openeuler-sbc-sig/scripts/build.sh --board evb7-openEuler
 ## 变更记录
 
 - 2026-12-01　首版，取代 `20261201-0222`。SPI 设备最高速率由 100 MHz 改为 10 MHz，其余与 0222 相同。
+- 2026-12-03　补充 Windows 烧写包 `20261201-0237-win1` 的位置，说明整盘镜像不能直接用于“升级固件”页。

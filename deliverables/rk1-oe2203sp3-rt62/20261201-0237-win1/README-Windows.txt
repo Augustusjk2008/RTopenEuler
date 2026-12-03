@@ -1,0 +1,60 @@
+﻿RK1 openEuler 实时系统 · Windows 瑞芯微工具烧写说明
+系统批次 20261201-0237，Windows 统一固件版 win1
+
+文档目的　把本包的 update.img 通过 Windows 上的瑞芯微开发工具写入 RK1 的板载 eMMC，并确认第一次启动。
+适用读者　持有对应 RK1 板卡、USB 数据线和 Windows 电脑的现场人员。
+所属部门（项目分工）　启动与镜像组负责固件封装，系统集成与验收组负责板型核对、现场烧写和冷启动验收。
+主要内容　确认板型和备份、在 Windows 验文件、在“升级固件”页选包，以及写完后怎样确认系统。
+
+一　烧写前
+
+本包适用于本项目原厂 rk3588-sylixos-update.img 对应的 RK3588 主处理器 RK1、LPDDR4 内存、单 RK806 电源芯片和板载 eMMC。与板卡人员核对实物版次和原厂固件。若设备要求厂商密钥签名，请取得板厂签发的相应固件。这个包包含匹配的 DDR loader、U-Boot、分区表、Linux 内核和根文件系统。
+
+升级会重建 eMMC 分区表并覆盖系统和原有数据。先把需要保留的业务数据、同板原厂备份和恢复所需材料放到其他介质，确认 USB0 能进入该板的救援模式。原厂升级包可用来恢复原厂软件，设备私有数据用本板的备份恢复。
+
+二　在 Windows 上验包
+
+1. 将 ZIP 完整解压到较短的英文目录，例如 C:\RK1。该目录应包含 update.img、README-Windows.txt、SHA256SUMS.txt 和 components.json。update.img 就是要选的完整瑞芯微固件。
+2. 在这个目录打开 PowerShell，执行下面两行。第一行算出 update.img 的 SHA-256，第二行显示交付时保存的值。两串字符逐位相同即可继续，大小写均可。
+
+   (Get-FileHash .\update.img -Algorithm SHA256).Hash
+   Get-Content .\SHA256SUMS.txt
+
+三　在瑞芯微开发工具中烧写
+
+1. 使用支持 RK3588 的 Windows 版 RKDevTool。本批在隔离的 Wine 环境运行 Windows 版 v2.96，已验证固件可以导入。电脑首次连接 Rockusb 设备时，可用板厂提供的 DriverAssistant 安装 USB 驱动。
+2. 先打开 RKDevTool，切到“升级固件 / Upgrade Firmware”页。点“固件 / Firmware”，选择刚解压的 update.img。这一步可在接板前进行。v2.96 参考显示为芯片 RK3588、固件版本 1.0.00、Loader 版本 1.0b。如果打不开，先核对第二节的文件校验值。
+3. 按这块板的操作说明进入 Loader 或 Maskrom 模式，用支持数据传输的线连接 RK1 的 USB0 升级口，保持稳定供电。确认工具识别到一个目标设备，并确认目标存储是 eMMC。具体按钮、跳线和上电顺序以实装板版次为准。
+4. 在“升级固件”页点“升级 / Upgrade”。这一流程会从 update.img 自动取出各部分，只需要选一个文件。等待工具报告下载、校验完成及复位，再断开升级连接。失败时保留工具日志和设备识别状态，先确认板型、备份与救援通路。
+
+四　首次上电怎么检查
+
+Linux 控制台在调试座 J56 的 UART2（ttyS2），设为 1500000 波特、8 位数据、无校验、1 位停止位。UART0 不再是控制台。首次进入系统时按物理串口提示设置管理员密码。
+
+登录后运行下列命令。预期内核为 5.10.0-rk1-rt62，实时标志为 1，根目录挂载自 eMMC 第 2 分区，/boot 挂载自第 1 分区。
+
+   uname -r
+   cat /sys/kernel/realtime
+   findmnt /
+   findmnt /boot
+   lsblk -o NAME,SIZE,FSTYPE,PARTLABEL
+
+五　这个 Windows 包里放了什么
+
+Windows 包保留已验收的 Linux 启动分区和根分区的原始字节。p1 boot 为 FAT32，起始扇区 40960，长度 90112 扇区。p2 rootfs 为 ext4，起始扇区 131072，长度 1042432 扇区。p3 uboot 起始扇区 1173504，长度 8192 扇区。每扇区为 512 字节，目标 eMMC 用户区按整 MiB 至少需要 578 MiB 才能容纳这些分区和备用分区表。
+
+Windows 升级包按物理位置递增列出分区。原厂早期引导程序按名字查找 uboot，所以本包将它放在 p3。U-Boot 自己的硬件配置增加了开机命令，让它从 p1 的 /extlinux/extlinux.conf 载入 openEuler。原厂 U-Boot 程序、DDR loader、可信固件及 Linux 使用的设备树均保留本项目对应版本。components.json 列有各文件的校验值和分区位置，可交给工程人员复核。
+
+本批验证包含离线导入、固件解包和引导配置检查。真实 Windows USB 写入、板上 DDR 初始化、断电自动启动与外设测试需要在匹配的 RK1 上完成。
+
+工具和操作资料
+
+RKDevTool 与 DriverAssistant 获取入口（Radxa 文档）
+https://docs.radxa.com/en/template/module/radxa-os/low-level-dev/rkdevtool
+统一 update.img 的“升级固件”按钮操作（参考其中 Windows 工具界面）
+https://docs.radxa.com/en/rockpi/rockpis0/other-os/buildroot#flash-the-image
+
+变更记录
+
+2026-11-28　首次提供 RK1 的 Windows 统一固件包，说明选包、烧写、回退准备和实板验收范围。
+2026-12-03　改为系统批次 20261201-0237（接口需求版），控制台改到 UART2，更新分区长度。不要把 Linux 整盘镜像（.img.xz 解压后的 .img）直接选进“升级固件”页，那不是瑞芯微固件格式，工具会报“固件识别错误”。

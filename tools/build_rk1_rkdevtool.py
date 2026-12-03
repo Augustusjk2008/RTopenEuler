@@ -23,7 +23,6 @@ FACTORY = ROOT / "board-input/evb7-image-unpacked"
 TOOL_DIR = ROOT / "openeuler-sbc-sig/scripts/bin/tools/rockchip/rk3588-pack"
 LINUX_IMAGE = "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"
 WINDOWS_ZIP = "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip"
-PUBLISHED_SHA = "eeeddf13fa32679be30afb415e2cf2c89cce4b10bf1797b55253b501ec9df1d6"
 FACTORY_FILES = {
     "MiniLoaderAll.bin": "170e505fd1e57b1fa16d90bc6dce165981908c68707c79c4ed59196d7f7db7f2",
     "uboot.img": "383c1e139e76a008627557ae37e3e073236be0a12818b65b28565064275e9415",
@@ -200,7 +199,10 @@ def build(work, release, output):
         (work / name).chmod(0o755)
     disk = release / LINUX_IMAGE
     layout = json.loads((release / "boot/image-layout.json").read_text())
-    require(sha(disk) == PUBLISHED_SHA == layout["image_sha256"], "unexpected Linux release")
+    published = [line.split()[0] for line in (release / "SHA256SUMS").read_text().splitlines()
+                 if line.split()[-1].lstrip("*") == LINUX_IMAGE]
+    require(published == [layout["image_sha256"]] and sha(disk) == published[0], "unexpected Linux release")
+    published_sha = published[0]
     inputs = work / "images"
     inputs.mkdir()
     raw = work / "linux.raw"
@@ -214,7 +216,9 @@ def build(work, release, output):
         fs.append(extract_partition(raw, part, path))
         require(sha(path) == layout["partition_sha256"][str(n)], f"Linux partition p{n} bytes differ")
         regions[label] = (part.start, part.end - part.start + 1)
-    require(regions == {"boot": (0xA000, 0x16000), "rootfs": (0x20000, 0xFE000)}, "unexpected Linux geometry")
+    # Boot geometry is fixed by rk1_pack.py; the root partition size follows the rootfs build.
+    require(regions["boot"] == (0xA000, 0x16000) and regions["rootfs"][0] == 0x20000,
+            "unexpected Linux geometry")
     require([m["TYPE"] for m in fs] == ["vfat", "ext4"], "wrong Linux filesystem types")
     root = inputs / "rootfs.img"
     check_fstab(resolve(Ext4(root).entry, "/etc/fstab")[2], parts, fs)
@@ -253,7 +257,7 @@ def build(work, release, output):
     hashes = {name: sha(inputs / name) for name in MEMBERS.values()}
     require({p.name: sha(p) for p in unpacked.iterdir()} == hashes, "RKAF readback member mismatch")
     summary = {"firmware": image.name, "firmware_bytes": image.stat().st_size, "firmware_sha256": sha(image),
-               "linux_input_sha256": PUBLISHED_SHA, "members_sha256": hashes, "fit_components_sha256": components,
+               "linux_input_sha256": published_sha, "members_sha256": hashes, "fit_components_sha256": components,
                "gpt": [{"number": n, "name": name, "start_lba": start, "sectors": count}
                        for n, (name, (start, count)) in enumerate(regions.items(), 1)],
                "sector_bytes": SECTOR, "uboot_control_bootcmd": BOOT_COMMAND, "root_init": chain,
