@@ -1,0 +1,56 @@
+{
+  "build": "20261205-0343-win1",
+  "source_linux_release": "20261205-0343",
+  "source_linux_image_sha256": "d63edef85b9bb7fef4c3817a071f631630dbfb7e737db06e606806e5349aa85b",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116593396,
+    "sha256": "012c20aea89c852cf72b22bced617d0f4e2a52bce628ca05b3def79f0bb810bb"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "14ff44685a9abfb1bea7abc9d156cd2d329acd120e0e518cbea85cc2ce27ecc4",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261201-0237-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img (FIT and U-Boot control DT)": true,
+    "package-file": true,
+    "gpt_positions_and_names": true,
+    "uboot_control_bootcmd": true,
+    "boot_partition_files": true,
+    "changed": [
+      "rootfs.img (new root filesystem)",
+      "boot.img (FAT volume bytes; files identical)",
+      "parameter.txt (partition GUIDs derived from the build id)"
+    ]
+  },
+  "physical_board": {
+    "20261201-0237-win1": "2026-12-05: flashed with RKDevTool on one RK1 and cold-booted. LPDDR4X 4 GiB trained at 2112 MHz, SPL selected the FIT at LBA 0x11e800 (p3), U-Boot ran sysboot from p1, kernel 5.10.0-rk1-rt62 mounted p2, eth0 1 Gbps. Serial login failed (fixed in this build).",
+    "20261205-0343-win1": "pending"
+  },
+  "windows_tool": "Not re-run in Wine for this build (RKDevTool.exe is no longer on the build host). The container format, loader and tools are the same as 20261201-0237-win1, which loaded in RKDevTool v2.96 under Wine and flashed a real board.",
+  "first_boot": "QEMU virt boots the shipped rootfs twice: password prompt with stray Enter, mismatch and CR+LF entries, then login through the shipped ttyS2 getty drop-in; second boot goes straight to login. See ../20261205-0343/validation/qemu-userspace.result.json"
+}

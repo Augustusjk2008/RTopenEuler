@@ -1,0 +1,35 @@
+# Decompiled DTB, 20261205-0343 -> this build. Phandle renumbering is ignored;
+# cpu-supply/mem-supply resolve to DCDC_REG2 (cpu@0), rk8602@42 (cpu@400), rk8603@43 (cpu@600).
++ /cpus/cpu@0 : cpu-supply = <0x12>
++ /cpus/cpu@0 : mem-supply = <0x12>
++ /cpus/cpu@400 : cpu-supply = <0x18>
++ /cpus/cpu@400 : mem-supply = <0x18>
++ /cpus/cpu@600 : cpu-supply = <0x1c>
++ /cpus/cpu@600 : mem-supply = <0x1c>
+~ /i2c@fd880000 : status : "disabled" -> "okay"
++ /i2c@fd880000/rk8602@42 : compatible = "rockchip,rk8602"
++ /i2c@fd880000/rk8602@42 : reg = <0x42>
++ /i2c@fd880000/rk8602@42 : regulator-always-on = 
++ /i2c@fd880000/rk8602@42 : regulator-boot-on = 
++ /i2c@fd880000/rk8602@42 : regulator-compatible = "rk860x-reg"
++ /i2c@fd880000/rk8602@42 : regulator-max-microvolt = <0x100590>
++ /i2c@fd880000/rk8602@42 : regulator-min-microvolt = <0x86470>
++ /i2c@fd880000/rk8602@42 : regulator-name = "vdd_cpu_big0_s0"
++ /i2c@fd880000/rk8602@42 : regulator-ramp-delay = <0x8fc>
++ /i2c@fd880000/rk8602@42 : rockchip,suspend-voltage-selector = <0x01>
++ /i2c@fd880000/rk8602@42 : vin-supply = <0x5e>
++ /i2c@fd880000/rk8602@42/regulator-state-mem : regulator-off-in-suspend = 
++ /i2c@fd880000/rk8603@43 : compatible = "rockchip,rk8603"
++ /i2c@fd880000/rk8603@43 : reg = <0x43>
++ /i2c@fd880000/rk8603@43 : regulator-always-on = 
++ /i2c@fd880000/rk8603@43 : regulator-boot-on = 
++ /i2c@fd880000/rk8603@43 : regulator-compatible = "rk860x-reg"
++ /i2c@fd880000/rk8603@43 : regulator-max-microvolt = <0x100590>
++ /i2c@fd880000/rk8603@43 : regulator-min-microvolt = <0x86470>
++ /i2c@fd880000/rk8603@43 : regulator-name = "vdd_cpu_big1_s0"
++ /i2c@fd880000/rk8603@43 : regulator-ramp-delay = <0x8fc>
++ /i2c@fd880000/rk8603@43 : rockchip,suspend-voltage-selector = <0x01>
++ /i2c@fd880000/rk8603@43 : vin-supply = <0x5e>
++ /i2c@fd880000/rk8603@43/regulator-state-mem : regulator-off-in-suspend = 
+- /pinctrl/i2c0/i2c0m0-xfer : rockchip,pins = <0x00 0x0b 0x02 0x178 0x00 0x06 0x02 0x178>
++ /pinctrl/i2c0/i2c0m2-xfer : rockchip,pins = <0x00 0x19 0x03 0x17b 0x00 0x1a 0x03 0x17b>

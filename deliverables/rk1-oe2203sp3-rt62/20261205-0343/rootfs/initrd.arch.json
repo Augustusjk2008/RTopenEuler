@@ -1,0 +1,15 @@
+{
+  "init_chain": [
+    "/usr/lib/systemd/systemd",
+    "/usr/lib/ld-linux-aarch64.so.1"
+  ],
+  "aarch64_elf_files": 113,
+  "device_nodes": [
+    "/dev/console",
+    "/dev/null",
+    "/dev/kmsg",
+    "/dev/random",
+    "/dev/urandom"
+  ],
+  "kernelrelease": "5.10.0-rk1-rt62"
+}

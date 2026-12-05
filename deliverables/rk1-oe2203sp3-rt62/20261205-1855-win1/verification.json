@@ -1,0 +1,57 @@
+{
+  "build": "20261205-1855-win1",
+  "source_linux_release": "20261205-1855",
+  "source_linux_image_sha256": "3882356ccaffb8ed5158063bb160e2bb7fbb8b1a46fc7497efc71720f6d19cfe",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116585877,
+    "sha256": "d758fd828ac70d5e4a3347f31a4f51e09284ecc2a7dda350394402024dfe9c66"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "24059ca1a447c030fb9c00ec2c94bf41a185d4e5e9b83f7d8ba04bbe0384f220",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261205-0343-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img (FIT and U-Boot control DT)": true,
+    "package-file": true,
+    "gpt_positions_and_names": true,
+    "uboot_control_bootcmd": true,
+    "extlinux.conf": true,
+    "initrd.img": true,
+    "changed": [
+      "boot.img: new kernel Image (RAID6 benchmark and WireGuard self-tests off) and DTB (I2C0 RK8602/RK8603, cpu-/mem-supply)",
+      "rootfs.img: rk1-cpufreq.service, /etc/rk1/cpufreq.conf, /usr/libexec/rk1-cpufreq",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "physical_board": {
+    "20261205-0343-win1": "2026-12-05: flashed and cold-booted on one RK1; first-boot password and ttyS2 login work; all cores measured at the 816 MHz boot rate",
+    "20261205-1855-win1": "pending"
+  },
+  "windows_tool": "Not re-run in Wine (RKDevTool.exe is not on the build host). Container format, loader and tools are the same as the board-flashed 20261205-0343-win1.",
+  "first_boot": "QEMU virt boot test passed, see ../20261205-1855/validation/qemu-userspace.result.json. QEMU has no cpufreq, so rk1-cpufreq.service is skipped there by its condition."
+}
