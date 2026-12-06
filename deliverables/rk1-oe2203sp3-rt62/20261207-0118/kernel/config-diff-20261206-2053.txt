@@ -1,0 +1,4 @@
+518c518
+< CONFIG_CPU_FREQ_TIMES=y
+---
+> # CONFIG_CPU_FREQ_TIMES is not set

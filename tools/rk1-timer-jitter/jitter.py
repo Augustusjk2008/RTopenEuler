@@ -384,6 +384,13 @@ def run(args):
             if set(opts["backends"]) - {"user"} and not Path("/dev/rk1-hrjitter").exists():
                 if Path("/sys/module/rk1_hrjitter").exists():
                     raise RuntimeError("module loaded but /dev/rk1-hrjitter missing")
+                # The kernel has no module versioning, so a probe built for
+                # another kernel build would load anyway: compare exactly.
+                built = json.loads(read(HERE/"build.json", "{}")).get("kernel_uts_version")
+                if built and built != os.uname().version:
+                    raise RuntimeError(f"rk1_hrjitter.ko was built for kernel '{built}', "
+                                       f"running '{os.uname().version}'; use the kit built for this image "
+                                       "or --backends user")
                 subprocess.run(["insmod", str(HERE/"rk1_hrjitter.ko")], check=True)
                 owned = True
                 for _ in range(50):

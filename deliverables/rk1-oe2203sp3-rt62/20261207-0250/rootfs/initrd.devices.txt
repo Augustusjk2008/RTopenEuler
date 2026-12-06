@@ -1,0 +1,6 @@
+drwxr-xr-x   2 root     root            0 Jan  1  1970 dev
+crw-------   1 root     root       5,   1 Jan  1  1970 dev/console
+crw-rw-rw-   1 root     root       1,   3 Jan  1  1970 dev/null
+crw-------   1 root     root       1,  11 Jan  1  1970 dev/kmsg
+crw-rw-rw-   1 root     root       1,   8 Jan  1  1970 dev/random
+crw-rw-rw-   1 root     root       1,   9 Jan  1  1970 dev/urandom

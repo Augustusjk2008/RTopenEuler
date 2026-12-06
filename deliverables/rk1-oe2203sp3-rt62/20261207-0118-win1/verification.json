@@ -1,0 +1,60 @@
+{
+  "build": "20261207-0118-win1",
+  "source_linux_release": "20261207-0118",
+  "source_linux_image_sha256": "c271c3a4e61356daea5b15d7f185743fd8e0fba3b29be74435b6fbba42731e9d",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116590159,
+    "sha256": "8e99f218e51a4efbd9cddf0dd31a327d430adcdf7e3e4968fae939207aa21a0e"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "b19dbc113ae34ae5de294408bb49486fa9056b945fe85bacf43508570fff1376",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261206-2344-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt": true,
+    "uboot_control_bootcmd": true,
+    "boot files (Image, DTB, initrd, extlinux.conf)": true,
+    "changed": [
+      "rootfs.img: rk1-data-partition.service, /usr/libexec/rk1-data-partition, /etc/fstab line LABEL=data /data (nofail), /data directory",
+      "boot.img: FAT volume bytes only (files identical)",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "data_partition": "Not part of update.img. Created on the board at first boot after p3 (sector 1181696 on this layout) and kept across reflashes.",
+  "physical_board": {
+    "20261206-2344-win1": "2026-12-07: no kernel faults; cpufreq 1296/1608/1608 MHz; thermal zones 25.9 C; eMMC free space unused",
+    "20261207-0118-win1": "pending"
+  },
+  "qemu": {
+    "data_partition": "../20261207-0118/validation/qemu-data-partition.result.json (4 boots: create, keep, re-add after reflash without reformat, refuse foreign data)",
+    "first_boot": "../20261207-0118/validation/qemu-userspace.result.json",
+    "rt_push": "../20261207-0118/validation/qemu-rt-push.result.json"
+  }
+}

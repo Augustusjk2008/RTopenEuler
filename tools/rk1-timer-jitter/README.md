@@ -1,14 +1,14 @@
 # RK1 定时器抖动台架
 
-适用于构建号 `20261128-0245` 的 RK1 openEuler 22.03 LTS SP3 AArch64 镜像。硬中断和软中断探针配套 `5.10.0-rk1-rt62`。板上使用镜像自带的 Python 3.9、glibc 和 kmod。压测、汇总和图表均可离线运行。
+适用于 RK1 openEuler 22.03 LTS SP3 AArch64 镜像。每个套件对应一个系统批次，文件名中的批次号即镜像批次。硬中断和软中断探针 `rk1_hrjitter.ko` 只能用于编译它的那个内核：本项目内核未启用模块版本校验，别的内核构建也能加载它，所以 `build.json` 记下了该内核的版本串（`kernel_uts_version`，即板上 `uname -v` 的输出），`jitter.py` 加载前逐字核对，不一致就拒绝加载并提示改用对应批次的套件或只用 `--backends user`。板上使用镜像自带的 Python 3.9、glibc 和 kmod。压测、汇总和图表均可离线运行。
 
 ## 在板上运行
 
-将发布的 `rk1-timer-jitter-20261128-0245-aarch64.tar.gz` 和 `SHA256SUMS` 放到板上同一目录。以 root 执行下面命令。使用镜像已有的 Python 解包并保留探针执行权限。
+将与板上系统同批次的 `rk1-timer-jitter-<批次>-aarch64.tar.gz` 和 `SHA256SUMS` 放到板上同一目录。以 root 执行下面命令。使用镜像已有的 Python 解包并保留探针执行权限。
 
 ```bash
 sha256sum -c SHA256SUMS
-python3 -m tarfile -e rk1-timer-jitter-20261128-0245-aarch64.tar.gz .
+python3 -m tarfile -e rk1-timer-jitter-<批次>-aarch64.tar.gz .
 cd rk1-timer-jitter
 sha256sum -c CONTENTS.sha256
 python3 jitter.py list
@@ -95,10 +95,10 @@ run.json 和各 case.json 保存内核 taint 标志。跨核样本、采集时�
 
 退出码 0 表示采集完整（设置门限时也须全部通过），2 表示采集或压力证据不全，3 表示采集完整但存在超门限样本或错过周期。用 Ctrl-C 中断会清理压力进程，保存已经完成的工况并生成部分报表。跨版本比较时保持板号、测量位置、周期、压力、频率策略及预算一致。
 
-在 x86-64 Linux 开发机的仓库根目录执行，四个参数依次为已解压的本批 SDK、配套内核源码、编译该内核的输出目录和新发布目录。
+在 x86-64 Linux 开发机的仓库根目录执行，四个参数依次为已解压的 SDK、配套内核源码、编译该内核的输出目录和新发布目录，`RK1_BUILD_ID` 为镜像批次号（决定压缩包名称）。
 
 ```bash
-bash tools/rk1-timer-jitter/build.sh /path/to/rk1-sdk-20261128-0245-linux-x86_64 \
+RK1_BUILD_ID=20261128-0245 bash tools/rk1-timer-jitter/build.sh /path/to/rk1-sdk-20261128-0245-linux-x86_64 \
   tmp/rk1-20261128-0245/kernel-src tmp/rk1-20261128-0245/kernel-out /tmp/rk1-jitter-dist
 ```
 

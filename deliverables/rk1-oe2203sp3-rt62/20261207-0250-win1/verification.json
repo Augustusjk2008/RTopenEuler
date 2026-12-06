@@ -1,0 +1,59 @@
+{
+  "build": "20261207-0250-win1",
+  "source_linux_release": "20261207-0250",
+  "source_linux_image_sha256": "97e0d2a29e0304c25a8dba3cdd2073b030d4f11576ca98383c189ff8ab132ccf",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116594039,
+    "sha256": "45959928bc23b9a982e419fa3539d0ac89280728a5610fe5761fe28e2661d3b1"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "456b1d02fd9e8f0d24acca57a83747dd2403b41ad3b11236cb69bce00cadaefd",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261207-0118-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt": true,
+    "uboot_control_bootcmd": true,
+    "boot files (Image, DTB, initrd, extlinux.conf)": true,
+    "changed": [
+      "rootfs.img: /etc/NetworkManager/system-connections/debug-eth1.nmconnection (eth1 192.168.137.100/24, gw 192.168.137.1, DNS 223.5.5.5/223.6.6.6)",
+      "rootfs.img: /etc/ssh/sshd_config Match LocalAddress 192.168.137.100 (password login incl. root)",
+      "boot.img: FAT volume bytes only (files identical)",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "physical_board": {
+    "20261207-0250-win1": "pending"
+  },
+  "qemu": {
+    "debug_port": "../20261207-0250/validation/qemu-debug-port.result.json",
+    "data_partition": "../20261207-0250/validation/qemu-data-partition.result.json",
+    "first_boot": "../20261207-0250/validation/qemu-userspace.result.json"
+  }
+}
