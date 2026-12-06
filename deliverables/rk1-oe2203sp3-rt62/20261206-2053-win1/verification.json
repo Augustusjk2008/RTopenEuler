@@ -1,0 +1,56 @@
+{
+  "build": "20261206-2053-win1",
+  "source_linux_release": "20261206-2053",
+  "source_linux_image_sha256": "754de7e4fa84dfde119858df250543192b406a00594aa4fcaeddcf50bf442412",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116584628,
+    "sha256": "6be32b550ea9f8674ad88741b9e1f59d44b850e4e717003494741709a795762e"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "35a949057d461b1d30b0415be46e680b89e28963c78422843324403451b47310",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261205-1855-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt": true,
+    "uboot_control_bootcmd": true,
+    "kernel Image": true,
+    "initrd.img": true,
+    "changed": [
+      "DTB: TSADC enabled; RK3588J normal-mode CPU OPPs (A55 <=1296 MHz, A76 <=1608 MHz) and RK3588J DDR OPPs",
+      "rootfs.img: /etc/rk1/cpufreq.conf and /usr/libexec/rk1-cpufreq default limits 1296000/1608000",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "physical_board": {
+    "20261205-1855-win1": "2026-12-06: boots; RK860 regulators probe; cpufreq absent ('no supported OPPs', TSADC disabled); ATF reports spec 0xa (RK3588J), confirmed from OTP on the board",
+    "20261206-2053-win1": "pending"
+  },
+  "first_boot": "QEMU virt boot test, see ../20261206-2053/validation/qemu-userspace.result.json"
+}

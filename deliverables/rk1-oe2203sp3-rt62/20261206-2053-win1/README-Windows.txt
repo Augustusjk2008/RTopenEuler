@@ -1,0 +1,73 @@
+﻿RK1 openEuler 实时系统 · Windows 瑞芯微工具烧写说明
+系统批次 20261206-2053，Windows 统一固件版 win1
+
+文档目的　把本包的 update.img 通过 Windows 上的瑞芯微开发工具写入 RK1 的板载 eMMC，并确认第一次启动。
+适用读者　持有对应 RK1 板卡、USB 数据线和 Windows 电脑的现场人员。
+所属部门（项目分工）　启动与镜像组负责固件封装，系统集成与验收组负责板型核对、现场烧写和冷启动验收。
+主要内容　确认板型和备份、在 Windows 验文件、在“升级固件”页选包，以及写完后怎样确认系统。
+
+一　烧写前
+
+本包适用于本项目原厂 rk3588-sylixos-update.img 对应的 RK3588J 主处理器 RK1、LPDDR4X 内存、单 RK806 电源芯片和板载 eMMC。与板卡人员核对实物版次和原厂固件。若设备要求厂商密钥签名，请取得板厂签发的相应固件。这个包包含匹配的 DDR loader、U-Boot、分区表、Linux 内核和根文件系统。
+
+升级会重建 eMMC 分区表并覆盖系统和原有数据。先把需要保留的业务数据、同板原厂备份和恢复所需材料放到其他介质，确认 USB0 能进入该板的救援模式。原厂升级包可用来恢复原厂软件，设备私有数据用本板的备份恢复。
+
+二　在 Windows 上验包
+
+1. 将 ZIP 完整解压到较短的英文目录，例如 C:\RK1。该目录应包含 update.img、README-Windows.txt、SHA256SUMS.txt 和 components.json。update.img 就是要选的完整瑞芯微固件。
+2. 在这个目录打开 PowerShell，执行下面两行。第一行算出 update.img 的 SHA-256，第二行显示交付时保存的值。两串字符逐位相同即可继续，大小写均可。
+
+   (Get-FileHash .\update.img -Algorithm SHA256).Hash
+   Get-Content .\SHA256SUMS.txt
+
+三　在瑞芯微开发工具中烧写
+
+1. 使用支持 RK3588 的 Windows 版 RKDevTool。上一版固件包在隔离的 Wine 环境中用 Windows 版 v2.96 验证过导入，也已在实板上烧写成功，本包格式与之相同。电脑首次连接 Rockusb 设备时，可用板厂提供的 DriverAssistant 安装 USB 驱动。
+2. 先打开 RKDevTool，切到“升级固件 / Upgrade Firmware”页。点“固件 / Firmware”，选择刚解压的 update.img。这一步可在接板前进行。v2.96 参考显示为芯片 RK3588、固件版本 1.0.00、Loader 版本 1.0b。如果打不开，先核对第二节的文件校验值。
+3. 按这块板的操作说明进入 Loader 或 Maskrom 模式，用支持数据传输的线连接 RK1 的 USB0 升级口，保持稳定供电。确认工具识别到一个目标设备，并确认目标存储是 eMMC。具体按钮、跳线和上电顺序以实装板版次为准。
+4. 在“升级固件”页点“升级 / Upgrade”。这一流程会从 update.img 自动取出各部分，只需要选一个文件。等待工具报告下载、校验完成及复位，再断开升级连接。失败时保留工具日志和设备识别状态，先确认板型、备份与救援通路。
+
+四　首次上电怎么检查
+
+Linux 控制台在调试座 J56 的 UART2（ttyS2），设为 1500000 波特、8 位数据、无校验、1 位停止位。UART0 不再是控制台。
+
+第一次启动时串口出现“==== RK1 first boot: set the root password ====”和“New root password:”，这时设置管理员 root 的密码：输入密码后按回车，看到“Type the same password again:”再输入一遍并回车。输入时屏幕不显示字符。直接按回车、两次不一致或误按键，都会提示重来，不会锁住串口。看到“Root password set”后会出现 rk1 login:，用 root 和刚设的密码登录。以后启动不再提示设置密码。
+
+提示期间内核消息暂停显示。登录提示出现后，后面的开机消息可能把它顶上去，按一次回车即可重新显示 rk1 login:。SSH 不接受密码登录，需要远程登录时，先在串口登录，再把公钥写入 /root/.ssh/authorized_keys。
+
+登录后运行下列命令。预期内核为 5.10.0-rk1-rt62，实时标志为 1，根目录挂载自 eMMC 第 2 分区，/boot 挂载自第 1 分区。
+
+   uname -r
+   cat /sys/kernel/realtime
+   findmnt /
+   findmnt /boot
+   lsblk -o NAME,SIZE,FSTYPE,PARTLABEL
+
+再确认 CPU 频率和温度。RK1 的处理器是 RK3588J，本包按其普通模式运行：policy0（Cortex-A55）为 1296000，policy4 和 policy6（Cortex-A76）为 1608000，调速策略为 performance。设备树不含更高的超频档，/etc/rk1/cpufreq.conf 只能把上限调低。thermal_zone*/temp 应显示温度（单位 0.001 °C）。
+
+   systemctl status rk1-cpufreq
+   cat /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq
+   cat /sys/class/thermal/thermal_zone*/temp
+
+五　这个 Windows 包里放了什么
+
+Windows 包保留已验收的 Linux 启动分区和根分区的原始字节。p1 boot 为 FAT32，起始扇区 40960，长度 90112 扇区。p2 rootfs 为 ext4，起始扇区 131072，长度 1042432 扇区。p3 uboot 起始扇区 1173504，长度 8192 扇区。每扇区为 512 字节，目标 eMMC 用户区按整 MiB 至少需要 578 MiB 才能容纳这些分区和备用分区表。
+
+Windows 升级包按物理位置递增列出分区。原厂早期引导程序按名字查找 uboot，所以本包将它放在 p3。U-Boot 自己的硬件配置增加了开机命令，让它从 p1 的 /extlinux/extlinux.conf 载入 openEuler。原厂 U-Boot 程序、DDR loader、可信固件及 Linux 使用的设备树均保留本项目对应版本。components.json 列有各文件的校验值和分区位置，可交给工程人员复核。
+
+上一版 20261201-0237-win1 已在一块 RK1 上用 RKDevTool 烧写并冷启动：DDR 初始化、早期引导程序选中 p3 的 uboot、U-Boot 从 p1 载入 openEuler、内核挂载 p2 根分区、eth0 千兆连接均正常。20261205-0343-win1 在实板上验证了首次设置密码和串口登录。本包的 DDR loader、U-Boot、分区位置和 initrd 与之相同。内核程序与 20261205-1855 逐字节相同，设备树改为按 RK3588J 普通模式调频，并启用温度传感器。本批在模拟环境中验证了固件解包、引导配置、首次设置密码和串口登录。外设测试仍需在实板上完成。
+
+工具和操作资料
+
+RKDevTool 与 DriverAssistant 获取入口（Radxa 文档）
+https://docs.radxa.com/en/template/module/radxa-os/low-level-dev/rkdevtool
+统一 update.img 的“升级固件”按钮操作（参考其中 Windows 工具界面）
+https://docs.radxa.com/en/rockpi/rockpis0/other-os/buildroot#flash-the-image
+
+变更记录
+
+2026-11-28　首次提供 RK1 的 Windows 统一固件包，说明选包、烧写、回退准备和实板验收范围。
+2026-12-03　改为系统批次 20261201-0237（接口需求版），控制台改到 UART2，更新分区长度。不要把 Linux 整盘镜像（.img.xz 解压后的 .img）直接选进“升级固件”页，那不是瑞芯微固件格式，工具会报“固件识别错误”。
+2026-12-05　改为系统批次 20261205-0343。20261201-0237 在实板上设置密码后串口不出现登录提示，原因是串口登录服务配置错误，本批已修正。首次设置密码改为出错后重新提示。用 20261201-0237-win1 烧过的板子可直接用本包重新升级（会清空 eMMC），也可按系统批次说明 20261205-0343/README.md 第 3 节就地修正。
+2026-12-05　改为系统批次 20261205-1855。CPU 调频改为可用：0343 及以前各批所有核心都停在 816 MHz，本批按板厂固件的工作点运行，Cortex-A55 为 1608 MHz，Cortex-A76 为 2016 MHz。去掉每次开机都运行的 RAID6 算法测速和 WireGuard 自检，开机约快 0.6 秒。
+2026-12-06　改为系统批次 20261206-2053。实板确认处理器为 RK3588J，20261205-1855 的调频因温度传感器未启用而没有生效，且其频率表按标准 RK3588 电压编写，不适合 RK3588J。本批启用温度传感器，CPU 和 DDR 改用板厂提供的 RK3588J 工作点，按普通模式运行：Cortex-A55 最高 1296 MHz，Cortex-A76 最高 1608 MHz，不含超频档。

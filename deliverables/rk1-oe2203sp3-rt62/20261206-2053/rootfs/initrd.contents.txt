@@ -1,0 +1,449 @@
+Image: /tmp/rk1-initrd.img: 11M
+========================================================================
+Version: 
+
+Arguments:  --force --gzip --no-early-microcode --no-hostonly --no-hostonly-cmdline --no-hostonly-default-device --modules 'bash systemd systemd-initrd systemd-udevd dracut-systemd udev-rules rootfs-block kernel-modules base fs-lib' --drivers 'ext4' --kver '5.10.0-rk1-rt62' --kmoddir '/usr/lib/modules/5.10.0-rk1-rt62' --include '/etc/rk1/kernelrelease' '/etc/rk1/kernelrelease'
+
+dracut modules:
+bash
+systemd
+systemd-initrd
+systemd-udevd
+kernel-modules
+rootfs-block
+udev-rules
+dracut-systemd
+base
+fs-lib
+========================================================================
+drwxr-xr-x  12 root     root            0 Dec 28  2023 .
+lrwxrwxrwx   1 root     root            7 Dec 28  2023 bin -> usr/bin
+drwxr-xr-x   2 root     root            0 Dec 28  2023 dev
+drwxr-xr-x   8 root     root            0 Dec 28  2023 etc
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/cmdline.d
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/conf.d
+-rw-r--r--   1 root     root          124 Dec 28  2023 etc/conf.d/systemd.conf
+-rw-r--r--   1 root     root            0 Dec 28  2023 etc/fstab.empty
+-rw-r--r--   1 root     root          213 Dec 28  2023 etc/group
+lrwxrwxrwx   1 root     root           25 Dec 28  2023 etc/initrd-release -> ../usr/lib/initrd-release
+-rw-r--r--   1 root     root         2175 Dec 28  2023 etc/ld.so.cache
+-rw-r--r--   1 root     root           28 Dec 28  2023 etc/ld.so.conf
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/ld.so.conf.d
+-rw-r--r--   1 root     root           47 Dec 28  2023 etc/ld.so.conf.d/NetworkManager-aarch64.conf
+-rw-r--r--   1 root     root           15 Dec 16  2023 etc/ld.so.conf.d/acl-aarch64.conf
+-rw-r--r--   1 root     root           11 Dec 28  2023 etc/ld.so.conf.d/cracklib-aarch64.conf
+-rw-r--r--   1 root     root           11 Dec 28  2023 etc/ld.so.conf.d/libpsl-aarch64.conf
+-rw-r--r--   1 root     root           17 Dec 28  2023 etc/ld.so.conf.d/systemd-aarch64.conf
+-rw-r--r--   1 root     root            0 Dec 28  2023 etc/machine-id
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 etc/mtab -> /proc/self/mounts
+lrwxrwxrwx   1 root     root           14 Dec 28  2023 etc/os-release -> initrd-release
+-rw-r--r--   1 root     root          120 Dec 28  2023 etc/passwd
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/rk1
+-rw-r--r--   1 root     root           16 Dec 28  2023 etc/rk1/kernelrelease
+drwxr-xr-x   3 root     root            0 Dec 28  2023 etc/systemd
+-rw-r--r--   1 root     root           64 Dec 28  2023 etc/systemd/journald.conf
+drwxr-xr-x   6 root     root            0 Dec 28  2023 etc/systemd/system
+lrwxrwxrwx   1 root     root           37 Dec 28  2023 etc/systemd/system/default.target -> /usr/lib/systemd/system/initrd.target
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/systemd/system/emergency.target.wants
+lrwxrwxrwx   1 root     root           54 Dec 28  2023 etc/systemd/system/emergency.target.wants/systemd-vconsole-setup.service -> /usr/lib/systemd/system/systemd-vconsole-setup.service
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/systemd/system/initrd.target.wants
+lrwxrwxrwx   1 root     root           50 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-cmdline-ask.service -> /usr/lib/systemd/system/dracut-cmdline-ask.service
+lrwxrwxrwx   1 root     root           46 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-cmdline.service -> /usr/lib/systemd/system/dracut-cmdline.service
+lrwxrwxrwx   1 root     root           48 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-initqueue.service -> /usr/lib/systemd/system/dracut-initqueue.service
+lrwxrwxrwx   1 root     root           44 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-mount.service -> /usr/lib/systemd/system/dracut-mount.service
+lrwxrwxrwx   1 root     root           48 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-pre-mount.service -> /usr/lib/systemd/system/dracut-pre-mount.service
+lrwxrwxrwx   1 root     root           48 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-pre-pivot.service -> /usr/lib/systemd/system/dracut-pre-pivot.service
+lrwxrwxrwx   1 root     root           50 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-pre-trigger.service -> /usr/lib/systemd/system/dracut-pre-trigger.service
+lrwxrwxrwx   1 root     root           47 Dec 28  2023 etc/systemd/system/initrd.target.wants/dracut-pre-udev.service -> /usr/lib/systemd/system/dracut-pre-udev.service
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/systemd/system/rescue.target.wants
+lrwxrwxrwx   1 root     root           54 Dec 28  2023 etc/systemd/system/rescue.target.wants/systemd-vconsole-setup.service -> /usr/lib/systemd/system/systemd-vconsole-setup.service
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/systemd/system/systemd-ask-password-console.service.wants
+lrwxrwxrwx   1 root     root           54 Dec 28  2023 etc/systemd/system/systemd-ask-password-console.service.wants/systemd-vconsole-setup.service -> /usr/lib/systemd/system/systemd-vconsole-setup.service
+drwxr-xr-x   3 root     root            0 Dec 28  2023 etc/udev
+drwxr-xr-x   2 root     root            0 Dec 28  2023 etc/udev/rules.d
+-rw-r--r--   1 root     root          297 Dec 28  2023 etc/udev/rules.d/59-persistent-storage.rules
+-rw-r--r--   1 root     root         1030 Dec 28  2023 etc/udev/rules.d/61-persistent-storage.rules
+-rw-r--r--   1 root     root          305 Jul  7  2021 etc/udev/udev.conf
+lrwxrwxrwx   1 root     root           23 Dec 28  2023 init -> usr/lib/systemd/systemd
+lrwxrwxrwx   1 root     root            7 Dec 28  2023 lib -> usr/lib
+lrwxrwxrwx   1 root     root            9 Dec 28  2023 lib64 -> usr/lib64
+drwxr-xr-x   2 root     root            0 Dec 28  2023 proc
+drwxr-xr-x   2 root     root            0 Dec 28  2023 root
+drwxr-xr-x   2 root     root            0 Dec 28  2023 run
+lrwxrwxrwx   1 root     root            8 Dec 28  2023 sbin -> usr/sbin
+drwxr-xr-x   2 root     root            0 Dec 28  2023 sys
+drwxr-xr-x   2 root     root            0 Dec 28  2023 sysroot
+drwxr-xr-x   2 root     root            0 Dec 28  2023 tmp
+drwxr-xr-x   6 root     root            0 Dec 28  2023 usr
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/bin
+-rwxr-xr-x   1 root     root      1280744 Dec 28  2023 usr/bin/bash
+-rwxr-xr-x   1 root     root        67952 Dec 28  2023 usr/bin/cat
+-rwxr-xr-x   1 root     root        67928 Dec 28  2023 usr/bin/chmod
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/chown
+-rwxr-xr-x   1 root     root       199008 Dec 28  2023 usr/bin/cp
+-rwxr-xr-x   1 root     root       141656 Dec 28  2023 usr/bin/dmesg
+-rwxr-xr-x   1 root     root         2246 May 27  2021 usr/bin/dracut-cmdline
+-rwxr-xr-x   1 root     root          427 May 27  2021 usr/bin/dracut-cmdline-ask
+-rwxr-xr-x   1 root     root         1636 May 27  2021 usr/bin/dracut-emergency
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/bin/dracut-getarg -> dracut-util
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/bin/dracut-getargs -> dracut-util
+-rwxr-xr-x   1 root     root         3354 Dec 28  2023 usr/bin/dracut-initqueue
+-rwxr-xr-x   1 root     root         1091 May 27  2021 usr/bin/dracut-mount
+-rwxr-xr-x   1 root     root          504 May 27  2021 usr/bin/dracut-pre-mount
+-rwxr-xr-x   1 root     root          899 May 27  2021 usr/bin/dracut-pre-pivot
+-rwxr-xr-x   1 root     root          470 May 27  2021 usr/bin/dracut-pre-trigger
+-rwxr-xr-x   1 root     root         1411 May 27  2021 usr/bin/dracut-pre-udev
+-rwxr-xr-x   1 root     root        67728 Dec 28  2023 usr/bin/dracut-util
+-rwxr-xr-x   1 root     root        67912 Dec 28  2023 usr/bin/echo
+-rwxr-xr-x   1 root     root       134496 Dec 28  2023 usr/bin/findmnt
+-rwxr-xr-x   1 root     root        67768 Dec 28  2023 usr/bin/flock
+-rwxr-xr-x   1 root     root       264528 Dec 28  2023 usr/bin/grep
+-rwxr-xr-x   1 root     root       133256 Dec 28  2023 usr/bin/journalctl
+-rwxr-xr-x   1 root     root       198960 Dec 28  2023 usr/bin/kmod
+-rwxr-xr-x   1 root     root        67928 Dec 28  2023 usr/bin/ln
+lrwxrwxrwx   1 root     root            4 Dec 28  2023 usr/bin/loginctl -> true
+-rwxr-xr-x   1 root     root       199448 Dec 28  2023 usr/bin/ls
+-rwxr-xr-x   1 root     root       133456 Dec 28  2023 usr/bin/mkdir
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/mkfifo
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/mknod
+-rwsr-xr-x   1 root     root        67704 Dec 28  2023 usr/bin/mount
+-rwxr-xr-x   1 root     root       133472 Dec 28  2023 usr/bin/mv
+-rwxr-xr-x   1 root     root       199408 Dec 28  2023 usr/bin/ps
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/readlink
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/rm
+-rwxr-xr-x   1 root     root       133568 Dec 28  2023 usr/bin/sed
+-rwxr-xr-x   1 root     root        67704 Dec 28  2023 usr/bin/setsid
+lrwxrwxrwx   1 root     root            4 Dec 28  2023 usr/bin/sh -> bash
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/bin/sleep
+-rwxr-xr-x   1 root     root       265424 Dec 28  2023 usr/bin/systemctl
+-rwxr-xr-x   1 root     root        67824 Dec 28  2023 usr/bin/systemd-ask-password
+-rwxr-xr-x   1 root     root        67808 Dec 28  2023 usr/bin/systemd-cgls
+-rwxr-xr-x   1 root     root        67704 Dec 28  2023 usr/bin/systemd-escape
+-rwxr-xr-x   1 root     root        67984 Dec 28  2023 usr/bin/systemd-run
+-rwxr-xr-x   1 root     root       133520 Dec 28  2023 usr/bin/systemd-tmpfiles
+-rwxr-xr-x   1 root     root        67720 Dec 28  2023 usr/bin/systemd-tty-ask-password-agent
+-rwxr-xr-x   1 root     root        67912 Dec 28  2023 usr/bin/tr
+-rwxr-xr-x   1 root     root        67912 Dec 28  2023 usr/bin/true
+-rwxr-xr-x   1 root     root       462664 Dec 28  2023 usr/bin/udevadm
+-rwsr-xr-x   1 root     root        67704 Dec 28  2023 usr/bin/umount
+-rwxr-xr-x   1 root     root        67928 Dec 28  2023 usr/bin/uname
+drwxr-xr-x  10 root     root            0 Dec 28  2023 usr/lib
+drwxr-xr-x   3 root     root            0 Dec 28  2023 usr/lib/dracut
+-rwxr-xr-x   1 root     root         4065 May 27  2021 usr/lib/dracut-dev-lib.sh
+-rwxr-xr-x   1 root     root        28879 May 27  2021 usr/lib/dracut-lib.sh
+-rw-r--r--   1 root     root          369 Dec 28  2023 usr/lib/dracut/build-parameter.txt
+-rw-r--r--   1 root     root           23 Dec 28  2023 usr/lib/dracut/dracut-055-9.oe2203sp3
+drwxr-xr-x  15 root     root            0 Dec 28  2023 usr/lib/dracut/hooks
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/cleanup
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/cmdline
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/emergency
+drwxr-xr-x   6 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/initqueue
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/initqueue/finished
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/initqueue/online
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/initqueue/settled
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/initqueue/timeout
+-rwxr-xr-x   1 root     root          459 May 27  2021 usr/lib/dracut/hooks/initqueue/timeout/99-rootfallback.sh
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/mount
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/netroot
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/pre-mount
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/pre-pivot
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/pre-shutdown
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/pre-trigger
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/pre-udev
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/shutdown
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/dracut/hooks/shutdown-emergency
+-rw-r--r--   1 root     root          108 Dec 28  2023 usr/lib/dracut/modules.txt
+-rwxr-xr-x   1 root     root         6721 Dec 28  2023 usr/lib/fs-lib.sh
+-rw-r--r--   1 root     root          227 Dec 28  2023 usr/lib/initrd-release
+-rwxr-xr-x   1 root     root       204048 Dec 28  2023 usr/lib/ld-linux-aarch64.so.1
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/modprobe.d
+-rw-r--r--   1 root     root          773 Jul  7  2021 usr/lib/modprobe.d/systemd.conf
+drwxr-xr-x   3 root     root            0 Dec 28  2023 usr/lib/modules
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/modules-load.d
+-rw-r--r--   1 root     root            8 Dec 28  2023 usr/lib/modules-load.d/i2c-tools.conf
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62
+-rw-r--r--   1 root     root           45 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.alias
+-rw-r--r--   3 root     root            0 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.alias.bin
+-rw-rw-r--   1 root     root        20278 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.builtin
+-rw-r--r--   1 root     root        46418 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.builtin.alias.bin
+-rw-r--r--   1 root     root        23521 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.builtin.bin
+-rw-rw-r--   1 root     root       126129 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.builtin.modinfo
+-rw-r--r--   1 root     root            0 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.dep
+-rw-r--r--   3 root     root            0 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.dep.bin
+-rw-r--r--   1 root     root            0 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.devname
+-rw-rw-r--   1 root     root          758 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.order
+-rw-r--r--   1 root     root           55 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.softdep
+-rw-r--r--   1 root     root           49 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.symbols
+-rw-r--r--   3 root     root           12 Dec 28  2023 usr/lib/modules/5.10.0-rk1-rt62/modules.symbols.bin
+lrwxrwxrwx   1 root     root           14 Dec 28  2023 usr/lib/os-release -> initrd-release
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/sysctl.d
+-rw-r--r--   1 root     root         1810 Dec 28  2023 usr/lib/sysctl.d/10-default-yama-scope.conf
+-rw-r--r--   1 root     root         1816 Dec 28  2023 usr/lib/sysctl.d/50-coredump.conf
+-rw-r--r--   1 root     root         1924 Dec 28  2023 usr/lib/sysctl.d/50-default.conf
+-rw-r--r--   1 root     root          249 Dec 28  2023 usr/lib/sysctl.d/50-libkcapi-optmem_max.conf
+-rw-r--r--   1 root     root          635 Jul  7  2021 usr/lib/sysctl.d/50-pid-max.conf
+drwxr-xr-x   4 root     root            0 Dec 28  2023 usr/lib/systemd
+-rwxr-xr-x   1 root     root      2960160 Dec 28  2023 usr/lib/systemd/libsystemd-shared-249.so
+drwxr-xr-x   5 root     root            0 Dec 28  2023 usr/lib/systemd/system
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/systemd/system-generators
+-rwxr-xr-x   1 root     root         3722 May 27  2021 usr/lib/systemd/system-generators/dracut-rootfs-generator
+-rwxr-xr-x   1 root     root        67784 Dec 28  2023 usr/lib/systemd/system-generators/systemd-debug-generator
+-rwxr-xr-x   1 root     root        67944 Dec 28  2023 usr/lib/systemd/system-generators/systemd-fstab-generator
+-rwxr-xr-x   1 root     root        67648 Dec 28  2023 usr/lib/systemd/system-generators/systemd-gpt-auto-generator
+-rw-r--r--   1 root     root          927 Jul  7  2021 usr/lib/systemd/system/basic.target
+-rw-r--r--   1 root     root          473 Jul  7  2021 usr/lib/systemd/system/cryptsetup-pre.target
+-rw-r--r--   1 root     root          420 Jul  7  2021 usr/lib/systemd/system/cryptsetup.target
+lrwxrwxrwx   1 root     root           13 Dec 28  2023 usr/lib/systemd/system/ctrl-alt-del.target -> reboot.target
+-rw-r--r--   1 root     root         1063 Dec 28  2023 usr/lib/systemd/system/debug-shell.service
+lrwxrwxrwx   1 root     root           13 Dec 28  2023 usr/lib/systemd/system/default.target -> initrd.target
+-rw-r--r--   1 root     root          847 May 27  2021 usr/lib/systemd/system/dracut-cmdline-ask.service
+-rw-r--r--   1 root     root          883 May 27  2021 usr/lib/systemd/system/dracut-cmdline.service
+-rw-r--r--   1 root     root          681 May 27  2021 usr/lib/systemd/system/dracut-emergency.service
+-rw-r--r--   1 root     root          800 May 27  2021 usr/lib/systemd/system/dracut-initqueue.service
+-rw-r--r--   1 root     root          772 May 27  2021 usr/lib/systemd/system/dracut-mount.service
+-rw-r--r--   1 root     root          801 May 27  2021 usr/lib/systemd/system/dracut-pre-mount.service
+-rw-r--r--   1 root     root         1123 May 27  2021 usr/lib/systemd/system/dracut-pre-pivot.service
+-rw-r--r--   1 root     root          893 May 27  2021 usr/lib/systemd/system/dracut-pre-trigger.service
+-rw-r--r--   1 root     root          972 May 27  2021 usr/lib/systemd/system/dracut-pre-udev.service
+-rw-r--r--   2 root     root            0 May 27  2021 usr/lib/systemd/system/emergency.service
+-rw-r--r--   1 root     root          479 Jul  7  2021 usr/lib/systemd/system/emergency.target
+-rw-r--r--   1 root     root          500 Jul  7  2021 usr/lib/systemd/system/final.target
+-rw-r--r--   1 root     root          542 Jul  7  2021 usr/lib/systemd/system/halt.target
+-rw-r--r--   1 root     root          670 Jul  7  2021 usr/lib/systemd/system/initrd-cleanup.service
+-rw-r--r--   1 root     root          598 Jul  7  2021 usr/lib/systemd/system/initrd-fs.target
+-rw-r--r--   1 root     root          820 Jul  7  2021 usr/lib/systemd/system/initrd-parse-etc.service
+-rw-r--r--   1 root     root          566 Jul  7  2021 usr/lib/systemd/system/initrd-root-device.target
+-rw-r--r--   1 root     root          571 Jul  7  2021 usr/lib/systemd/system/initrd-root-fs.target
+-rw-r--r--   1 root     root          589 Jul  7  2021 usr/lib/systemd/system/initrd-switch-root.service
+-rw-r--r--   1 root     root          779 Jul  7  2021 usr/lib/systemd/system/initrd-switch-root.target
+-rw-r--r--   1 root     root          823 Jul  7  2021 usr/lib/systemd/system/initrd-udevadm-cleanup-db.service
+-rw-r--r--   1 root     root          768 Dec 28  2023 usr/lib/systemd/system/initrd.target
+-rw-r--r--   1 root     root          549 Jul  7  2021 usr/lib/systemd/system/kexec.target
+-rw-r--r--   1 root     root          705 Dec 28  2023 usr/lib/systemd/system/kmod-static-nodes.service
+-rw-r--r--   1 root     root          453 Jul  7  2021 usr/lib/systemd/system/local-fs-pre.target
+-rw-r--r--   1 root     root          555 Jul  7  2021 usr/lib/systemd/system/local-fs.target
+-rw-r--r--   1 root     root          540 Jul  7  2021 usr/lib/systemd/system/multi-user.target
+-rw-r--r--   1 root     root          513 Jul  7  2021 usr/lib/systemd/system/network-online.target
+-rw-r--r--   1 root     root          520 Jul  7  2021 usr/lib/systemd/system/network-pre.target
+-rw-r--r--   1 root     root          529 Jul  7  2021 usr/lib/systemd/system/network.target
+-rw-r--r--   1 root     root          562 Jul  7  2021 usr/lib/systemd/system/nss-lookup.target
+-rw-r--r--   1 root     root          521 Jul  7  2021 usr/lib/systemd/system/nss-user-lookup.target
+-rw-r--r--   1 root     root          407 Jul  7  2021 usr/lib/systemd/system/paths.target
+-rw-r--r--   1 root     root          607 Jul  7  2021 usr/lib/systemd/system/poweroff.target
+-rw-r--r--   1 root     root          598 Jul  7  2021 usr/lib/systemd/system/reboot.target
+-rw-r--r--   1 root     root          557 Jul  7  2021 usr/lib/systemd/system/remote-cryptsetup.target
+-rw-r--r--   1 root     root          454 Jul  7  2021 usr/lib/systemd/system/remote-fs-pre.target
+-rw-r--r--   1 root     root          530 Jul  7  2021 usr/lib/systemd/system/remote-fs.target
+-rw-r--r--   2 root     root          692 May 27  2021 usr/lib/systemd/system/rescue.service
+-rw-r--r--   1 root     root          500 Jul  7  2021 usr/lib/systemd/system/rescue.target
+-rw-r--r--   1 root     root          548 Jul  7  2021 usr/lib/systemd/system/rpcbind.target
+-rw-r--r--   1 root     root          457 Jul  7  2021 usr/lib/systemd/system/shutdown.target
+-rw-r--r--   1 root     root          410 Jul  7  2021 usr/lib/systemd/system/sigpwr.target
+-rw-r--r--   1 root     root          462 Jul  7  2021 usr/lib/systemd/system/slices.target
+-rw-r--r--   1 root     root          409 Jul  7  2021 usr/lib/systemd/system/sockets.target
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/systemd/system/sockets.target.wants
+lrwxrwxrwx   1 root     root           34 Dec 28  2023 usr/lib/systemd/system/sockets.target.wants/systemd-journald-dev-log.socket -> ../systemd-journald-dev-log.socket
+lrwxrwxrwx   1 root     root           26 Dec 28  2023 usr/lib/systemd/system/sockets.target.wants/systemd-journald.socket -> ../systemd-journald.socket
+lrwxrwxrwx   1 root     root           31 Dec 28  2023 usr/lib/systemd/system/sockets.target.wants/systemd-udevd-control.socket -> ../systemd-udevd-control.socket
+lrwxrwxrwx   1 root     root           30 Dec 28  2023 usr/lib/systemd/system/sockets.target.wants/systemd-udevd-kernel.socket -> ../systemd-udevd-kernel.socket
+-rw-r--r--   1 root     root          402 Jul  7  2021 usr/lib/systemd/system/swap.target
+-rw-r--r--   1 root     root         1136 Jul  7  2021 usr/lib/systemd/system/sys-kernel-config.mount
+-rw-r--r--   1 root     root          566 Jul  7  2021 usr/lib/systemd/system/sysinit.target
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants
+lrwxrwxrwx   1 root     root           28 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/kmod-static-nodes.service -> ../kmod-static-nodes.service
+lrwxrwxrwx   1 root     root           36 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-ask-password-console.path -> ../systemd-ask-password-console.path
+lrwxrwxrwx   1 root     root           27 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-journald.service -> ../systemd-journald.service
+lrwxrwxrwx   1 root     root           31 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-modules-load.service -> ../systemd-modules-load.service
+lrwxrwxrwx   1 root     root           25 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-sysctl.service -> ../systemd-sysctl.service
+lrwxrwxrwx   1 root     root           37 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-tmpfiles-setup-dev.service -> ../systemd-tmpfiles-setup-dev.service
+lrwxrwxrwx   1 root     root           33 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-tmpfiles-setup.service -> ../systemd-tmpfiles-setup.service
+lrwxrwxrwx   1 root     root           31 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-udev-trigger.service -> ../systemd-udev-trigger.service
+lrwxrwxrwx   1 root     root           24 Dec 28  2023 usr/lib/systemd/system/sysinit.target.wants/systemd-udevd.service -> ../systemd-udevd.service
+-rw-r--r--   1 root     root         1415 Jul  7  2021 usr/lib/systemd/system/syslog.socket
+-rw-r--r--   1 root     root          727 Jul  7  2021 usr/lib/systemd/system/systemd-ask-password-console.path
+-rw-r--r--   1 root     root          745 Jul  7  2021 usr/lib/systemd/system/systemd-ask-password-console.service
+-rw-r--r--   1 root     root          705 Dec 28  2023 usr/lib/systemd/system/systemd-fsck@.service
+-rw-r--r--   1 root     root          594 Jul  7  2021 usr/lib/systemd/system/systemd-halt.service
+-rw-r--r--   1 root     root          655 Jul  7  2021 usr/lib/systemd/system/systemd-journald-audit.socket
+-rw-r--r--   1 root     root         1154 Jul  7  2021 usr/lib/systemd/system/systemd-journald-dev-log.socket
+-rw-r--r--   1 root     root         1786 Dec 28  2023 usr/lib/systemd/system/systemd-journald.service
+-rw-r--r--   1 root     root          906 Jul  7  2021 usr/lib/systemd/system/systemd-journald.socket
+-rw-r--r--   1 root     root          601 Jul  7  2021 usr/lib/systemd/system/systemd-kexec.service
+-rw-r--r--   1 root     root         1019 Dec 28  2023 usr/lib/systemd/system/systemd-modules-load.service
+-rw-r--r--   1 root     root          575 Jul  7  2021 usr/lib/systemd/system/systemd-poweroff.service
+-rw-r--r--   1 root     root         1175 Dec 28  2023 usr/lib/systemd/system/systemd-random-seed.service
+-rw-r--r--   1 root     root          568 Jul  7  2021 usr/lib/systemd/system/systemd-reboot.service
+-rw-r--r--   1 root     root          705 Dec 28  2023 usr/lib/systemd/system/systemd-sysctl.service
+-rw-r--r--   1 root     root          747 Jul  7  2021 usr/lib/systemd/system/systemd-tmpfiles-setup-dev.service
+-rw-r--r--   1 root     root          787 Jul  7  2021 usr/lib/systemd/system/systemd-tmpfiles-setup.service
+-rw-r--r--   1 root     root          863 Jul  7  2021 usr/lib/systemd/system/systemd-udev-settle.service
+-rw-r--r--   1 root     root          763 Jul  7  2021 usr/lib/systemd/system/systemd-udev-trigger.service
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/systemd/system/systemd-udev-trigger.service.d
+-rw-r--r--   1 root     root           87 Dec 28  2023 usr/lib/systemd/system/systemd-udev-trigger.service.d/systemd-udev-trigger-no-reload.conf
+-rw-r--r--   1 root     root          650 Jul  7  2021 usr/lib/systemd/system/systemd-udevd-control.socket
+-rw-r--r--   1 root     root          624 Jul  7  2021 usr/lib/systemd/system/systemd-udevd-kernel.socket
+-rw-r--r--   1 root     root         1290 Dec 28  2023 usr/lib/systemd/system/systemd-udevd.service
+-rw-r--r--   1 root     root          650 Dec 28  2023 usr/lib/systemd/system/systemd-vconsole-setup.service
+-rw-r--r--   1 root     root          725 Dec 28  2023 usr/lib/systemd/system/systemd-volatile-root.service
+-rw-r--r--   1 root     root          458 Jul  7  2021 usr/lib/systemd/system/timers.target
+-rw-r--r--   1 root     root          465 Jul  7  2021 usr/lib/systemd/system/umount.target
+-rwxr-xr-x   1 root     root      1838840 Dec 28  2023 usr/lib/systemd/systemd
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib/systemd/systemd-cgroups-agent
+-rwxr-xr-x   1 root     root        67752 Dec 28  2023 usr/lib/systemd/systemd-coredump
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib/systemd/systemd-fsck
+-rwxr-xr-x   1 root     root       198864 Dec 28  2023 usr/lib/systemd/systemd-journald
+-rwxr-xr-x   1 root     root        67808 Dec 28  2023 usr/lib/systemd/systemd-modules-load
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib/systemd/systemd-reply-password
+-rwxr-xr-x   1 root     root      1642072 Dec 28  2023 usr/lib/systemd/systemd-shutdown
+-rwxr-xr-x   1 root     root        67848 Dec 28  2023 usr/lib/systemd/systemd-sysctl
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib/systemd/systemd-udevd -> ../../bin/udevadm
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib/systemd/systemd-vconsole-setup
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib/systemd/systemd-volatile-root
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/tmpfiles.d
+-rw-r--r--   1 root     root          135 May 27  2021 usr/lib/tmpfiles.d/dracut-tmpfiles.conf
+-rw-r--r--   1 root     root         1958 Dec 28  2023 usr/lib/tmpfiles.d/systemd.conf
+drwxr-xr-x   3 root     root            0 Dec 28  2023 usr/lib/udev
+-rwxr-xr-x   1 root     root        67696 Dec 28  2023 usr/lib/udev/ata_id
+-rwxr-xr-x   1 root     root        67696 Dec 28  2023 usr/lib/udev/cdrom_id
+-rwxr-xr-x   1 root     root        67704 Dec 28  2023 usr/lib/udev/dmi_memory_id
+-rwxr-xr-x   1 root     root        67616 Dec 28  2023 usr/lib/udev/fido_id
+-rwxr-xr-x   1 root     root        67624 Dec 28  2023 usr/lib/udev/mtd_probe
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib/udev/rules.d
+-rw-r--r--   1 root     root         4787 Dec 28  2023 usr/lib/udev/rules.d/50-udev-default.rules
+-rw-r--r--   1 root     root          419 Jul  7  2021 usr/lib/udev/rules.d/60-autosuspend.rules
+-rw-r--r--   1 root     root          703 Jul  7  2021 usr/lib/udev/rules.d/60-block.rules
+-rw-r--r--   1 root     root         1071 Jul  7  2021 usr/lib/udev/rules.d/60-cdrom_id.rules
+-rw-r--r--   1 root     root          413 Jul  7  2021 usr/lib/udev/rules.d/60-drm.rules
+-rw-r--r--   1 root     root          990 Jul  7  2021 usr/lib/udev/rules.d/60-evdev.rules
+-rw-r--r--   1 root     root          491 Jul  7  2021 usr/lib/udev/rules.d/60-fido-id.rules
+-rw-r--r--   1 root     root          282 Jul  7  2021 usr/lib/udev/rules.d/60-input-id.rules
+-rw-r--r--   1 root     root          616 Jul  7  2021 usr/lib/udev/rules.d/60-persistent-alsa.rules
+-rw-r--r--   1 root     root         2719 Jul  7  2021 usr/lib/udev/rules.d/60-persistent-input.rules
+-rw-r--r--   1 root     root         2135 Jul  7  2021 usr/lib/udev/rules.d/60-persistent-storage-tape.rules
+-rw-r--r--   1 root     root         8101 Dec 28  2023 usr/lib/udev/rules.d/60-persistent-storage.rules
+-rw-r--r--   1 root     root          769 Jul  7  2021 usr/lib/udev/rules.d/60-persistent-v4l.rules
+-rw-r--r--   1 root     root          736 Jul  7  2021 usr/lib/udev/rules.d/60-sensor.rules
+-rw-r--r--   1 root     root         1190 Jul  7  2021 usr/lib/udev/rules.d/60-serial.rules
+-rw-r--r--   1 root     root          616 Dec 28  2023 usr/lib/udev/rules.d/64-btrfs.rules
+-rw-r--r--   1 root     root          432 Jul  7  2021 usr/lib/udev/rules.d/70-joystick.rules
+-rw-r--r--   1 root     root          184 Jul  7  2021 usr/lib/udev/rules.d/70-memory.rules
+-rw-r--r--   1 root     root          734 Jul  7  2021 usr/lib/udev/rules.d/70-mouse.rules
+-rw-r--r--   1 root     root          473 Jul  7  2021 usr/lib/udev/rules.d/70-touchpad.rules
+-rw-r--r--   1 root     root         2604 Dec 28  2023 usr/lib/udev/rules.d/70-uaccess.rules
+-rw-r--r--   1 root     root         3818 Dec 28  2023 usr/lib/udev/rules.d/71-seat.rules
+-rw-r--r--   1 root     root          643 Dec 28  2023 usr/lib/udev/rules.d/73-seat-late.rules
+-rw-r--r--   1 root     root          452 Jul  7  2021 usr/lib/udev/rules.d/75-net-description.rules
+-rw-r--r--   1 root     root          174 Jul  7  2021 usr/lib/udev/rules.d/75-probe_mtd.rules
+-rw-r--r--   1 root     root         4816 Jul  7  2021 usr/lib/udev/rules.d/78-sound-card.rules
+-rw-r--r--   1 root     root          617 Jul  7  2021 usr/lib/udev/rules.d/80-drivers.rules
+-rw-r--r--   1 root     root          295 Jul  7  2021 usr/lib/udev/rules.d/80-net-setup-link.rules
+-rw-r--r--   1 root     root          528 Jul  7  2021 usr/lib/udev/rules.d/81-net-dhcp.rules
+-rw-r--r--   1 root     root          489 Dec 28  2023 usr/lib/udev/rules.d/90-vconsole.rules
+-rw-r--r--   1 root     root         5083 Dec 28  2023 usr/lib/udev/rules.d/99-systemd.rules
+-rwxr-xr-x   1 root     root        68208 Dec 28  2023 usr/lib/udev/scsi_id
+-rwxr-xr-x   1 root     root        67696 Dec 28  2023 usr/lib/udev/v4l_id
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/lib64
+lrwxrwxrwx   1 root     root           18 Dec 28  2023 usr/lib64/libacl.so.1 -> libacl.so.1.1.2301
+-rwxr-xr-x   1 root     root        67560 Dec 16  2023 usr/lib64/libacl.so.1.1.2301
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/lib64/libattr.so.1 -> libattr.so.1.1.2501
+-rwxr-xr-x   1 root     root        67560 Dec 28  2023 usr/lib64/libattr.so.1.1.2501
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libaudit.so.1 -> libaudit.so.1.0.0
+-rwxr-xr-x   1 root     root       133112 Dec 28  2023 usr/lib64/libaudit.so.1.0.0
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libblkid.so.1 -> libblkid.so.1.1.0
+-rwxr-xr-x   1 root     root       396344 Dec 28  2023 usr/lib64/libblkid.so.1.1.0
+-rwxr-xr-x   1 root     root      1661144 Dec 28  2023 usr/lib64/libc.so.6
+lrwxrwxrwx   1 root     root           18 Dec 28  2023 usr/lib64/libcap-ng.so.0 -> libcap-ng.so.0.0.0
+-rwxr-xr-x   1 root     root        67552 Dec 28  2023 usr/lib64/libcap-ng.so.0.0.0
+lrwxrwxrwx   1 root     root           14 Dec 28  2023 usr/lib64/libcap.so.2 -> libcap.so.2.61
+-rwxr-xr-x   1 root     root        67672 Dec 28  2023 usr/lib64/libcap.so.2.61
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libcom_err.so.2 -> libcom_err.so.2.1
+-rwxr-xr-x   1 root     root        67560 Dec 28  2023 usr/lib64/libcom_err.so.2.1
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libcrypt.so.1 -> libcrypt.so.1.1.0
+-rwxr-xr-x   1 root     root       264240 Dec 16  2023 usr/lib64/libcrypt.so.1.1.0
+lrwxrwxrwx   1 root     root           20 Dec 28  2023 usr/lib64/libcrypto.so.1.1 -> libcrypto.so.1.1.1wa
+-rwxr-xr-x   1 root     root      2832848 Dec 28  2023 usr/lib64/libcrypto.so.1.1.1wa
+lrwxrwxrwx   1 root     root           13 Dec 28  2023 usr/lib64/libe2p.so.2 -> libe2p.so.2.3
+-rwxr-xr-x   1 root     root        69336 Dec 28  2023 usr/lib64/libe2p.so.2.3
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/lib64/libext2fs.so.2 -> libext2fs.so.2.4
+-rwxr-xr-x   1 root     root       462952 Dec 28  2023 usr/lib64/libext2fs.so.2.4
+lrwxrwxrwx   1 root     root           15 Dec 28  2023 usr/lib64/libffi.so.8 -> libffi.so.8.1.0
+-rwxr-xr-x   1 root     root        67688 Dec 28  2023 usr/lib64/libffi.so.8.1.0
+-rwxr-xr-x   1 root     root       133328 Dec 28  2023 usr/lib64/libgcc_s-10.3.1.so.1
+lrwxrwxrwx   1 root     root           32 Dec 28  2023 usr/lib64/libgcc_s.so.1 -> ../../lib64/libgcc_s-10.3.1.so.1
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/lib64/libgcrypt.so.20 -> libgcrypt.so.20.4.2
+-rwxr-xr-x   1 root     root      1000672 Dec 28  2023 usr/lib64/libgcrypt.so.20.4.2
+lrwxrwxrwx   1 root     root           22 Dec 28  2023 usr/lib64/libgpg-error.so.0 -> libgpg-error.so.0.33.1
+-rwxr-xr-x   1 root     root       198768 Dec 28  2023 usr/lib64/libgpg-error.so.0.33.1
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/lib64/libkmod.so.2 -> libkmod.so.2.3.7
+-rwxr-xr-x   1 root     root       133208 Dec 28  2023 usr/lib64/libkmod.so.2.3.7
+lrwxrwxrwx   1 root     root           15 Dec 28  2023 usr/lib64/liblz4.so.1 -> liblz4.so.1.9.3
+-rwxr-xr-x   1 root     root       133088 Dec 28  2023 usr/lib64/liblz4.so.1.9.3
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/lib64/liblzma.so.5 -> liblzma.so.5.2.5
+-rwxr-xr-x   1 root     root       198704 Dec 28  2023 usr/lib64/liblzma.so.5.2.5
+-rwxr-xr-x   1 root     root       591984 Dec 28  2023 usr/lib64/libm.so.6
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libmount.so.1 -> libmount.so.1.1.0
+-rwxr-xr-x   1 root     root       461528 Dec 28  2023 usr/lib64/libmount.so.1.1.0
+-rwxr-xr-x   1 root     root        68096 Dec 28  2023 usr/lib64/libnss_compat.so.2
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib64/libnss_dns.so.2
+-rwxr-xr-x   1 root     root        67632 Dec 28  2023 usr/lib64/libnss_files.so.2
+-rwxr-xr-x   1 root     root       133512 Dec 28  2023 usr/lib64/libnss_myhostname.so.2
+-rwxr-xr-x   1 root     root       330392 Dec 28  2023 usr/lib64/libnss_systemd.so.2
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/lib64/libp11-kit.so.0 -> libp11-kit.so.0.3.0
+-rwxr-xr-x   1 root     root      1351392 Dec 28  2023 usr/lib64/libp11-kit.so.0.3.0
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/lib64/libpam.so.0 -> libpam.so.0.85.1
+-rwxr-xr-x   1 root     root        67640 Dec 16  2023 usr/lib64/libpam.so.0.85.1
+lrwxrwxrwx   1 root     root           20 Dec 28  2023 usr/lib64/libpcre2-8.so.0 -> libpcre2-8.so.0.10.4
+-rwxr-xr-x   1 root     root       592208 Dec 28  2023 usr/lib64/libpcre2-8.so.0.10.4
+lrwxrwxrwx   1 root     root           17 Dec 28  2023 usr/lib64/libproc2.so.0 -> libproc2.so.0.0.1
+-rwxr-xr-x   1 root     root       199240 Dec 28  2023 usr/lib64/libproc2.so.0.0.1
+-rwxr-xr-x   1 root     root        67912 Dec 28  2023 usr/lib64/libresolv.so.2
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/lib64/libseccomp.so.2 -> libseccomp.so.2.5.3
+-rwxr-xr-x   1 root     root       133152 Dec 28  2023 usr/lib64/libseccomp.so.2.5.3
+-rwxr-xr-x   1 root     root       198928 Dec 28  2023 usr/lib64/libselinux.so.1
+lrwxrwxrwx   1 root     root           21 Dec 28  2023 usr/lib64/libsmartcols.so.1 -> libsmartcols.so.1.1.0
+-rwxr-xr-x   1 root     root       264360 Dec 28  2023 usr/lib64/libsmartcols.so.1.1.0
+lrwxrwxrwx   1 root     root           20 Dec 28  2023 usr/lib64/libsystemd.so.0 -> libsystemd.so.0.32.0
+-rwxr-xr-x   1 root     root       857792 Dec 28  2023 usr/lib64/libsystemd.so.0.32.0
+lrwxrwxrwx   1 root     root           15 Dec 28  2023 usr/lib64/libtinfo.so.6 -> libtinfo.so.6.3
+-rwxr-xr-x   1 root     root       199776 Dec 28  2023 usr/lib64/libtinfo.so.6.3
+lrwxrwxrwx   1 root     root           28 Dec 28  2023 usr/lib64/libudev.so.1 -> ../../lib64/libudev.so.1.7.2
+-rwxr-xr-x   1 root     root       199136 Dec 28  2023 usr/lib64/libudev.so.1.7.2
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/lib64/libuuid.so.1 -> libuuid.so.1.3.0
+-rwxr-xr-x   1 root     root        67696 Dec 28  2023 usr/lib64/libuuid.so.1.3.0
+lrwxrwxrwx   1 root     root           14 Dec 28  2023 usr/lib64/libz.so.1 -> libz.so.1.2.11
+-rwxr-xr-x   1 root     root       133168 Dec 16  2023 usr/lib64/libz.so.1.2.11
+drwxr-xr-x   2 root     root            0 Dec 28  2023 usr/sbin
+-rwxr-xr-x   1 root     root       133272 Dec 28  2023 usr/sbin/blkid
+-rwxr-xr-x   1 root     root        67920 Dec 28  2023 usr/sbin/chroot
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/depmod -> ../bin/kmod
+-rwxr-xr-x   4 root     root            0 Dec 28  2023 usr/sbin/e2fsck
+-rwxr-xr-x   1 root     root        67736 Dec 28  2023 usr/sbin/fsck
+-rwxr-xr-x   1 root     root        67768 Dec 28  2023 usr/sbin/fsck.cramfs
+-rwxr-xr-x   4 root     root            0 Dec 28  2023 usr/sbin/fsck.ext2
+-rwxr-xr-x   4 root     root            0 Dec 28  2023 usr/sbin/fsck.ext3
+-rwxr-xr-x   4 root     root       347576 Dec 28  2023 usr/sbin/fsck.ext4
+-rwxr-xr-x   1 root     root       133248 Dec 28  2023 usr/sbin/fsck.fat
+-rwxr-xr-x   1 root     root       133272 Dec 28  2023 usr/sbin/fsck.minix
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/sbin/fsck.msdos -> ../../sbin/fsck.fat
+lrwxrwxrwx   1 root     root           19 Dec 28  2023 usr/sbin/fsck.vfat -> ../../sbin/fsck.fat
+lrwxrwxrwx   1 root     root           22 Dec 28  2023 usr/sbin/init -> ../lib/systemd/systemd
+-rwxr-xr-x   1 root     root         1341 May 27  2021 usr/sbin/initqueue
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/insmod -> ../bin/kmod
+-rwxr-xr-x   1 root     root          195 May 27  2021 usr/sbin/insmodpost.sh
+-rwxr-xr-x   1 root     root          528 May 27  2021 usr/sbin/loginit
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/lsmod -> ../bin/kmod
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/modinfo -> ../bin/kmod
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/modprobe -> ../bin/kmod
+-rwxr-xr-x   1 root     root        67704 Dec 28  2023 usr/sbin/nologin
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/sbin/poweroff -> ../bin/systemctl
+-rwxr-xr-x   1 root     root         1450 May 27  2021 usr/sbin/rdsosreport
+lrwxrwxrwx   1 root     root           16 Dec 28  2023 usr/sbin/reboot -> ../bin/systemctl
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 usr/sbin/rmmod -> ../bin/kmod
+-rwxr-xr-x   1 root     root        67712 Dec 28  2023 usr/sbin/sulogin
+-rwxr-xr-x   1 root     root        67704 Dec 28  2023 usr/sbin/swapoff
+lrwxrwxrwx   1 root     root           14 Dec 28  2023 usr/sbin/udevadm -> ../bin/udevadm
+drwxr-xr-x   3 root     root            0 Dec 28  2023 var
+lrwxrwxrwx   1 root     root           11 Dec 28  2023 var/lock -> ../run/lock
+lrwxrwxrwx   1 root     root            6 Dec 28  2023 var/run -> ../run
+drwxr-xr-x   2 root     root            0 Dec 28  2023 var/tmp
+========================================================================
