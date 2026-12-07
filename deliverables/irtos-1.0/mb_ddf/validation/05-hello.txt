@@ -1,0 +1,25 @@
+$ chmod +x /data/hello_mbddf && cd /tmp && (/data/hello_mbddf sub > /tmp/hello-sub.txt 2>&1 &) && sleep 3 && /data/hello_mbddf pub 5 && MB_DDF_CRC32=table /data/hello_mbddf pub 3 && sleep 3 && pkill -x hello_mbddf; sleep 1; cat /tmp/hello-sub.txt; ls -l /dev/shm; rm -f /dev/shm/MB_DDF_V2_SHM /dev/shm/sem.MB_DDF_V2_SHM_sem /tmp/_MB_DDF_V2_SHM.init.lock
+1970-01-01 00:03:04.677 [[32mINFO[0m] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:05.118 [[32mINFO[0m] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:05.121 [[32mINFO[0m] [set_publisher:614] set_publisher 493337015063630848 hello_mbddf
+1970-01-01 00:03:05.799 [[32mINFO[0m] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:05.925 [[32mINFO[0m] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:05.928 [[32mINFO[0m] [set_publisher:614] set_publisher 4646399487638261971 hello_mbddf
+1970-01-01 00:03:01.601 [[32mINFO[0m] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:04.202 [[32mINFO[0m] [zero_initialize_if_needed:139] Shared memory segment "/MB_DDF_V2_SHM" zero initialized
+1970-01-01 00:03:04.285 [[32mINFO[0m] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:04.287 [[32mINFO[0m] [register_topic:172] Registered topic: hello://world with ID: 1 at offset: 16448 (aligned size: 1048576)
+waiting on topic hello://world, Ctrl+C to quit
+received: hello 0
+received: hello 1
+received: hello 2
+received: hello 3
+received: hello 4
+received: hello 0
+received: hello 1
+received: hello 2
+total 131076
+-rw-r--r-- 1 root root 134217728 Jan  1 00:03 MB_DDF_V2_SHM
+-rw-r--r-- 1 root root        32 Jan  1 00:03 sem.MB_DDF_V2_SHM_sem
+
+[exit 0, 13 s]

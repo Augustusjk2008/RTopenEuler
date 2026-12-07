@@ -1,0 +1,40 @@
+$ cd /tmp && /data/mb_ddf-1.1.0-rk1-aarch64/tests/run_tests.sh --perf --quick --crc table --deep-sleep-pass never latency throughput
+MB_DDF test suite, 1970-01-01 00:02:34
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC
+  CPUs     4, user root
+  /dev/shm 986 MiB free (the tests need at least 140 MiB)
+
+MB_DDF performance test (quick)
+  library    /data/mb_ddf-1.1.0-rk1-aarch64/lib/libMB_DDF.so.1.1.0
+  CPUs       1,2,3 (of 4 online)
+  priority   SCHED_FIFO 80 for the measuring threads
+  ring       4096 KiB per topic
+  checksum   CRC-32 with the lookup table
+  deep sleep no deep-sleep states on these CPUs
+
+[latency] round trip ping -> pong between two processes, CPU 1 <-> CPU 2, 2000 samples per size
+  read mode                     bytes      min      p50      p90      p99    p99.9      max   deep
+  blocking (SCHED_FIFO 80)         64     40.7    177.9    236.6    325.1    376.7   1212.1      -
+  blocking (SCHED_FIFO 80)       1024    114.4    213.4    292.6    370.5    417.0    593.1      -
+  blocking (SCHED_FIFO 80)      16384    423.8    622.2    733.6    947.8   1069.2   3622.9      -
+  polling (SCHED_OTHER)            64      9.5      9.7     11.8     96.2    134.8    212.5      -
+  polling (SCHED_OTHER)          1024     26.0     37.5     71.5    140.0    185.6    284.2      -
+  polling (SCHED_OTHER)         16384    332.1    411.8    480.0    613.4    688.0    714.5      -
+  microseconds; round trip = two one-way deliveries. "deep" = deep-sleep entries of CPUs 1 and 2
+  during the measurement (no deep-sleep states on these CPUs)
+
+[throughput] publisher on CPU 1 as fast as possible for 1 s, reader process on CPU 2 (blocking reads)
+   bytes    publish/s       MB/s       read/s     read %       lost
+      64       369915       23.7       369915     100.0%          0
+    1024        95964       98.3        95964     100.0%          0
+   16384         9589      157.1         4003      41.7%       5593
+   65536         2249      147.4         2249     100.0%          0
+  MB/s = 10^6 bytes of payload per second. MB_DDF never blocks a publisher: a reader that falls more
+  than one ring behind loses the oldest messages ("lost"), as designed.
+
+RESULT performance: 2 tests run, 0 failed
+
+SUMMARY functional: skipped, performance: PASS   (log: /tmp/mbddf-test-19700101-000234.log)
+
+[exit 0, 15 s]

@@ -1,0 +1,18 @@
+alias	node	compatible	dma-names	dmas-hex
+serial0	/serial@fd890000	rockchip,rk3588-uart snps,dw-apb-uart	absent	5b 6 5b 7
+serial1	/serial@feb40000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	5b 8 5b 9
+serial2	/serial@feb50000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	5b a 5b b
+serial3	/serial@feb60000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	5b c 5b d
+serial4	/serial@feb70000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cb 9 cb a
+serial5	/serial@feb80000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cb b cb c
+serial6	/serial@feb90000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cb d cb e
+serial7	/serial@feba0000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cc 7 cc 8
+serial8	/serial@febb0000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cc 9 cc a
+serial9	/serial@febc0000	rockchip,rk3588-uart snps,dw-apb-uart	tx rx	cc b cc c
+spi0	/spi@feb00000	rockchip,rk3066-spi	tx rx	5b e 5b f
+spi1	/spi@feb10000	rockchip,rk3066-spi	tx rx	5b 10 5b 11
+spi2	/spi@feb20000	rockchip,rk3066-spi	tx rx	cb f cb 10
+i2c2	/i2c@feaa0000	rockchip,rk3588-i2c rockchip,rk3399-i2c	absent	absent
+i2c3	/i2c@feab0000	rockchip,rk3588-i2c rockchip,rk3399-i2c	absent	absent
+i2c4	/i2c@feac0000	rockchip,rk3588-i2c rockchip,rk3399-i2c	absent	absent
+i2c6	/i2c@fec80000	rockchip,rk3588-i2c rockchip,rk3399-i2c	absent	absent

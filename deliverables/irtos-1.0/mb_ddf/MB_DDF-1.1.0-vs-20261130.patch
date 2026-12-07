@@ -1,0 +1,315 @@
+diff -ruN a/MB_DDF/DDS/Crc32.cpp b/MB_DDF/DDS/Crc32.cpp
+--- a/MB_DDF/DDS/Crc32.cpp	1970-01-01 12:00:00.000000000 +1200
++++ b/MB_DDF/DDS/Crc32.cpp	2026-12-07 20:14:19.733466867 +1300
+@@ -0,0 +1,162 @@
++/**
++ * @file Crc32.cpp
++ * @brief 反向 CRC-32 的指令实现与实现选择，见 Crc32.h
++ * @date 2026-12-07
++ */
++
++#include "MB_DDF/DDS/Crc32.h"
++#include "MB_DDF/DDS/Message.h"
++#include "MB_DDF/Debug/Logger.h"
++
++#include <atomic>
++#include <cstdlib>
++#include <cstring>
++#include <string_view>
++
++#if defined(__aarch64__)
++#include <arm_acle.h>
++#include <sys/auxv.h>
++#ifndef HWCAP_CRC32
++#define HWCAP_CRC32 (1UL << 7)
++#endif
++#endif
++
++namespace MB_DDF {
++namespace DDS {
++
++namespace {
++
++#if defined(__aarch64__)
++// CRC32B/H/W/X 指令按 IEEE 802.3 多项式累加（反向多项式 0xEDB88320），与查表实现逐位相同。
++// 只有这个函数按 +crc 编译，库的其余部分仍是通用 ARMv8-A 代码；调用前已确认 CPU 支持。
++__attribute__((target("+crc")))
++uint32_t crc32_update_hardware(uint32_t crc, const uint8_t* p, size_t n) noexcept {
++    while (n > 0 && (reinterpret_cast<uintptr_t>(p) & 7U) != 0) {
++        crc = __crc32b(crc, *p++);
++        --n;
++    }
++    while (n >= 32) {
++        uint64_t a, b, c, d;
++        std::memcpy(&a, p, 8);
++        std::memcpy(&b, p + 8, 8);
++        std::memcpy(&c, p + 16, 8);
++        std::memcpy(&d, p + 24, 8);
++        crc = __crc32d(crc, a);
++        crc = __crc32d(crc, b);
++        crc = __crc32d(crc, c);
++        crc = __crc32d(crc, d);
++        p += 32;
++        n -= 32;
++    }
++    while (n >= 8) {
++        uint64_t v;
++        std::memcpy(&v, p, 8);
++        crc = __crc32d(crc, v);
++        p += 8;
++        n -= 8;
++    }
++    if (n >= 4) {
++        uint32_t v;
++        std::memcpy(&v, p, 4);
++        crc = __crc32w(crc, v);
++        p += 4;
++        n -= 4;
++    }
++    if (n >= 2) {
++        uint16_t v;
++        std::memcpy(&v, p, 2);
++        crc = __crc32h(crc, v);
++        p += 2;
++        n -= 2;
++    }
++    if (n > 0) {
++        crc = __crc32b(crc, *p);
++    }
++    return crc;
++}
++#endif
++
++bool detect_hardware() noexcept {
++#if defined(__aarch64__)
++    return (getauxval(AT_HWCAP) & HWCAP_CRC32) != 0;
++#else
++    return false;
++#endif
++}
++
++Crc32Implementation default_implementation() {
++    const bool hardware = crc32_hardware_available();
++    const char* env = std::getenv("MB_DDF_CRC32");
++    if (env != nullptr && *env != '\0') {
++        const std::string_view value(env);
++        if (value == "table") {
++            return Crc32Implementation::Table;
++        }
++        if (value == "hardware") {
++            if (!hardware) {
++                LOG_WARN << "MB_DDF_CRC32=hardware but this CPU has no CRC32 instructions, using the table";
++            }
++        } else {
++            LOG_WARN << "MB_DDF_CRC32 ignored (expected hardware or table): " << value;
++        }
++    }
++    return hardware ? Crc32Implementation::Hardware : Crc32Implementation::Table;
++}
++
++// -1：尚未确定；否则为 Crc32Implementation 的取值。
++std::atomic<int> g_implementation{-1};
++
++} // namespace
++
++bool crc32_hardware_available() noexcept {
++    static const bool available = detect_hardware();
++    return available;
++}
++
++Crc32Implementation crc32_implementation() noexcept {
++    int value = g_implementation.load(std::memory_order_acquire);
++    if (value < 0) {
++        int expected = -1;
++        int chosen = static_cast<int>(Crc32Implementation::Table);
++        try {
++            chosen = static_cast<int>(default_implementation());
++        } catch (...) {
++        }
++        // set_crc32_implementation() 若已先设置，则保留它的选择。
++        g_implementation.compare_exchange_strong(expected, chosen, std::memory_order_acq_rel);
++        value = g_implementation.load(std::memory_order_acquire);
++    }
++    return static_cast<Crc32Implementation>(value);
++}
++
++bool set_crc32_implementation(Crc32Implementation implementation) noexcept {
++    if (implementation == Crc32Implementation::Hardware && !crc32_hardware_available()) {
++        return false;
++    }
++    g_implementation.store(static_cast<int>(implementation), std::memory_order_release);
++    return true;
++}
++
++const char* crc32_implementation_name(Crc32Implementation implementation) noexcept {
++    return implementation == Crc32Implementation::Hardware ? "hardware" : "table";
++}
++
++uint32_t crc32_reflected_with(Crc32Implementation implementation, const void* data, size_t size) noexcept {
++    if (data == nullptr || size == 0) {
++        return 0;
++    }
++#if defined(__aarch64__)
++    if (implementation == Crc32Implementation::Hardware && crc32_hardware_available()) {
++        return ~crc32_update_hardware(0xFFFFFFFFU, static_cast<const uint8_t*>(data), size);
++    }
++#endif
++    (void)implementation;
++    return MessageHeader::calculate_crc32_reflected_table(data, size);
++}
++
++uint32_t crc32_reflected(const void* data, size_t size) noexcept {
++    return crc32_reflected_with(crc32_implementation(), data, size);
++}
++
++} // namespace DDS
++} // namespace MB_DDF
+diff -ruN a/MB_DDF/DDS/Crc32.h b/MB_DDF/DDS/Crc32.h
+--- a/MB_DDF/DDS/Crc32.h	1970-01-01 12:00:00.000000000 +1200
++++ b/MB_DDF/DDS/Crc32.h	2026-12-07 20:10:30.939583894 +1300
+@@ -0,0 +1,50 @@
++/**
++ * @file Crc32.h
++ * @brief 消息校验和使用的 CRC-32 的实现选择
++ * @date 2026-12-07
++ *
++ * 消息校验和是标准反向 CRC-32（IEEE 802.3，多项式 0xEDB88320，初值 0xFFFFFFFF，结果取反）。
++ * 默认使用 ARMv8 的 CRC32 指令（RK3588 的 A55、A76 均支持），比原来的逐字节查表快一个数量级以上；
++ * 原来的查表实现保留为可选方式。两种实现的结果逐位相同，消息格式不变，
++ * 使用不同实现的进程可以共用同一段共享内存、互相校验对方的消息。
++ *
++ * 选择方式（整个进程生效）：
++ *  - 默认：CPU 支持时用指令，否则用查表；
++ *  - 环境变量 MB_DDF_CRC32=table（或 hardware）：在进程第一次计算校验和时读取；
++ *  - 程序中调用 set_crc32_implementation()。
++ */
++
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++
++namespace MB_DDF {
++namespace DDS {
++
++/// 反向 CRC-32 的实现方式。
++enum class Crc32Implementation : uint8_t {
++    Hardware = 0,  ///< ARMv8 CRC32 指令（CPU 支持时的默认方式）
++    Table = 1,     ///< 原来的逐字节查表实现（可选方式）
++};
++
++/// 当前 CPU 是否提供 CRC32 指令（AArch64 且内核报告 HWCAP_CRC32）。
++bool crc32_hardware_available() noexcept;
++
++/// 当前进程使用的实现。第一次调用时按环境变量 MB_DDF_CRC32 与 CPU 能力确定。
++Crc32Implementation crc32_implementation() noexcept;
++
++/// 切换当前进程使用的实现。请求 Hardware 而 CPU 不支持时返回 false，实现保持不变。
++bool set_crc32_implementation(Crc32Implementation implementation) noexcept;
++
++/// 实现的名称："hardware" 或 "table"。
++const char* crc32_implementation_name(Crc32Implementation implementation) noexcept;
++
++/// 按当前实现计算反向 CRC-32。data 为空或 size 为 0 时返回 0，与原实现一致。
++uint32_t crc32_reflected(const void* data, size_t size) noexcept;
++
++/// 用指定实现计算，供测试与比对使用。CPU 不支持指令时 Hardware 退回查表。
++uint32_t crc32_reflected_with(Crc32Implementation implementation, const void* data, size_t size) noexcept;
++
++} // namespace DDS
++} // namespace MB_DDF
+diff -ruN a/MB_DDF/DDS/DDSCore.cpp b/MB_DDF/DDS/DDSCore.cpp
+--- a/MB_DDF/DDS/DDSCore.cpp	2026-11-30 04:53:03.816818214 +1300
++++ b/MB_DDF/DDS/DDSCore.cpp	2026-12-07 19:30:15.751594588 +1300
+@@ -12,6 +12,7 @@
+ #include "MB_DDF/DDS/BeforeVisibleContext.h"
+ #include "MB_DDF/Debug/Logger.h"
+ 
++#include <cstdlib>
+ #include <iostream>
+ #include <fstream>
+ #include <mutex>
+@@ -26,6 +27,28 @@
+ #define MB_DDF_SHARED_MEMORY_NAME "/MB_DDF_V2_SHM"
+ #endif
+ 
++namespace {
++
++// 共享内存名：默认为编译时的 MB_DDF_SHARED_MEMORY_NAME。环境变量 MB_DDF_SHM_NAME
++// 可在运行时换用另一段共享内存（形如 /NAME），信号量与初始化锁文件随之改名，
++// 测试程序借此与正在运行的应用互不干扰。名字不合法时忽略并沿用默认值。
++std::string shared_memory_name() {
++    const char* env = std::getenv("MB_DDF_SHM_NAME");
++    if (env == nullptr || *env == '\0') {
++        return MB_DDF_SHARED_MEMORY_NAME;
++    }
++    const std::string name(env);
++    const bool valid = name.size() >= 2 && name.size() <= 200 && name[0] == '/' &&
++                       name.find('/', 1) == std::string::npos;
++    if (!valid) {
++        LOG_WARN << "MB_DDF_SHM_NAME ignored (expected /NAME): " << name;
++        return MB_DDF_SHARED_MEMORY_NAME;
++    }
++    return name;
++}
++
++} // namespace
++
+ // 定义静态成员变量
+ const uint32_t DDSCore::VERSION;
+ 
+@@ -396,8 +419,9 @@
+         }
+         auto state = std::make_shared<RuntimeState>();
+ 
++        const std::string shm_name = shared_memory_name();
+         state->shm_manager = std::make_unique<SharedMemoryManager>(
+-            MB_DDF_SHARED_MEMORY_NAME, config->shared_memory_size);
++            shm_name, config->shared_memory_size);
+ 
+         if (!state->shm_manager || !state->shm_manager->get_address() ||
+             state->shm_manager->get_address() == MAP_FAILED ||
+@@ -431,7 +455,8 @@
+         state->active.store(true, std::memory_order_release);
+         runtime_state_ = std::move(state);
+ 
+-        LOG_INFO << "DDSCore initialized, config=" << path
++        LOG_INFO << "DDSCore initialized, shared memory=" << shm_name
++                 << ", config=" << path
+                  << ", shared memory bytes=" << config_.shared_memory_size
+                  << ", new Topic ring bytes=" << config_.default_topic_ring_size;
+         return true;
+diff -ruN a/MB_DDF/DDS/Message.h b/MB_DDF/DDS/Message.h
+--- a/MB_DDF/DDS/Message.h	2026-11-30 07:13:28.712675234 +1300
++++ b/MB_DDF/DDS/Message.h	2026-12-07 20:10:30.939764214 +1300
+@@ -10,6 +10,8 @@
+ 
+ #pragma once
+ 
++#include "MB_DDF/DDS/Crc32.h"
++
+ #include <array>
+ #include <cstdint>
+ #include <chrono>
+@@ -119,8 +121,21 @@
+     
+     /**
+      * @brief 计算反向CRC32（标准算法）
++     *
++     * 默认使用 ARMv8 CRC32 指令；原来的查表实现保留为可选方式，见 Crc32.h。
++     * 两种实现结果逐位相同。
+      */
+     static uint32_t calculate_crc32_reflected(const void* data, size_t size) {
++        return crc32_reflected(data, size);
++    }
++
++    /**
++     * @brief 计算反向CRC32：原来的逐字节查表实现（可选方式）
++     *
++     * 环境变量 MB_DDF_CRC32=table 或 set_crc32_implementation(Crc32Implementation::Table)
++     * 时由 calculate_crc32_reflected() 使用。
++     */
++    static uint32_t calculate_crc32_reflected_table(const void* data, size_t size) {
+         if (!data || size == 0) return 0;
+         
+         initialize_crc32_tables();

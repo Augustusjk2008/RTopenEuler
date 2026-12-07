@@ -36,6 +36,10 @@
 /deliverables/*/*/bench/spidev_test
 /deliverables/*/*/rootfs/bench-tools/cyclictest
 /deliverables/*/*/rootfs/bench-tools/*.debug
+# The same kinds of files in the 1.0 baseline (hard links to the batch files above).
+/deliverables/irtos-1.0/sources/*.tar.zst
+/deliverables/irtos-1.0/sources/*.deb
+/deliverables/irtos-1.0/kernel/artifacts/Image
 
 # Kernel and tool-generated files.
 *.o

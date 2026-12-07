@@ -1,0 +1,7 @@
+# Kernel outputs compared with 20261207-0250 (kernel of 20261206-2344, tmp/rk1-20261206-2254)
+Image	c6ecd43b53365e3af76ad7016ec9b2134cf1020a9bb0ec9b5aa22e2f5190a884	identical
+config	bbeca31d1d25af6d10a22967751d583316ce5c372b88c646009f0409e6e5d0f3	identical
+System.map	0a150c6a51564499ca2e6e832bcca608d89a73b40a87cfeec054bed4d5f6c2f6	identical
+Module.symvers	03df095034cb29595b5c769324e49f9afaea391679a36a9c2570367c64800586	identical
+dtb	3f1fbbea7c56508ca116402ccc464dad9e505e71f1e097655ee78c150d26a6fb	changed
+modules	22 files	22 identical

@@ -1,0 +1,773 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * RK3588 EVB7 openEuler board description.
+ *
+ * The SoC files below are the copies already shipped by this 5.10 kernel.
+ * EVB7 board data is kept here so the generic RK3588 description is not
+ * replaced by the newer vendor archive.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3588.dtsi"
+#include "rk3588-rk806-single.dtsi"
+
+/ {
+	vcc12v_dcin: vcc12v-dcin {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc12v_dcin";
+		regulator-min-microvolt = <12000000>;
+		regulator-max-microvolt = <12000000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	vcc5v0_sys: vcc5v0-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_sys";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc12v_dcin>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	vcc_1v1_nldo_s3: vcc-1v1-nldo-s3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v1_nldo_s3";
+		regulator-min-microvolt = <1100000>;
+		regulator-max-microvolt = <1100000>;
+		vin-supply = <&vcc5v0_sys>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	vcc_3v3_sd_s0: vcc-3v3-sd-s0 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3_sd_s0";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc_mipicsi0: vcc-mipicsi0-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_mipicsi0";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vcc_1v8_s0>;
+		status = "disabled";
+	};
+
+	vcc_mipidphy0: vcc-mipidphy0-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_mipidphy0";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vcc_1v8_s0>;
+		status = "disabled";
+	};
+
+	/* HDMI TX0 audio endpoint used by the Linux DRM audio driver. */
+	hdmi0_sound: hdmi0-sound {
+		compatible = "rockchip,hdmi";
+		rockchip,mclk-fs = <128>;
+		rockchip,card-name = "rockchip-hdmi0";
+		rockchip,cpu = <&i2s5_8ch>;
+		rockchip,codec = <&hdmi0>;
+		rockchip,jack-det;
+		status = "disabled";
+	};
+
+	/* AP6398S is the board population; firmware files are supplied by the
+	 * board overlay and are intentionally not taken from the Firefly image. */
+	wireless_wlan: wireless-wlan {
+		compatible = "wlan-platdata";
+		wifi_chip_type = "ap6398s";
+		status = "disabled";
+	};
+
+	wireless_bluetooth: wireless-bluetooth {
+		compatible = "bluetooth-platdata";
+		status = "disabled";
+	};
+};
+
+/*
+ * Both RTL8211FI PHYs supply CLKOUT and strap address 1 on separate MDIO buses.
+ * RGMII needs about 2 ns of clock delay in each direction: the PHY adds it on
+ * receive (rgmii-rxid), the RK3588 delay line adds it on transmit (tx_delay).
+ * 0x43 is the vendor EVB7 value for GMAC1 and carried traffic on the RK1 board
+ * (2026-12-07). The vendor files do not enable GMAC0; it starts from 0x43 too.
+ */
+&gmac0 {
+	phy-mode = "rgmii-rxid";
+	clock_in_out = "input";
+	tx_delay = <0x43>;
+	phy-handle = <&rk1_phy0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&gmac0_miim &gmac0_tx_bus2 &gmac0_rx_bus2
+			     &gmac0_rgmii_clk &gmac0_rgmii_bus &gmac0_clkinout>;
+	status = "okay";
+};
+
+&gmac1 {
+	phy-mode = "rgmii-rxid";
+	clock_in_out = "input";
+	tx_delay = <0x43>;
+	phy-handle = <&rk1_phy1>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&gmac1_miim &gmac1_tx_bus2 &gmac1_rx_bus2
+			     &gmac1_rgmii_clk &gmac1_rgmii_bus &gmac1_clkinout>;
+	status = "okay";
+};
+
+&mdio0 {
+	rk1_phy0: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <1>;
+		reset-gpios = <&gpio3 RK_PC7 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <20000>;
+		reset-deassert-us = <100000>;
+	};
+};
+
+&mdio1 {
+	rk1_phy1: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <1>;
+		reset-gpios = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <20000>;
+		reset-deassert-us = <100000>;
+	};
+};
+
+/*
+ * RK1 routes UART0 M2 via the FPGA; it carries the data link on YF3.5/YF4.0.
+ * UART2 M0 (UART2_*_M0_DEBUG, header J56) is the Linux console.
+ */
+
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0m2_xfer>;
+	status = "okay";
+};
+
+&uart1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1m1_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart2m0_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart3m2_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart4m1_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart5m1_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart6m1_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart7 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart7m0_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart8 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart8m0_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+&uart9 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart9m2_xfer>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};
+
+/*
+ * IMUs are accessed from user space through spidev. spi-max-frequency is the
+ * requested 10 MHz, which is also spidev's default transfer speed. With the
+ * 200 MHz clk_spi, spi-rockchip divides by 20 and outputs exactly 10 MHz.
+ * The application sets the SPI mode and any slower per-transfer speed.
+ */
+&spi0 {
+	num-cs = <2>;
+	assigned-clocks = <&cru CLK_SPI0>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi0m2_pins &spi0m2_cs0 &spi0m2_cs1>;
+	status = "okay";
+
+	/* Main IMU ICM20602 */
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+&spi1 {
+	num-cs = <2>;
+	assigned-clocks = <&cru CLK_SPI1>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1m2_pins &spi1m2_cs0 &spi1m2_cs1>;
+	status = "okay";
+
+	/* Secondary IMU ICM42605 */
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+	};
+
+	/* Secondary IMU ICM42688 */
+	spidev@1 {
+		compatible = "rockchip,spidev";
+		reg = <1>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+/*
+ * CPU power rails, as on the board vendor's EVB7 v11 description: the big
+ * clusters run from RK8602 (0x42) and RK8603 (0x43) on I2C0 M2 (GPIO0_D1/D2,
+ * core board RK860-2/RK860-3), the little cluster from RK806 DCDC2. Without
+ * cpu-supply the Rockchip cpufreq driver cannot scale voltage, so every
+ * cluster stayed at the 816 MHz boot rate.
+ */
+&i2c0 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0m2_xfer>;
+
+	vdd_cpu_big0_s0: vdd_cpu_big0_mem_s0: rk8602@42 {
+		compatible = "rockchip,rk8602";
+		reg = <0x42>;
+		vin-supply = <&vcc5v0_sys>;
+		regulator-compatible = "rk860x-reg";
+		regulator-name = "vdd_cpu_big0_s0";
+		regulator-min-microvolt = <550000>;
+		regulator-max-microvolt = <1050000>;
+		regulator-ramp-delay = <2300>;
+		rockchip,suspend-voltage-selector = <1>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+
+	vdd_cpu_big1_s0: vdd_cpu_big1_mem_s0: rk8603@43 {
+		compatible = "rockchip,rk8603";
+		reg = <0x43>;
+		vin-supply = <&vcc5v0_sys>;
+		regulator-compatible = "rk860x-reg";
+		regulator-name = "vdd_cpu_big1_s0";
+		regulator-min-microvolt = <550000>;
+		regulator-max-microvolt = <1050000>;
+		regulator-ramp-delay = <2300>;
+		rockchip,suspend-voltage-selector = <1>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+};
+
+&cpu_l0 {
+	cpu-supply = <&vdd_cpu_lit_s0>;
+	mem-supply = <&vdd_cpu_lit_mem_s0>;
+};
+
+&cpu_b0 {
+	cpu-supply = <&vdd_cpu_big0_s0>;
+	mem-supply = <&vdd_cpu_big0_mem_s0>;
+};
+
+&cpu_b2 {
+	cpu-supply = <&vdd_cpu_big1_s0>;
+	mem-supply = <&vdd_cpu_big1_mem_s0>;
+};
+
+/*
+ * RK1 carries an RK3588J (OTP specification serial number 0x0a; ATF prints
+ * "spec: 0xa"). This 5.10 kernel cannot detect J parts, so the board
+ * description replaces the generic RK3588 operating points with the RK3588J
+ * points from the board vendor's rk3588s.dtsi (opp-j-*), limited to J normal
+ * mode as in the vendor's rk3588j.dtsi. Overdrive points (A55 above 1296 MHz,
+ * A76 above 1608 MHz) are left out on purpose: the vendor notes that long use
+ * in overdrive shortens the chip's life, especially when hot.
+ *
+ * Each point uses the highest voltage the vendor gives for any silicon grade,
+ * so no PVTM grading is needed. The grading step (which briefly runs the A55
+ * cores at 1416 MHz) and the supported-hw filter are removed. The DDR points
+ * use the RK3588J voltages as well. TSADC supplies the temperatures for
+ * thermal throttling and the 120 C hardware shutdown.
+ */
+&tsadc {
+	status = "okay";
+};
+
+&cluster0_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	rockchip,reboot-freq = <1296000>;
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+
+	/* Cortex-A55, RK3588J normal mode: 408-1296 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1296000000 {
+		opp-hz = /bits/ 64 <1296000000>;
+		opp-microvolt = <775000 775000 950000>,
+				<775000 775000 950000>;
+		clock-latency-ns = <40000>;
+	};
+};
+
+&cluster1_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	rockchip,reboot-freq = <1608000>;
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+	/delete-node/ opp-2016000000;
+	/delete-node/ opp-2208000000;
+	/delete-node/ opp-2256000000;
+	/delete-node/ opp-2304000000;
+	/delete-node/ opp-2352000000;
+	/delete-node/ opp-2400000000;
+
+	/* Cortex-A76 CPU4/5, RK3588J normal mode: 408-1608 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1416000000 {
+		opp-hz = /bits/ 64 <1416000000>;
+		opp-microvolt = <762500 762500 950000>,
+				<762500 762500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1608000000 {
+		opp-hz = /bits/ 64 <1608000000>;
+		opp-microvolt = <787500 787500 950000>,
+				<787500 787500 950000>;
+		clock-latency-ns = <40000>;
+	};
+};
+
+&cluster2_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	rockchip,reboot-freq = <1608000>;
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+	/delete-node/ opp-2016000000;
+	/delete-node/ opp-2208000000;
+	/delete-node/ opp-2256000000;
+	/delete-node/ opp-2304000000;
+	/delete-node/ opp-2352000000;
+	/delete-node/ opp-2400000000;
+
+	/* Cortex-A76 CPU6/7, RK3588J normal mode: 408-1608 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 950000>,
+				<750000 750000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1416000000 {
+		opp-hz = /bits/ 64 <1416000000>;
+		opp-microvolt = <762500 762500 950000>,
+				<762500 762500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1608000000 {
+		opp-hz = /bits/ 64 <1608000000>;
+		opp-microvolt = <787500 787500 950000>,
+				<787500 787500 950000>;
+		clock-latency-ns = <40000>;
+	};
+};
+
+&dmc_opp_table {
+	/delete-node/ opp-528000000;
+	/delete-node/ opp-1068000000;
+	/delete-node/ opp-1560000000;
+	/delete-node/ opp-2750000000;
+
+	/* DDR, RK3588J operating points */
+	opp-j-528000000 {
+		opp-hz = /bits/ 64 <528000000>;
+		opp-microvolt = <750000 750000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-1068000000 {
+		opp-hz = /bits/ 64 <1068000000>;
+		opp-microvolt = <750000 750000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-1560000000 {
+		opp-hz = /bits/ 64 <1560000000>;
+		opp-microvolt = <800000 800000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-2750000000 {
+		opp-hz = /bits/ 64 <2750000000>;
+		opp-microvolt = <875000 875000 875000>,
+				<750000 750000 750000>;
+	};
+};
+&i2c2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c2m3_xfer>;
+	status = "okay";
+};
+
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3m0_xfer>;
+	status = "okay";
+};
+
+&i2c4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4m4_xfer>;
+	status = "okay";
+};
+
+&i2c6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6m1_xfer>;
+	status = "okay";
+};
+
+/* GC41: CAN0 to the ESCs, CAN1 to the battery BMS, both via the FPGA. */
+&can0 {
+	assigned-clocks = <&cru CLK_CAN0>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&can0m0_pins>;
+	status = "okay";
+};
+
+/* Excel requires CAN1 M1; EVB7's source DTS selected M0. */
+&can1 {
+	assigned-clocks = <&cru CLK_CAN1>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&can1m1_pins>;
+	status = "okay";
+};
+
+&pwm0 { pinctrl-names = "default"; pinctrl-0 = <&pwm0m2_pins>; status = "disabled"; };
+&pwm1 { pinctrl-names = "default"; pinctrl-0 = <&pwm1m2_pins>; status = "disabled"; };
+&pwm2 { pinctrl-names = "default"; pinctrl-0 = <&pwm2m0_pins>; status = "disabled"; };
+&pwm4 { pinctrl-names = "default"; pinctrl-0 = <&pwm4m0_pins>; status = "disabled"; };
+&pwm5 { pinctrl-names = "default"; pinctrl-0 = <&pwm5m1_pins>; status = "disabled"; };
+&pwm6 { pinctrl-names = "default"; pinctrl-0 = <&pwm6m0_pins>; status = "disabled"; };
+
+&sdhci {
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	vmmc-supply = <&vcc_3v3_s3>;
+	vqmmc-supply = <&vcc_1v8_s3>;
+	cap-mmc-highspeed;
+	max-frequency = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_bus8 &emmc_clk &emmc_cmd &emmc_data_strobe
+			     &emmc_rstnout>;
+	status = "okay";
+};
+
+/* The removable SD socket is outside the RK1 eMMC boot configuration. */
+&sdmmc {
+	cd-gpios = <&gpio0 RK_PA4 GPIO_ACTIVE_LOW>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc_clk &sdmmc_cmd &sdmmc_det &sdmmc_bus4>;
+	vmmc-supply = <&vcc_3v3_sd_s0>;
+	status = "disabled";
+};
+
+&saradc {
+	status = "disabled";
+};
+
+/* UART4 TX, UART9 RX and SPI1 CS1 also occur in the vendor HDMI RX wiring. */
+&hdmi0 { status = "disabled"; };
+&hdmi0_in_vp0 { status = "disabled"; };
+&route_hdmi0 { status = "disabled"; };
+&hdptxphy_hdmi0 { status = "disabled"; };
+&hdmirx_ctrler { status = "disabled"; };
+
+&pcie30phy { status = "disabled"; };
+&pcie3x4 { status = "disabled"; };
+
+/*
+ * Excel USB0 / USB1: two SuperSpeed-capable controllers. USB0 stays dual-role
+ * for image upgrade plus the reserved peripheral. USB1 serves the lidar
+ * network adapter only, so it is fixed to host mode (the boards carry no
+ * Type-C port controller to switch roles).
+ */
+&u2phy0 { status = "okay"; };
+&u2phy0_otg { status = "okay"; };
+&usbdp_phy0 { status = "okay"; };
+&usbdp_phy0_u3 { status = "okay"; };
+&usbdrd3_0 { status = "okay"; };
+&usbdrd_dwc3_0 {
+	dr_mode = "otg";
+	maximum-speed = "super-speed";
+	extcon = <&u2phy0>;
+	status = "okay";
+};
+
+&u2phy1 { status = "okay"; };
+&u2phy1_otg { status = "okay"; };
+&usbdp_phy1 { status = "okay"; };
+&usbdp_phy1_u3 { status = "okay"; };
+&usbdrd3_1 { status = "okay"; };
+&usbdrd_dwc3_1 {
+	dr_mode = "host";
+	maximum-speed = "super-speed";
+	status = "okay";
+};
+
+/* Excel USB2 / USB3: self-powered CH397A U8 (NET2) and U9 (NET3). */
+&u2phy2 { status = "okay"; };
+&u2phy2_host { status = "okay"; };
+&u2phy3 { status = "okay"; };
+&u2phy3_host { status = "okay"; };
+&usb_host0_ehci { status = "okay"; };
+&usb_host0_ohci { status = "okay"; };
+&usb_host1_ehci { status = "okay"; };
+&usb_host1_ohci { status = "okay"; };
+
+/* CSI0: four-lane DPHY -> CSI host -> RKCIF path, with an IMX415
+ * endpoint.  The camera regulator/clock GPIOs remain disabled pending the
+ * EVB7 schematic and sensor population confirmation. */
+&csi2_dphy0 {
+	status = "disabled";
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		port@0 {
+			reg = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			evb7_csi0_in: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&evb7_imx415_out>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+		port@1 {
+			reg = <1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			evb7_csi0_out: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&evb7_mipi0_in>;
+			};
+		};
+	};
+};
+
+&csi2_dphy0_hw { status = "disabled"; };
+&mipi0_csi2 {
+	status = "disabled";
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		port@0 {
+			reg = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			evb7_mipi0_in: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&evb7_csi0_out>;
+			};
+		};
+		port@1 {
+			reg = <1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			evb7_mipi0_out: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&evb7_cif_in>;
+			};
+		};
+	};
+};
+
+&rkcif_mipi_lvds {
+	status = "disabled";
+	port {
+		evb7_cif_in: endpoint {
+			remote-endpoint = <&evb7_mipi0_out>;
+		};
+	};
+};
+
+&rkcif_mipi_lvds_sditf { status = "disabled"; };
+&rkcif_mmu { status = "disabled"; };
+&rkisp0 { status = "disabled"; };
+&rkisp0_vir0 { status = "disabled"; };
+&isp0_mmu { status = "disabled"; };
+
+
+&i2c3 {
+	evb7_imx415: camera@1a {
+		compatible = "sony,imx415";
+		reg = <0x1a>;
+		clocks = <&cru CLK_MIPI_CAMARAOUT_M3>;
+		clock-names = "xvclk";
+		pinctrl-names = "default";
+		pinctrl-0 = <&mipim0_camera3_clk>;
+		power-domains = <&power RK3588_PD_VI>;
+		avdd-supply = <&vcc_mipidphy0>;
+		status = "disabled";
+		port {
+			evb7_imx415_out: endpoint {
+				remote-endpoint = <&evb7_csi0_in>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};

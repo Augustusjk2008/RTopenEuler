@@ -1,0 +1,15 @@
+Build checks (build-rk1.sh, SDK rk1-sdk-20261128-0245 sdk2):
+checked libMB_DDF.so.1.1.0: GLIBC_2.34 GLIBCXX_3.4.26; needs: libstdc++.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_selftest: GLIBC_2.34 GLIBCXX_3.4.22; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_perf: GLIBC_2.34 GLIBCXX_3.4.21; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+
+CRC32 instructions in libMB_DDF.so.1.1.0 (objdump):
+      2 crc32b
+      1 crc32h
+      1 crc32w
+      5 crc32x
+
+Compiler warnings: 12, all GCC 12 false positives inside libstdc++ 10 std::function (library files Subscriber.cpp, SystemTimer.cpp, unchanged since 11-30); Crc32.cpp, tests and example compile without warnings.
+
+Consumer builds against the bundle: CMake find_package(MB_DDF) + MB_DDF_DIR: ok; plain $CXX -std=c++17 ... -lMB_DDF: ok
+Clean build from MB_DDF-1.1.0-src.tar.gz: ok (same checks)
