@@ -1,0 +1,83 @@
+$ cd /tmp && /data/mb_ddf-1.1.0-rk1-aarch64/tests/run_tests.sh --quick
+MB_DDF test suite, 1970-01-01 00:01:09
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC
+  CPUs     4, user root
+  /dev/shm 986 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.1.0-rk1-aarch64/lib/libMB_DDF.so.1.1.0
+  version  1.1.0
+  checksum CRC-32 with the CRC32 instructions
+[01] PASS  configuration file parsing                    5.3 ms
+[02] PASS  initialize and version                     1622.2 ms
+[03] PASS  in-order delivery, content check             14.7 ms
+[04] PASS  read latest message                           1.1 ms
+[05] PASS  short read buffer truncates                   0.6 ms
+[06] PASS  checksum on/off and mixed                     0.9 ms
+[07] PASS  blocking read: timeout and wake-up           89.7 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         2.2 ms
+[09] PASS  callback subscriber                         105.4 ms
+[10] PASS  observer and sequence numbers               105.8 ms
+[11] PASS  slow reader overtaken by writer              17.7 ms
+[12] PASS  size and name rules, topic list               8.4 ms
+[13] PASS  publisher in another process                426.9 ms
+[14] PASS  fan-out to 3 subscriber processes           400.6 ms
+[15] PASS  recovery: lock holder dies                  228.0 ms
+[16] PASS  recovery: publisher killed                  371.9 ms
+[17] PASS  shutdown and re-initialize                  104.7 ms
+[18] PASS  SystemTimer 10 ms period                    511.7 ms
+[19] PASS  CRC32 instructions match the table           62.0 ms
+[20] PASS  CRC32 implementations interoperate          213.1 ms
+RESULT functional: 20 passed, 0 failed
+
+MB_DDF performance test (quick)
+  library    /data/mb_ddf-1.1.0-rk1-aarch64/lib/libMB_DDF.so.1.1.0
+  CPUs       1,2,3 (of 4 online)
+  priority   SCHED_FIFO 80 for the measuring threads
+  ring       4096 KiB per topic
+  checksum   CRC-32 with the CRC32 instructions
+  deep sleep no deep-sleep states on these CPUs
+
+[crc32] checksum speed on CPU 1, one thread (MB/s = 10^6 bytes per second)
+   bytes instructions MB/s   ns/message       table MB/s   ns/message  speed-up
+      64              124        516.4              103        623.5      1.2x
+    1024              430       2382.2              207       4943.0      2.1x
+   16384              449      36452.9              243      67359.5      1.8x
+   65536              450     145523.0              212     308519.5      2.1x
+  messages use the CRC32 instructions; MB_DDF_CRC32=table selects the table
+
+[latency] round trip ping -> pong between two processes, CPU 1 <-> CPU 2, 2000 samples per size
+  read mode                     bytes      min      p50      p90      p99    p99.9      max   deep
+  blocking (SCHED_FIFO 80)         64     31.0    154.0    232.8    343.6    397.7    459.1      -
+  blocking (SCHED_FIFO 80)       1024     91.0    163.0    228.5    287.1    360.3    370.6      -
+  blocking (SCHED_FIFO 80)      16384    280.7    311.9    375.4    408.9    446.5    472.5      -
+  polling (SCHED_OTHER)            64     11.1     11.7     14.8    125.4    160.9    191.7      -
+  polling (SCHED_OTHER)          1024     15.0     27.6     65.7    134.2    177.8    301.3      -
+  polling (SCHED_OTHER)         16384    158.6    163.8    210.6    242.5    297.3    493.6      -
+  microseconds; round trip = two one-way deliveries. "deep" = deep-sleep entries of CPUs 1 and 2
+  during the measurement (no deep-sleep states on these CPUs)
+
+[throughput] publisher on CPU 1 as fast as possible for 1 s, reader process on CPU 2 (blocking reads)
+   bytes    publish/s       MB/s       read/s     read %       lost
+      64       406968       26.0       406968     100.0%          0
+    1024       221156      226.5         9836       4.4%     211347
+   16384        16467      269.8        16467     100.0%          0
+   65536         4596      301.2         4596     100.0%          0
+  MB/s = 10^6 bytes of payload per second. MB_DDF never blocks a publisher: a reader that falls more
+  than one ring behind loses the oldest messages ("lost"), as designed.
+
+[fanout] 1000 Hz, 256-byte messages for 1 s from CPU 1 to 2 subscriber processes, SCHED_FIFO 80
+  subscriber     received     lost      min      p50      p99    p99.9      max
+  #1 CPU 2           1000        0    107.2    196.0    454.3   2802.7   3639.5
+  #2 CPU 3           1000        0    111.2    179.6    455.3    737.6   1629.6
+  microseconds from just before publish() to the subscriber's blocking read returning.
+  Deep-sleep entries of CPUs 1,2,3 during the run: - (no deep-sleep states on these CPUs)
+
+[deep sleep] second run skipped: these CPUs have no deep-sleep states
+
+RESULT performance: 4 tests run, 0 failed
+
+SUMMARY functional: PASS, performance: PASS   (log: /tmp/mbddf-test-19700101-000108.log)
+
+[exit 0, 22 s]

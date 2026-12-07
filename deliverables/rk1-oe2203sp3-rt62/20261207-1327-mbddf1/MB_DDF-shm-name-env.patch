@@ -1,0 +1,61 @@
+diff -ruN a/MB_DDF/DDS/DDSCore.cpp b/MB_DDF/DDS/DDSCore.cpp
+--- a/MB_DDF/DDS/DDSCore.cpp	2026-11-30 04:53:03.816818214 +1300
++++ b/MB_DDF/DDS/DDSCore.cpp	2026-12-07 19:30:15.751594588 +1300
+@@ -12,6 +12,7 @@
+ #include "MB_DDF/DDS/BeforeVisibleContext.h"
+ #include "MB_DDF/Debug/Logger.h"
+ 
++#include <cstdlib>
+ #include <iostream>
+ #include <fstream>
+ #include <mutex>
+@@ -26,6 +27,28 @@
+ #define MB_DDF_SHARED_MEMORY_NAME "/MB_DDF_V2_SHM"
+ #endif
+ 
++namespace {
++
++// 共享内存名：默认为编译时的 MB_DDF_SHARED_MEMORY_NAME。环境变量 MB_DDF_SHM_NAME
++// 可在运行时换用另一段共享内存（形如 /NAME），信号量与初始化锁文件随之改名，
++// 测试程序借此与正在运行的应用互不干扰。名字不合法时忽略并沿用默认值。
++std::string shared_memory_name() {
++    const char* env = std::getenv("MB_DDF_SHM_NAME");
++    if (env == nullptr || *env == '\0') {
++        return MB_DDF_SHARED_MEMORY_NAME;
++    }
++    const std::string name(env);
++    const bool valid = name.size() >= 2 && name.size() <= 200 && name[0] == '/' &&
++                       name.find('/', 1) == std::string::npos;
++    if (!valid) {
++        LOG_WARN << "MB_DDF_SHM_NAME ignored (expected /NAME): " << name;
++        return MB_DDF_SHARED_MEMORY_NAME;
++    }
++    return name;
++}
++
++} // namespace
++
+ // 定义静态成员变量
+ const uint32_t DDSCore::VERSION;
+ 
+@@ -396,8 +419,9 @@
+         }
+         auto state = std::make_shared<RuntimeState>();
+ 
++        const std::string shm_name = shared_memory_name();
+         state->shm_manager = std::make_unique<SharedMemoryManager>(
+-            MB_DDF_SHARED_MEMORY_NAME, config->shared_memory_size);
++            shm_name, config->shared_memory_size);
+ 
+         if (!state->shm_manager || !state->shm_manager->get_address() ||
+             state->shm_manager->get_address() == MAP_FAILED ||
+@@ -431,7 +455,8 @@
+         state->active.store(true, std::memory_order_release);
+         runtime_state_ = std::move(state);
+ 
+-        LOG_INFO << "DDSCore initialized, config=" << path
++        LOG_INFO << "DDSCore initialized, shared memory=" << shm_name
++                 << ", config=" << path
+                  << ", shared memory bytes=" << config_.shared_memory_size
+                  << ", new Topic ring bytes=" << config_.default_topic_ring_size;
+         return true;

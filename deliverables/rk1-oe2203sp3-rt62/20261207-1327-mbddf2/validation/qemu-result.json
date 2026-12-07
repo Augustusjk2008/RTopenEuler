@@ -1,0 +1,20 @@
+{
+ "unpack": 0,
+ "quick": 0,
+ "full": 0,
+ "deep_sleep_pass": 0,
+ "deep_sleep_compared": true,
+ "table_func": 0,
+ "table_mode_seen": true,
+ "table_perf": 0,
+ "install": 0,
+ "installed_func": 0,
+ "installed_lib_used": true,
+ "hello": 0,
+ "hello_received": 5,
+ "hello_lines": 8,
+ "nonroot_func": 0,
+ "uninstall": 0,
+ "leftover_segments": false,
+ "kernel_faults": []
+}

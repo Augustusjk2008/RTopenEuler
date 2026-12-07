@@ -1,0 +1,10 @@
+$ cd /data/mb_ddf-1.0.0-rk1-aarch64 && ./install.sh && cat /etc/ld.so.conf.d/mb_ddf.conf && ls -l /usr/local/lib64/libMB_DDF*
+installed /usr/local/lib64/libMB_DDF.so.1.0.0
+	libMB_DDF.so.1 (libc6,AArch64) => /usr/local/lib64/libMB_DDF.so.1
+configuration: built-in defaults (128 MiB segment, 1 MiB per topic); see /etc/mb_ddf/dds.ini.example
+/usr/local/lib64
+lrwxrwxrwx 1 root root     14 Jan  1 00:01 /usr/local/lib64/libMB_DDF.so -> libMB_DDF.so.1
+lrwxrwxrwx 1 root root     18 Jan  1 00:01 /usr/local/lib64/libMB_DDF.so.1 -> libMB_DDF.so.1.0.0
+-rw-r--r-- 1 root root 526456 Jan  1 00:01 /usr/local/lib64/libMB_DDF.so.1.0.0
+
+[exit 0, 5 s]

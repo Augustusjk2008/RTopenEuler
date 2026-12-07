@@ -1,0 +1,23 @@
+Board run of the 1.1.0 bundle on RK1 (RK3588J, kernel 5.10.0-rk1-rt62), as reported on 2026-12-07.
+Board clock not set, so the dates read 1970.
+
+./tests/run_tests.sh
+  functional: 20 passed, 0 failed (CRC32 instructions)
+  [crc32] instructions vs table: 64 B 3042 vs 283 MB/s (10.8x); 1 KiB 11965 vs 252 (47.5x);
+          16 KiB 13730 vs 250 (54.9x); 64 KiB 13630 vs 250 (54.5x)
+  [latency] blocking RTT p50/p99/max us: 64 B 12.0/14.6/19.2; 1 KiB 12.5/16.0/19.5; 16 KiB 25.4/36.2/48.1 (deep 0)
+            polling RTT p50/p99/max us:  64 B 1.2/2.0/31.2;   1 KiB 2.0/2.3/30.6;   16 KiB 14.6/27.1/70.3
+  [throughput] 64 B 2,398,697/s 153.5 MB/s 100%; 1 KiB 1,234,015/s 1263.6 MB/s 100%;
+               16 KiB 244,553/s 4006.8 MB/s 100%; 64 KiB 106,710/s 6993.3 MB/s, read 4.4% (lost 204,091)
+  [fanout] 1 kHz 256 B, 3 subscribers: p50 63.9-66.5, p99 75.0-75.8, max 85.2 us, deep-sleep entries 7620
+  [deep sleep blocked] fanout p50 7.0-9.9, p99 9.0-12.8, max 23.6 us, deep 0;
+                       blocking RTT 64 B 13.1/15.5/23.3, 1 KiB 13.7/17.5/21.3, 16 KiB 25.1/32.7/37.3
+  SUMMARY functional: PASS, performance: PASS
+
+./tests/run_tests.sh --perf --crc table
+  [latency] blocking RTT p50: 64 B 12.8, 1 KiB 28.6, 16 KiB 361.1 (max 465.5, deep 10863);
+            with deep sleep blocked 16 KiB 285.0 (max 295.8, deep 0)
+  [throughput] 64 B 1,530,329/s 97.9 MB/s; 1 KiB 204,814/s 209.7 MB/s; 16 KiB 14,293/s 234.2 MB/s;
+               64 KiB 3,643/s 238.8 MB/s, all 100%
+  [fanout] p50 83.4-84.0, max 110.0 us (deep 8755); deep sleep blocked p50 9.0-10.5, max 33.0 us
+  SUMMARY performance: PASS

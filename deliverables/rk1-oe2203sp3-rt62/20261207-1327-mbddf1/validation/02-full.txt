@@ -1,0 +1,66 @@
+$ cd /tmp && /data/mb_ddf-1.0.0-rk1-aarch64/tests/run_tests.sh
+MB_DDF test suite, 1970-01-01 00:01:08
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC
+  CPUs     4, user root
+  /dev/shm 986 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.0.0-rk1-aarch64/lib/libMB_DDF.so.1.0.0
+  version  1.0.0
+[01] PASS  configuration file parsing                    4.1 ms
+[02] PASS  initialize and version                     1227.6 ms
+[03] PASS  in-order delivery, content check             10.4 ms
+[04] PASS  read latest message                           0.7 ms
+[05] PASS  short read buffer truncates                   0.4 ms
+[06] PASS  checksum on/off and mixed                     0.8 ms
+[07] PASS  blocking read: timeout and wake-up           89.5 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         1.3 ms
+[09] PASS  callback subscriber                         106.7 ms
+[10] PASS  observer and sequence numbers               105.1 ms
+[11] PASS  slow reader overtaken by writer              27.0 ms
+[12] PASS  size and name rules, topic list              10.0 ms
+[13] PASS  publisher in another process                340.0 ms
+[14] PASS  fan-out to 3 subscriber processes           406.4 ms
+[15] PASS  recovery: lock holder dies                  181.7 ms
+[16] PASS  recovery: publisher killed                  354.4 ms
+[17] PASS  shutdown and re-initialize                  122.5 ms
+[18] PASS  SystemTimer 10 ms period                    510.4 ms
+RESULT functional: 18 passed, 0 failed
+
+MB_DDF performance test
+  library  /data/mb_ddf-1.0.0-rk1-aarch64/lib/libMB_DDF.so.1.0.0
+  CPUs     1,2,3 (of 4 online)
+  priority SCHED_FIFO 80 for the measuring threads
+  ring     4096 KiB per topic
+
+[latency] round trip ping -> pong between two processes, CPU 1 <-> CPU 2, 10000 samples per size
+  read mode                     bytes      min      p50      p90      p99    p99.9      max
+  blocking (SCHED_FIFO 80)         64     26.6    140.5    185.1    251.1    291.5    332.4
+  blocking (SCHED_FIFO 80)       1024    102.2    164.9    232.4    305.6    375.7    401.0
+  blocking (SCHED_FIFO 80)      16384    418.8    569.3    797.5   1307.2   2006.9   5444.5
+  polling (SCHED_OTHER)            64      5.9      7.6      9.4     75.3    139.7    342.6
+  polling (SCHED_OTHER)          1024     23.3     33.6     56.8    149.1    366.0    911.7
+  polling (SCHED_OTHER)         16384    294.0    432.3    535.1    729.0   1065.9   2202.9
+  microseconds, round trip = two one-way deliveries; one-way latency is about half
+
+[throughput] publisher on CPU 1 as fast as possible for 2 s, reader process on CPU 2 (blocking reads)
+   bytes    publish/s       MB/s       read/s     read %       lost
+      64       258794       16.6       258794     100.0%          0
+    1024        85959       88.0        85959     100.0%          0
+   16384         8237      135.0         8237     100.0%          0
+   65536         2038      133.6         2038     100.0%          0
+  MB/s = 10^6 bytes of payload per second. MB_DDF never blocks a publisher: a reader that falls more
+  than one ring behind loses the oldest messages ("lost"), as designed.
+
+[fanout] 1000 Hz, 256-byte messages for 3 s from CPU 1 to 2 subscriber processes, SCHED_FIFO 80
+  subscriber     received     lost      p50      p99    p99.9      max
+  #1 CPU 2           3000        0    158.2    790.4   1513.1   2534.4
+  #2 CPU 3           3000        0    161.9    866.3   1768.8   2567.7
+  microseconds from just before publish() to the subscriber's blocking read returning
+
+RESULT performance: 3 tests run, 0 failed
+
+SUMMARY functional: PASS, performance: PASS   (log: /tmp/mbddf-test-19700101-000108.log)
+
+[exit 0, 39 s]

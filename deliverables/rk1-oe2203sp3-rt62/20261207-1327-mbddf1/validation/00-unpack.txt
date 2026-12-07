@@ -1,0 +1,30 @@
+$ cd /data && python3 -m tarfile -e mb_ddf-1.0.0-rk1-aarch64.tar.gz . && ls -l /data/mb_ddf-1.0.0-rk1-aarch64 /data/mb_ddf-1.0.0-rk1-aarch64/lib /data/mb_ddf-1.0.0-rk1-aarch64/tests && test -x /data/mb_ddf-1.0.0-rk1-aarch64/tests/run_tests.sh && test -L /data/mb_ddf-1.0.0-rk1-aarch64/lib/libMB_DDF.so.1 && uname -a && nproc && python3 --version
+/data/mb_ddf-1.0.0-rk1-aarch64:
+total 40
+-rw-r--r-- 1 root root 10391 Dec  7  2026 README.md
+drwxrwxr-x 2 root root  4096 Dec  7  2026 etc
+drwxrwxr-x 2 root root  4096 Dec  7  2026 examples
+drwxrwxr-x 3 root root  4096 Dec  7  2026 include
+-rwxr-xr-x 1 root root  1141 Dec  7  2026 install.sh
+drwxrwxr-x 4 root root  4096 Dec  7  2026 lib
+drwxrwxr-x 2 root root  4096 Dec  7  2026 tests
+-rwxr-xr-x 1 root root   425 Dec  7  2026 uninstall.sh
+
+/data/mb_ddf-1.0.0-rk1-aarch64/lib:
+total 524
+drwxrwxr-x 3 root root   4096 Dec  7  2026 cmake
+lrwxrwxrwx 1 root root     14 Jan  1 00:00 libMB_DDF.so -> libMB_DDF.so.1
+lrwxrwxrwx 1 root root     18 Jan  1 00:00 libMB_DDF.so.1 -> libMB_DDF.so.1.0.0
+-rw-r--r-- 1 root root 526456 Dec  7  2026 libMB_DDF.so.1.0.0
+drwxrwxr-x 2 root root   4096 Dec  7  2026 pkgconfig
+
+/data/mb_ddf-1.0.0-rk1-aarch64/tests:
+total 204
+-rwxr-xr-x 1 root root  68552 Dec  7  2026 mbddf_perf
+-rwxr-xr-x 1 root root 134688 Dec  7  2026 mbddf_selftest
+-rwxr-xr-x 1 root root   3386 Dec  7  2026 run_tests.sh
+Linux rk1 5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC aarch64 aarch64 aarch64 GNU/Linux
+4
+Python 3.9.9
+
+[exit 0, 5 s]

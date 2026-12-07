@@ -1,0 +1,14 @@
+{
+ "unpack": 0,
+ "quick": 0,
+ "full": 0,
+ "install": 0,
+ "installed_func": 0,
+ "installed_lib_used": true,
+ "hello": 0,
+ "hello_received": 5,
+ "nonroot_func": 0,
+ "uninstall": 0,
+ "leftover_segments": false,
+ "kernel_faults": []
+}
