@@ -1,0 +1,30 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
+@@ -93,10 +93,17 @@
+ 	};
+ };
+ 
+-/* Both RTL8211FI PHYs supply CLKOUT and strap address 1 on separate MDIO buses. */
++/*
++ * Both RTL8211FI PHYs supply CLKOUT and strap address 1 on separate MDIO buses.
++ * RGMII needs about 2 ns of clock delay in each direction: the PHY adds it on
++ * receive (rgmii-rxid), the RK3588 delay line adds it on transmit (tx_delay).
++ * 0x43 is the vendor EVB7 value for GMAC1 and carried traffic on the RK1 board
++ * (2026-12-07). The vendor files do not enable GMAC0; it starts from 0x43 too.
++ */
+ &gmac0 {
+-	phy-mode = "rgmii";
++	phy-mode = "rgmii-rxid";
+ 	clock_in_out = "input";
++	tx_delay = <0x43>;
+ 	phy-handle = <&rk1_phy0>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&gmac0_miim &gmac0_tx_bus2 &gmac0_rx_bus2
+@@ -107,6 +114,7 @@
+ &gmac1 {
+ 	phy-mode = "rgmii-rxid";
+ 	clock_in_out = "input";
++	tx_delay = <0x43>;
+ 	phy-handle = <&rk1_phy1>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&gmac1_miim &gmac1_tx_bus2 &gmac1_rx_bus2

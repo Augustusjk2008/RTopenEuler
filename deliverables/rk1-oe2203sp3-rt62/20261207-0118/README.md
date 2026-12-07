@@ -104,6 +104,7 @@ sha256sum -c CONTENTS.sha256
 python3 jitter.py list
 python3 jitter.py run --scenarios idle,mixed --backends hard,soft,user --seconds 5 \
   --label "RK1 首次试跑" --output /data/jitter-first
+mkdir -p /data/jitter-io        # disk、mixed、burst 工况的临时文件目录，必须先建好
 python3 jitter.py run --scenarios idle,cpu,memory,sched,udp,disk,mixed,burst \
   --backends hard,soft,user --periods-us 500,1000 --seconds 60 --warmup 5 --repeats 2 \
   --io-dir /data/jitter-io --label "RK1 板号、接线" --output /data/jitter-matrix
@@ -173,3 +174,4 @@ RK1_BUILD_ID=$id bash tools/rk1-timer-jitter/build.sh /path/to/rk1-sdk-20261128-
 ## 变更记录
 
 - 2026-12-07　首版，取代 `20261206-2344`。第一次开机时用 eMMC 剩余空间建立 /data 分区，重新升级时保留其中数据；定时器抖动套件按本批内核重编，并增加内核版本核对。
+- 2026-12-07　4.3 节补上 `mkdir -p /data/jitter-io`。原命令缺这一步，实板上 disk、mixed、burst 三类工况因目录不存在全部未采集。

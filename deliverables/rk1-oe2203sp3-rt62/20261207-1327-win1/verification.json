@@ -1,0 +1,55 @@
+{
+  "build": "20261207-1327-win1",
+  "source_linux_release": "20261207-1327",
+  "source_linux_image_sha256": "a8e4c0d6d6807a029a7dff41b918f786e7d6c6a20e14c48a497045eae92979cb",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116594515,
+    "sha256": "14ba00a0cd06fec5594a9862425a717cca8ec01fd89774c7fa88f5f922ce59d2"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "422c839406ae0f8dd813d98965f1907a264850833155de0e75269faf09bd344f",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261207-0250-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "rootfs.img": true,
+    "gpt positions and names": true,
+    "boot.bin (RKFW loader)": true,
+    "boot files Image, initrd.img, extlinux.conf": true,
+    "changed": [
+      "boot.img: rk3588-evb7-openEuler.dtb (GMAC0 rgmii -> rgmii-rxid; GMAC0 and GMAC1 tx_delay = <0x43>), sha256 3f1fbbea7c56508ca116402ccc464dad9e505e71f1e097655ee78c150d26a6fb",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "physical_board": {
+    "20261207-1327-win1": "pending",
+    "eth1 tx_delay 0x43 at runtime on 20261207-0250": "pass (ARP resolved, ping 3/3), ../20261207-0250-win1/start_log_1.txt"
+  },
+  "qemu": "not re-run: QEMU virt does not load the RK1 DTB; kernel program, initrd and rootfs are identical to 20261207-0250 (see ../20261207-0250/validation/)"
+}

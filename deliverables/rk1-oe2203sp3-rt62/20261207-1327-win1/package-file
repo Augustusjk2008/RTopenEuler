@@ -1,0 +1,6 @@
+package-file	package-file
+parameter	parameter.txt
+bootloader	MiniLoaderAll.bin
+boot	boot.img
+rootfs	rootfs.img
+uboot	uboot.img

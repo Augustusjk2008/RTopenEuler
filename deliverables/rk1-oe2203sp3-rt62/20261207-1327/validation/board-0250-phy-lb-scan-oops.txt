@@ -1,0 +1,45 @@
+# Excerpt of the RK1 serial console, build 20261207-0250, 2026-12-07 (pasted by the bench operator).
+# The 0x43 runtime setting had been lost by a reboot, so eth1 could not reach the PC again.
+# Register and memory dumps between the call trace and the panic are omitted.
+
+[root@rk1 ~]# ping 192.168.137.2
+From 192.168.137.100 icmp_seq=1 Destination Host Unreachable
+[root@rk1 platform]# echo 1000 > fe1c0000.ethernet/phy_lb_scan
+[   67.417183] Delayline scan speed set to 1000
+[   67.417402] rk_gmac-dwmac fe1c0000.ethernet eth1: Link is Down
+[   68.918133] rk_gmac-dwmac fe1c0000.ethernet: Failed to reset the dma
+[   68.918143] dwmac_rk_init: DMA engine initialization failed
+[   69.096951] rk_gmac-dwmac fe1c0000.ethernet eth1: configuring for phy/rgmii-rxid link mode
+[   73.252421] rk_gmac-dwmac fe1c0000.ethernet eth1: Link is Up - 1Gbps/Full - flow control rx/tx
+[root@rk1 platform]# echo "0x43 -1" > fe1c0000.ethernet/rgmii_delayline
+[   80.100060] Set rgmii delayline tx: 0x43, rx: 0xffffffff
+[root@rk1 platform]# echo 1000 > fe1b0000.ethernet/phy_lb_scan
+[   91.080654] Delayline scan speed set to 1000
+[   91.080816] rk_gmac-dwmac fe1b0000.ethernet eth0: Link is Down
+[   91.672329] Unable to handle kernel paging request at virtual address ffffffc01233f090
+[   91.677830] Internal error: Oops: 96000047 [#1] PREEMPT_RT SMP
+[   91.678347] Modules linked in: spidev
+[   91.678679] CPU: 2 PID: 546 Comm: NetworkManager Not tainted 5.10.0-rk1-rt62 #1
+[   91.680327] pc : dwmac4_set_addr+0x14/0x1c
+[   91.680704] lr : stmmac_xmit+0x488/0x844
+[   91.688376] Call trace:
+[   91.688596]  dwmac4_set_addr+0x14/0x1c
+[   91.688928]  netdev_start_xmit+0x5c/0x90
+[   91.689284]  dev_hard_start_xmit+0x114/0x1d8
+[   91.689665]  sch_direct_xmit+0x108/0x26c
+[   91.690016]  __qdisc_run+0x1c0/0x4ec
+[   91.690333]  qdisc_run+0x28/0x40
+[   91.690622]  __dev_queue_xmit+0x244/0x598
+[   91.690978]  dev_queue_xmit+0x20/0x2c
+[   91.691301]  packet_sendmsg+0xd14/0xd70
+[   91.691647]  sock_sendmsg_nosec+0x1c/0x34
+[   91.692007]  ____sys_sendmsg+0x104/0x1e4
+[   91.692357]  ___sys_sendmsg+0x80/0xcc
+[   91.692683]  __sys_sendmsg+0x74/0xc0
+[   91.692999]  __arm64_sys_sendmsg+0x2c/0x38
+[   91.974130] ---[ end trace 0000000000000002 ]---
+[   92.581550] rk_gmac-dwmac fe1b0000.ethernet: Failed to reset the dma
+[   92.582113] dwmac_rk_init: DMA engine initialization failed
+[   92.693027] Kernel panic - not syncing:
+[   92.693462] Oops: Fatal exception in interrupt
+[   92.810257] ---[ end Kernel panic - not syncing: Oops: Fatal exception in interrupt ]---

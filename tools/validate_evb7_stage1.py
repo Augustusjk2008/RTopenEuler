@@ -113,6 +113,10 @@ def check_dtb(rows):
         phy = mac + "/mdio/ethernet-phy@1"
         expect(mac, "phy-handle", handle(phy), "u")
         expect(mac, "clock_in_out", "input")
+        # RGMII clock delays: the PHY adds the receive delay (rgmii-rxid), the
+        # MAC delay line the transmit delay. Without tx_delay nothing is sent.
+        expect(mac, "phy-mode", "rgmii-rxid")
+        expect(mac, "tx_delay", "43", "x")
         expect(phy, "reg", "1", "u")
         expect(phy, "reset-gpios", f"{handle('/pinctrl/gpio@fec40000')} {reset_pin} 1", "u")
         require((3, reset_pin) not in claimed, f"GMAC{n} PHY reset pin already claimed")

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="rtb-token" content="{{TOKEN}}">
+<title>RK1 实时性测试台</title>
+<link rel="stylesheet" href="/static/report.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7"></rect><path d="M7 20h5l3-9 4 13 3-7h3"></path></svg>
+    <span class="title">RK1 实时性测试台</span>
+    <span class="ver">v{{VERSION}}</span>
+  </div>
+  <nav class="top-actions">
+    <span id="conn-indicator" class="badge neutral" hidden><span class="dot"></span><span>连接正常</span></span>
+    <button class="btn" type="button" id="btn-home">新测试</button>
+    <button class="btn" type="button" id="btn-history">历史记录</button>
+    <select id="theme" aria-label="配色"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
+  </nav>
+</header>
+
+<main class="app">
+  <!-- ========================= setup ========================= -->
+  <section id="view-setup">
+    <div class="setup-grid">
+      <section class="card" aria-labelledby="h-conn">
+        <header><div><h2 id="h-conn"><span class="step">1</span>连接板子</h2>
+          <p>密码登录只在调试网口 192.168.137.100 开放，其他地址用私钥；连续输错 3 次锁定 root 60 秒。</p></div></header>
+        <div class="form">
+          <label class="field span2">板子地址<input id="host" autocomplete="off" spellcheck="false" placeholder="192.168.137.100"></label>
+          <label class="field">端口<input id="port" type="number" min="1" max="65535" value="22"></label>
+          <label class="field">用户名<input id="user" autocomplete="off" value="root"></label>
+          <div class="field span2"><span>认证方式</span>
+            <div class="seg" role="group" aria-label="认证方式" id="auth-seg">
+              <button type="button" data-auth="password" aria-pressed="true">密码</button>
+              <button type="button" data-auth="key" aria-pressed="false">私钥文件</button>
+            </div></div>
+          <label class="field span2" id="f-password">密码<input id="password" type="password" autocomplete="current-password"></label>
+          <label class="field span2" id="f-key" hidden>私钥文件路径<input id="key" spellcheck="false" placeholder="C:\Users\me\.ssh\id_ed25519"></label>
+          <label class="field span2" id="f-pass" hidden>私钥口令（没有则留空）<input id="passphrase" type="password" autocomplete="off"></label>
+          <label class="check span2"><input type="checkbox" id="accept-key"> 接受新的主机密钥（板子重新烧写后勾选一次）</label>
+        </div>
+        <div class="row-actions">
+          <button class="btn" type="button" id="btn-probe">测试连接</button>
+          <span class="muted small" id="probe-status"></span>
+        </div>
+        <div id="probe-result" class="probe" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-plan">
+        <header><div><h2 id="h-plan"><span class="step">2</span>测试计划</h2>
+          <p>空载是对照基线，总会测量。每个工况在全部所选测量路径与周期上各跑一次。</p></div></header>
+        <div class="presets" role="group" aria-label="预设" id="presets">
+          <button type="button" data-preset="quick"><b>快速检查</b><span>3 种工况 · 2 种路径 · 10 秒</span></button>
+          <button type="button" data-preset="standard" aria-pressed="true"><b>标准</b><span>9 种工况 · 3 种路径 · 30 秒</span></button>
+          <button type="button" data-preset="full"><b>完整</b><span>4 种路径 · 2 种周期 · 60 秒 · 2 轮</span></button>
+        </div>
+        <div class="plan-rows">
+          <div class="plan-row"><span class="plan-k">压力工况</span><div class="chips" id="scenarios"></div></div>
+          <div class="plan-row"><span class="plan-k">测量路径</span><div class="chips" id="backends"></div></div>
+          <div class="plan-row"><span class="plan-k">定时周期</span><div class="chips" id="periods"></div></div>
+        </div>
+        <div class="form four">
+          <label class="field">每个工况（秒）<input id="seconds" type="number" min="1" max="86400" value="30"></label>
+          <label class="field">重复轮数<input id="repeats" type="number" min="1" max="100" value="1"></label>
+          <label class="field">延迟门限 µs（0 不设）<input id="budget" type="number" min="0" value="0"></label>
+          <label class="field">测量预热（毫秒）<input id="probe-warmup" type="number" min="0" max="60000" value="1000"></label>
+        </div>
+        <details class="advanced">
+          <summary>高级设置</summary>
+          <div class="form four">
+            <label class="field">测量核<input id="cpus" value="all" spellcheck="false" placeholder="all 或 4-7"></label>
+            <label class="field">压力核<input id="load-cpus" value="all" spellcheck="false" placeholder="all 或 0-3"></label>
+            <label class="field">压力预热（秒）<input id="warmup" type="number" min="0" max="600" value="2"></label>
+            <label class="field">内存缓冲（MiB）<input id="memory" type="number" min="1" max="2048" value="8"></label>
+            <label class="field">测量线程优先级<input id="priority" type="number" min="1" max="99" value="80"></label>
+            <label class="field">ksoftirqd 优先级<input id="soft-priority" type="number" min="0" max="99" value="80"></label>
+            <label class="field span2">标签（报告标题）<input id="label" maxlength="120" placeholder="例如：RK1 #03 · 无散热片 · 室温 25 °C"></label>
+          </div>
+        </details>
+      </section>
+    </div>
+    <div class="startbar card">
+      <div class="est-wrap"><span class="est" id="estimate">—</span><span class="muted small" id="estimate-detail"></span></div>
+      <div class="row-actions"><span class="error small" id="start-error" role="alert"></span><button class="btn primary" type="button" id="btn-start">开始测试</button></div>
+    </div>
+  </section>
+
+  <!-- ========================= running ========================= -->
+  <section id="view-run" hidden>
+    <div class="card run-head">
+      <div class="rh-top">
+        <div class="rh-title"><h1 id="run-title">测试进行中</h1><span class="muted small" id="run-host"></span></div>
+        <ol class="stepper" id="stepper"></ol>
+        <button class="btn danger" type="button" id="btn-stop">停止测试</button>
+      </div>
+      <div class="rh-progress">
+        <div class="progress"><div class="bar" id="overall-bar"></div></div>
+        <span class="rh-stat" id="overall-text">准备中…</span>
+        <span class="rh-stat muted" id="eta"></span>
+      </div>
+    </div>
+    <div class="run-grid">
+      <section class="card" aria-labelledby="h-cur">
+        <header>
+          <div><h2 id="h-cur">当前工况</h2><p id="cur-desc">等待板上开始测试…</p></div>
+          <div class="seg" role="group" aria-label="深度睡眠样本" id="live-deep">
+            <button type="button" data-v="nd" aria-pressed="true">不含深度睡眠</button><button type="button" data-v="all" aria-pressed="false">全部</button></div>
+        </header>
+        <div class="case-progress"><div class="progress thin"><div class="bar" id="case-bar"></div></div><span class="muted small nowrap" id="case-text"></span></div>
+        <div class="legend" id="live-legend"></div>
+        <div class="chart h-200"><canvas id="live-chart" role="img" aria-label="当前工况每秒最大延迟"></canvas></div>
+        <div class="table-wrap"><table class="data" id="live-stats"></table></div>
+        <div class="sysline" id="live-sys"></div>
+      </section>
+      <section class="card" aria-labelledby="h-mx">
+        <header><div><h2 id="h-mx">测试矩阵</h2><p>每格为该工况各核组中最坏的延迟（不含深度睡眠唤醒，µs），颜色越深越大；▲ 为孤立尖峰。</p></div></header>
+        <div class="table-wrap"><table class="matrix" id="matrix"></table></div>
+      </section>
+    </div>
+    <section class="card" aria-labelledby="h-done">
+      <header><div><h2 id="h-done">已完成的工况</h2><p>不含深度睡眠唤醒的样本。“×空载”为 P99.9 与同一测量路径、同一周期空载 P99.9 之比。</p></div><span class="muted small" id="done-count"></span></header>
+      <div class="table-wrap done-table"><table class="data" id="done-table"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <details class="card log" id="log-box">
+      <summary>运行日志 <span class="muted small" id="log-count"></span></summary>
+      <div class="log-lines" id="log" role="log" aria-live="polite"></div>
+    </details>
+  </section>
+
+  <!-- ========================= result ========================= -->
+  <section id="view-result" hidden>
+    <div class="card result-head">
+      <div>
+        <span class="badge good" id="res-badge"><span class="dot"></span><span id="res-eyebrow">测试完成</span></span>
+        <h1 id="res-title">报告已生成</h1>
+        <p class="muted small" id="res-sub"></p>
+      </div>
+      <div class="row-actions wrap">
+        <a class="btn primary" id="res-open" target="_blank" rel="noopener">在新窗口打开报告</a>
+        <a class="btn" id="res-html" download>下载报告 HTML</a>
+        <a class="btn" id="res-csv">汇总 CSV</a>
+        <a class="btn" id="res-zip">原始数据 ZIP</a>
+        <button class="btn" type="button" id="btn-run-view">运行记录</button>
+        <button class="btn" type="button" id="btn-new">再测一次</button>
+      </div>
+    </div>
+    <iframe id="report-frame" title="测试报告" class="report-frame"></iframe>
+  </section>
+
+  <!-- ========================= history ========================= -->
+  <section id="view-history" class="card" hidden aria-labelledby="h-hist">
+    <header><div><h2 id="h-hist">历史记录</h2><p id="hist-dir"></p></div><button class="btn" type="button" id="btn-hist-close">返回</button></header>
+    <div class="table-wrap"><table class="data" id="hist-table"><thead></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script src="/static/vendor/chart.umd.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

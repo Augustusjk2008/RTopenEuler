@@ -1,0 +1,21 @@
+--- 20261207-0250
++++ 20261207-1327
+@@ -4141,8 +4141,9 @@
+ 		snps,mtl-tx-config = <0xe7>;
+ 		snps,txpbl = <0x04>;
+ 		status = "okay";
+-		phy-mode = "rgmii";
++		phy-mode = "rgmii-rxid";
+ 		clock_in_out = "input";
++		tx_delay = <0x43>;
+ 		phy-handle = <0xe8>;
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <0xe9 0xea 0xeb 0xec 0xed 0xee>;
+@@ -4213,6 +4214,7 @@
+ 		status = "okay";
+ 		phy-mode = "rgmii-rxid";
+ 		clock_in_out = "input";
++		tx_delay = <0x43>;
+ 		phy-handle = <0xf3>;
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <0xf4 0xf5 0xf6 0xf7 0xf8 0xf9>;
