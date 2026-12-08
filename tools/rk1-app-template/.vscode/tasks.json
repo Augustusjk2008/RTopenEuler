@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "RK1: 编译 Debug",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build.ps1", "debug"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
+    },
+    {
+      "label": "RK1: 编译 Release",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build.ps1", "release"],
+      "group": "build",
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
+    },
+    {
+      "label": "RK1: 清理",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build.ps1", "clean"],
+      "problemMatcher": []
+    },
+    {
+      "label": "RK1: 部署并运行（Release）",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\debug.ps1", "-Run"],
+      "problemMatcher": { "base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"] }
+    },
+    {
+      "label": "RK1: 部署并启动调试服务",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\debug.ps1", "-ForegroundGdbserver"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "rk1-gdbserver",
+        "pattern": { "regexp": "^\\[错误\\] (.*)$", "message": 1 },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^\\[rk1-debug\\] starting",
+          "endsPattern": "Listening on port"
+        }
+      }
+    }
+  ]
+}

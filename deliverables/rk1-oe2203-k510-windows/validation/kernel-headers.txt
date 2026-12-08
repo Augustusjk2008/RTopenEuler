@@ -1,0 +1,15 @@
+# Kernel headers of the RK1 sysroot package
+
+The sysroot keeps the kernel headers of the openEuler 22.03 LTS SP3 Linux SDK (rk1-sdk-20261128-0245), which match
+the board's Linux 5.10 kernel:
+  kernel-headers-5.10.0-182.0.0.95.oe2203sp3.aarch64 f82707fd0d5a4e79e96d60cde16d516eca6b3ffdf3d1be5223a58d2c7893b3e7 https://repo.openeuler.org/openEuler-22.03-LTS-SP3/OS/aarch64/Packages/kernel-headers-5.10.0-182.0.0.95.oe2203sp3.aarch64.rpm
+  signature: kernel-headers-5.10.0-182.0.0.95.oe2203sp3.aarch64.rpm: digests signatures OK  (deliverables/irtos-1.0/sdk/rpm-signatures.txt)
+
+linux/version.h in the package: #define LINUX_VERSION_CODE 330240  (5.10.0; the build script refuses anything else)
+manifest.json board.kernel_headers: 5.10.0 (kernel-headers-5.10.0-182.0.0.95.oe2203sp3, part of the Linux SDK)
+case duplicates dropped (Windows): usr/include/linux/netfilter/xt_CONNMARK.h, usr/include/linux/netfilter/xt_DSCP.h, usr/include/linux/netfilter/xt_MARK.h, usr/include/linux/netfilter/xt_RATEEST.h, usr/include/linux/netfilter/xt_TCPMSS.h, usr/include/linux/netfilter_ipv4/ipt_ECN.h, usr/include/linux/netfilter_ipv4/ipt_TTL.h, usr/include/linux/netfilter_ipv6/ip6t_HL.h
+
+## Test program tests/kheaders.c: requires 5.10 headers (static assertion), uses CAN FD and io_uring tee
+Built by selftest (command line and CMake), by Windows gcc.exe with rk1-c.rsp and by the Windows cmake.exe/ninja.exe; on the 1.0 image:
+run kheaders (gcc.exe + rsp) => {"exit": 0, "output": ["RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"]}
+run selftest kheaders (cmake.exe + ninja.exe) => {"exit": 0, "output": ["RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"]}

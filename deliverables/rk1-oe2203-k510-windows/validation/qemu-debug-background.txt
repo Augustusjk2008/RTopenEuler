@@ -1,0 +1,44 @@
+[rk1-debug] starting
+==== RK1 build ====
+ProjectRoot:  <repo>/tmp/sp-test/work/proj
+Config:       Debug
+ProjectName:  rk1_app
+Sysroot:      <repo>/tmp/sp-test/install/rk1-sysroot
+Compiler:     <repo>/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc
+BuildTool:    <repo>/tmp/winsdk-inputs/ninja/linux/ninja (Ninja)
+BuildDir:     <repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug
+cmake -S <repo>/tmp/sp-test/work/proj -B <repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug -G Ninja -DCMAKE_MAKE_PROGRAM=<repo>/tmp/winsdk-inputs/ninja/linux/ninja -DCMAKE_TOOLCHAIN_FILE=<repo>/tmp/sp-test/install/rk1-sysroot/rk1-toolchain.cmake -DCMAKE_BUILD_TYPE=Debug -DRK1_PROJECT_NAME=rk1_app
+-- Project include directory: <repo>/tmp/sp-test/work/proj/libs/include
+-- Project library: <repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: <repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==== 检查能否在板子上运行 ====
+[通过] <repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug/rk1_app
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+       提示：需要 libtwice.so.1，板子的系统里没有，必须和程序一起部署（并让程序能找到它）。
+[通过] <repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so
+Built: <repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug/rk1_app
+把板子的时间设为本机时间 ...
+已结束板上原来运行的 /data/app/rk1_app（进程 1649）
+已结束板上原来运行的 /data/app/rk1_app（进程 1654）
+把 gdbserver 传到板子的 /data/rk1-tools ...
+sftp> put "<repo>/tmp/sp-test/install/rk1-sysroot/board/gdbserver" /data/rk1-tools/.gdbserver.upload-7d8471f7
+sftp> chmod 755 /data/rk1-tools/.gdbserver.upload-7d8471f7
+sftp> rename /data/rk1-tools/.gdbserver.upload-7d8471f7 /data/rk1-tools/gdbserver
+上传 libs\lib 中的 1 个库到 /data/app/lib ...
+sftp> put "<repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so" /data/app/lib/.libtwice.so.1.upload-86916026
+sftp> chmod 755 /data/app/lib/.libtwice.so.1.upload-86916026
+sftp> rename /data/app/lib/.libtwice.so.1.upload-86916026 /data/app/lib/libtwice.so.1
+上传 rk1_app 到 root@127.0.0.1:/data/app ...
+sftp> put "<repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug/rk1_app" /data/app/.rk1_app.upload-902be6b4
+sftp> chmod 755 /data/app/.rk1_app.upload-902be6b4
+sftp> rename /data/app/.rk1_app.upload-902be6b4 /data/app/rk1_app
+在板子上启动 gdbserver，调试端口 2345 ...
+Process ./rk1_app created; pid = 2462
+Listening on port 2345
+
+已就绪：在 VS Code 中选调试配置 RK1 远程调试 （调试服务已启动）按 F5，或用 gdb 执行 target remote 127.0.0.1:2345。
+程序的输出在板子的 /tmp/rk1-gdbserver.log。

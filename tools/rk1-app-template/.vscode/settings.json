@@ -1,0 +1,7 @@
+{
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
+  "C_Cpp.default.intelliSenseMode": "linux-gcc-arm64",
+  "files.associations": { "*.psd1": "powershell" },
+  "[powershell]": { "files.encoding": "utf8bom" },
+  "files.eol": "\n"
+}

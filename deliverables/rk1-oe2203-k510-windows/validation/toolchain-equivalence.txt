@@ -1,0 +1,25 @@
+# Arm GNU Toolchain 11.3.rel1: target configuration of the Windows build (from the gcc.exe in the
+# official mingw-w64-i686 zip) and of the Linux-hosted build used for these tests.
+# Host-specific options (prefix, build/host, host libraries, package version) are left out.
+## Linux-hosted (aarch64-none-linux-gnu-gcc -v)
+--disable-libmudflap
+--disable-libssp
+--enable-checking=release
+--enable-fix-cortex-a53-843419
+--enable-gnu-indirect-function
+--enable-languages=c,c++,fortran
+--enable-shared
+--target=aarch64-none-linux-gnu
+--with-sysroot=/aarch64-none-linux-gnu/libc
+## Windows-hosted (strings of bin/aarch64-none-linux-gnu-gcc.exe)
+--disable-libmudflap
+--disable-libssp
+--enable-checking=release
+--enable-fix-cortex-a53-843419
+--enable-gnu-indirect-function
+--enable-languages=c,c++,fortran
+--enable-shared
+--target=aarch64-none-linux-gnu
+--with-sysroot=/aarch64-none-linux-gnu/libc
+
+Result: identical.

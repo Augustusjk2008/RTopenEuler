@@ -1,0 +1,36 @@
+# board/gdbserver: where it comes from and what was checked
+
+Source         https://ftp.gnu.org/gnu/gdb/gdb-12.1.tar.xz
+SHA-256        0e1793bf8f2b54d53f46dea84ccfd446f48f81b297b28c4f7fc017b818d69fed
+GNU signature  gdb-12.1.tar.xz.sig checked against https://ftp.gnu.org/gnu/gnu-keyring.gpg:
+               gpgv: Signature made Mon 02 May 2022 07:04:08 AM NZST
+               gpgv:                using DSA key F40ADB902B24264AA42E50BF92EDB04BFF325CF3
+               gpgv: Good signature from "Joel Brobecker <brobecker@adacore.com>"
+Compiler       1.0 Linux SDK rk1-sdk-20261128-0245 (aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508),
+               linked against the board's own libraries (SDK sysroot)
+Configure      --host=aarch64-openeuler-linux-gnu --build=x86_64-pc-linux-gnu --prefix=/usr --disable-gdb --disable-sim --disable-ld --disable-gas --disable-binutils --disable-gprof --disable-gold --disable-gdbsupport-tests --disable-nls --disable-werror --without-python --disable-inprocess-agent --with-pkgversion=rk1-irtos-1.0
+Build          make all-gdbserver, then strip (tools/build_rk1_win_sdk.py, function build_gdbserver)
+
+Result         caa51f05c26795f2b3e342c61ed90240afa08e08a704848137563da81f38d01a  board/gdbserver
+               ELF 64-bit LSB pie executable, ARM aarch64
+Reproducible   built twice in different folders (by hand, and by tools/build_rk1_win_sdk.py): identical
+Libraries      NEEDED: libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+Versions used  GLIBCXX_3.4.9 GLIBCXX_3.4.15 GLIBCXX_3.4.19 GLIBCXX_3.4.20 GLIBCXX_3.4.21 GLIBC_2.17 GLIBC_2.32 GLIBC_2.33 GLIBC_2.34 
+               all present on the board (board-abi.txt: GLIBC up to 2.34, GLIBCXX up to 3.4.28); the
+               build script refuses a gdbserver that needs anything else.
+
+## Why not an existing gdbserver
+Arm GNU Toolchain 11.3.rel1, Windows build (aarch64-none-linux-gnu\libc\usr\bin\gdbserver; the same file as
+tools/gdbserver in the old MB_DDF_v2 project template, SHA-256 c59457514e52fac7c04837b074d3edff98362c92be5e6c8b1dfdcab35f1bd70a):
+  needs GLIBCXX_3.4.29 (the libstdc++ of GCC 11); the board's libstdc++ (GCC 10.3.1) stops at
+  GLIBCXX_3.4.28, so it cannot start on the board.
+openEuler 22.03 LTS SP3 gdb-gdbserver-11.1-8.oe2203sp3.aarch64.rpm (official, signature checked):
+  starts, but aborts as soon as a debugger connects on the 1.0 kernel (5.10.0-rk1-rt62,
+  CONFIG_ARM64_TAGGED_ADDR_ABI=y, CPU without MTE): GDB 11.1 bug, fixed in GDB 11.2. Output in QEMU:
+    在板子上启动 gdbserver，调试端口 2345 ...
+    Process ./app created; pid = 2027
+    Listening on port 2345
+    Remote debugging from host ::ffff:127.0.0.1, port 39562
+    ../../gdbserver/regcache.cc:257: A problem internal to GDBserver has been detected.
+    Unknown register tag_ctl requested
+    Connection to 127.0.0.1 closed.

@@ -1,0 +1,95 @@
+{
+ "v8.1.0.0p1-Beta": {
+  "ssh mkdir": {
+   "exit": 0,
+   "output": "Warning: Permanently added '[127.0.0.1]:37061' (ECDSA) to the list of known hosts."
+  },
+  "sftp batch": {
+   "exit": 0,
+   "output": [
+    "sftp> put \"D:/work/app/build/rk1-debug/app\" /data/win-v8.1/.app.upload-342ed54e",
+    "sftp> chmod 755 /data/win-v8.1/.app.upload-342ed54e",
+    "sftp> rename /data/win-v8.1/.app.upload-342ed54e /data/win-v8.1/app",
+    "sftp> put \"D:/my work/app\" /data/win-v8.1/.app-spaced.upload-e7b0c68b",
+    "sftp> chmod 755 /data/win-v8.1/.app-spaced.upload-e7b0c68b",
+    "sftp> rename /data/win-v8.1/.app-spaced.upload-e7b0c68b /data/win-v8.1/app-spaced"
+   ]
+  },
+  "uploaded app": {
+   "same_content": true,
+   "mode": "755"
+  },
+  "uploaded app-spaced": {
+   "same_content": true,
+   "mode": "755"
+  },
+  "temp files left": "0",
+  "ssh -tt run": {
+   "exit": 0,
+   "output": [
+    "RK1 C++17: thread and filesystem OK",
+    "exit=0",
+    "GetConsoleMode on console input handle failed with 6",
+    "Connection to 127.0.0.1 closed."
+   ]
+  },
+  "known_hosts written": true,
+  "ssh-keygen -R": {
+   "exit": 0,
+   "output": [
+    "# Host [127.0.0.1]:37061 found: line 1",
+    "D:/key-ssh/known_hosts-v8.1.0.0p1-Beta updated.",
+    "Original contents retained as D:/key-ssh/known_hosts-v8.1.0.0p1-Beta.old"
+   ],
+   "known_hosts_exists": true,
+   "host_removed": true
+  }
+ },
+ "v9.5.0.0p1-Beta": {
+  "ssh mkdir": {
+   "exit": 0,
+   "output": "Warning: Permanently added '[127.0.0.1]:37061' (ED25519) to the list of known hosts."
+  },
+  "sftp batch": {
+   "exit": 0,
+   "output": [
+    "sftp> put \"D:/work/app/build/rk1-debug/app\" /data/win-v9.5/.app.upload-8618838b",
+    "sftp> chmod 755 /data/win-v9.5/.app.upload-8618838b",
+    "sftp> rename /data/win-v9.5/.app.upload-8618838b /data/win-v9.5/app",
+    "sftp> put \"D:/my work/app\" /data/win-v9.5/.app-spaced.upload-5a9e5fa8",
+    "sftp> chmod 755 /data/win-v9.5/.app-spaced.upload-5a9e5fa8",
+    "sftp> rename /data/win-v9.5/.app-spaced.upload-5a9e5fa8 /data/win-v9.5/app-spaced"
+   ]
+  },
+  "uploaded app": {
+   "same_content": true,
+   "mode": "755"
+  },
+  "uploaded app-spaced": {
+   "same_content": true,
+   "mode": "755"
+  },
+  "temp files left": "0",
+  "ssh -tt run": {
+   "exit": 0,
+   "output": [
+    "RK1 C++17: thread and filesystem OK",
+    "exit=0",
+    "GetConsoleMode on console input handle failed with 6",
+    "Connection to 127.0.0.1 closed."
+   ]
+  },
+  "known_hosts written": true,
+  "ssh-keygen -R": {
+   "exit": 0,
+   "output": [
+    "# Host [127.0.0.1]:37061 found: line 1",
+    "D:/key-ssh/known_hosts-v9.5.0.0p1-Beta updated.",
+    "Original contents retained as D:/key-ssh/known_hosts-v9.5.0.0p1-Beta.old"
+   ],
+   "known_hosts_exists": true,
+   "host_removed": true
+  }
+ },
+ "kernel_faults": []
+}

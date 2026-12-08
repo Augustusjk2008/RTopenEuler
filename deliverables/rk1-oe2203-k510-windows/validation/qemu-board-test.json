@@ -1,0 +1,116 @@
+{
+ "run kheaders (gcc.exe + rsp)": {
+  "exit": 0,
+  "output": [
+   "RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"
+  ]
+ },
+ "run selftest hello-c (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C: glibc 2.34"
+  ]
+ },
+ "run selftest hello-cxx (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C++17: thread and filesystem OK"
+  ]
+ },
+ "run selftest cxx20 (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C++20: sum 21, even 12"
+  ]
+ },
+ "run selftest mbddf-demo (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "MB_DDF OK: 3 of 3 messages received",
+   "1970-01-01 00:00:59.745 [INFO] [unregister_subscriber:828] unregister_subscriber 9589056096592997769 p4"
+  ]
+ },
+ "run selftest kheaders (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"
+  ]
+ },
+ "debug.ps1 -Run (first time: key set-up)": {
+  "exit": 0,
+  "key_set_up": true,
+  "program_args": true,
+  "mb_ddf": true,
+  "project_library": true,
+  "exit_code_shown": true,
+  "board_clock_minus_host_s": -2,
+  "lib_on_board": "libtwice.so.1"
+ },
+ "Windows-built Release program (libs/ via $ORIGIN/lib)": {
+  "exit": 0,
+  "output": [
+   "libs/ and user include: twice(5) = 10",
+   "RK1 app: C++20 OK, sum 10, 1 argument(s)",
+   "  argument 1: x",
+   "2026-12-08 03:57:20.366 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults",
+   "2026-12-08 03:57:20.543 [INFO] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576",
+   "2026-12-08 03:57:20.556 [INFO] [set_publisher:614] set_publisher 5545067590176849260 rk1_app_win",
+   "MB_DDF: 3 of 3 messages received",
+   "2026-12-08 03:57:20.661 [INFO] [unregister_subscriber:828] unregister_subscriber 1136112542872886479 rk1_app_win"
+  ]
+ },
+ "debug.ps1 (background)": {
+  "exit": 0,
+  "listening": true,
+  "stopped_lines": [
+   "已结束板上原来运行的 /data/app/rk1_app（进程 1649）",
+   "已结束板上原来运行的 /data/app/rk1_app（进程 1654）"
+  ],
+  "rk1_app_processes_before": [
+   "1649 /data/app/rk1_app (deleted)",
+   "1654 /data/app/rk1_app",
+   "1658 /data/other/rk1_app"
+  ],
+  "after": [
+   "1658 /data/other/rk1_app",
+   "2462 /data/app/rk1_app"
+  ],
+  "unrelated_survived": true
+ },
+ "gdb.exe with launch.json commands": {
+  "exit": 0,
+  "launch_json_server": "127.0.0.1:2345",
+  "setup_commands": [
+   "set sysroot D:/tc/rk1-sysroot/sysroot",
+   "set solib-search-path D:/tc/rk1-sysroot/sysroot/usr/local/lib;D:/work/dbg/solib",
+   "set pagination off",
+   "set print thread-events off",
+   "handle SIGUSR1 nostop noprint pass",
+   "handle SIGUSR2 nostop noprint pass",
+   "handle SIG34 nostop noprint pass",
+   "handle SIG35 nostop noprint pass",
+   "handle SIG36 nostop noprint pass"
+  ],
+  "stopped_in_main": true,
+  "libraries_with_symbols": [
+   "ld-linux-aarch64.so.1",
+   "libMB_DDF.so.1",
+   "libtwice.so.1",
+   "libstdc++.so.6",
+   "libm.so.6",
+   "libgcc_s.so.1",
+   "libc.so.6"
+  ],
+  "missing_symbols_warning": false,
+  "exited_normally": true
+ },
+ "debug.ps1 -ForegroundGdbserver": {
+  "exit": 0,
+  "first_line": "[rk1-debug] starting",
+  "listening": true,
+  "program_output": true,
+  "gdb_saw_exit": true
+ },
+ "gdbserver_left": "none",
+ "kernel_faults": []
+}

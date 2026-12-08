@@ -1,0 +1,7 @@
+# 使用 sysroot 包中的 MB_DDF 1.1.0：ON 或 OFF。
+# 打开后 src/main.cpp 中的 MB_DDF 自检会编进程序；板子上要先用 mb_ddf 包的 install.sh 安装 MB_DDF。
+set(RK1_USE_MB_DDF OFF)
+
+# 额外链接的库，用分号分隔：sysroot 中的库写库名（如 "m;dl"），其他库写完整路径。
+# 工程自己的 libs/lib 中的库会自动链接，不必写在这里。
+set(RK1_USER_LINK_LIBRARIES "")

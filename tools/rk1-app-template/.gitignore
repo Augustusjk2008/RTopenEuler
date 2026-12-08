@@ -1,0 +1,5 @@
+/build/
+/compile_commands.json
+/config/project.local.psd1
+# Generated from config\*.psd1 by build.ps1/debug.ps1 (holds this PC's paths).
+/.vscode/launch.json

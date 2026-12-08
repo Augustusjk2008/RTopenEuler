@@ -1,0 +1,17 @@
+{
+ "scp_on_board": "no scp program",
+ "v8.1.0.0p1-Beta": {
+  "exit": 1,
+  "output": [
+   "bash: line 1: scp: command not found",
+   "lost connection"
+  ],
+  "file_on_board": false
+ },
+ "v9.5.0.0p1-Beta": {
+  "exit": 0,
+  "output": [],
+  "file_on_board": true
+ },
+ "kernel_faults": []
+}

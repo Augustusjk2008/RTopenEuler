@@ -1,0 +1,64 @@
+# Configuration handling of the template (tools/Rk1Project.ps1), PowerShell 7.7; RK1_SYSROOT=/from/env/RK1_SYSROOT
+ok    shared only                        name=rk1_app host=192.168.137.100 dir=/data/app port=2345 launch=RK1 远程调试 sync=True jobs=12 sysroot=/from/env/RK1_SYSROOT
+ok    their MB_DDF_v2 config             name=MB_DDF_v2 host=192.168.1.29 dir=/home/sast8/tmp port=1234 launch=(gdb) Remote Debug sync=True jobs=12 sysroot=/from/env/RK1_SYSROOT
+ok    local BOM-less UTF-8               name=rk1_app host=10.0.0.5 dir=/data/app port=2345 launch=板子调试 sync=True jobs=12 sysroot=/from/env/RK1_SYSROOT
+ok    local GBK                          name=rk1_app host=192.168.137.100 dir=/data/app port=2345 launch=¹ú²ú°åµ÷ÊÔ sync=True jobs=12 sysroot=/from/env/RK1_SYSROOT
+ok    env RK1_BOARD over local           name=rk1_app host=10.9.9.9 dir=/data/app port=2345 launch=板子调试 sync=True jobs=12 sysroot=/from/env/RK1_SYSROOT
+ok    command line over env              name=rk1_app host=10.1.1.1 dir=/opt/x port=2345 launch=板子调试 sync=True jobs=3 sysroot=/from/env/RK1_SYSROOT
+ok    CROSS_SYSROOT over RK1_SYSROOT     name=rk1_app host=192.168.137.100 dir=/data/app port=2345 launch=RK1 远程调试 sync=True jobs=12 sysroot=D:\explicit
+error typo key                           配置文件 cfg/typo.psd1 中有不认识的项：Debug.RemoteHots
+error RemoteDir /                        配置项 Debug.RemoteDir 不对：必须是以 / 开头的绝对路径（不能是 /），只含字母、数字和 . _ -（当前值：/）
+error port 70000                         配置项 Debug.RemoteGdbPort 不对：必须是 1 到 65535 的整数（当前值：70000）
+error SyncTime string                    配置项 Debug.SyncTime 不对：必须是 $true 或 $false（当前值：yes）
+error code in config                     配置文件格式不对：cfg/code.psd1
+Cannot generate a PowerShell object for a ScriptBlock evaluating dynamic expressions. Dynamic expression: @{ Debug = @{ RemoteHost = (Get-Date).ToString() } }.
+error bad -RemoteDir on command line     配置项 Debug.RemoteDir 不对：必须是以 / 开头的绝对路径（不能是 /），只含字母、数字和 . _ -（当前值：/data/../etc）
+error missing local file named           找不到本机配置文件：cfg/none.psd1
+
+# GBK-encoded local file, culture zh-CN (ANSI code page 936, as on Chinese Windows)
+ANSI code page 936: launch=国产板调试
+
+# Test files
+## baddir.psd1
+@{ Debug = @{ RemoteDir = '/' } }
+## badport.psd1
+@{ Debug = @{ RemoteGdbPort = 70000 } }
+## badsync.psd1
+@{ Debug = @{ SyncTime = 'yes' } }
+## code.psd1
+@{ Debug = @{ RemoteHost = (Get-Date).ToString() } }
+## gbk.psd1
+@{
+ Debug = @{ LaunchConfigurationName = '国产板调试' }
+}
+## nobom.psd1
+@{
+ Debug = @{ LaunchConfigurationName = '鏉垮瓙璋冭瘯' ; RemoteHost = '10.0.0.5' }
+}
+## their.psd1
+@{
+    SchemaVersion = 1
+
+    Project = @{
+        Name = 'MB_DDF_v2'
+    }
+
+    Build = @{
+        # Empty path values use automatic discovery.
+        Sysroot = ''
+        ToolchainBin = ''
+        MakePath = 'D:\Qt\Qt5.15.2\Tools\mingw810_64\bin\mingw32-make.exe'
+        # Zero uses the host processor count.
+        Jobs = 0
+    }
+
+    Debug = @{
+        RemoteHost = '192.168.1.29'
+        RemoteUser = 'root'
+        RemoteDir = '/home/sast8/tmp'
+        RemoteGdbPort = 1234
+        LaunchConfigurationName = '(gdb) Remote Debug'
+    }
+}
+## typo.psd1
+@{ Debug = @{ RemoteHots = '1.2.3.4' } }

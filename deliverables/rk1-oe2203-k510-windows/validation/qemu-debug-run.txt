@@ -1,0 +1,47 @@
+[rk1-debug] starting
+==== RK1 build ====
+ProjectRoot:  <repo>/tmp/sp-test/work/proj
+Config:       Release
+ProjectName:  rk1_app
+Sysroot:      <repo>/tmp/sp-test/install/rk1-sysroot
+Compiler:     <repo>/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc
+BuildTool:    <repo>/tmp/winsdk-inputs/ninja/linux/ninja (Ninja)
+BuildDir:     <repo>/tmp/sp-test/work/proj/build/aarch64/app/Release
+cmake -S <repo>/tmp/sp-test/work/proj -B <repo>/tmp/sp-test/work/proj/build/aarch64/app/Release -G Ninja -DCMAKE_MAKE_PROGRAM=<repo>/tmp/winsdk-inputs/ninja/linux/ninja -DCMAKE_TOOLCHAIN_FILE=<repo>/tmp/sp-test/install/rk1-sysroot/rk1-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DRK1_PROJECT_NAME=rk1_app
+-- Project include directory: <repo>/tmp/sp-test/work/proj/libs/include
+-- Project library: <repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: <repo>/tmp/sp-test/work/proj/build/aarch64/app/Release
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==== 检查能否在板子上运行 ====
+[通过] <repo>/tmp/sp-test/work/proj/build/aarch64/app/Release/rk1_app
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+       提示：需要 libtwice.so.1，板子的系统里没有，必须和程序一起部署（并让程序能找到它）。
+[通过] <repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so
+Built: <repo>/tmp/sp-test/work/proj/build/aarch64/app/Release/rk1_app
+把公钥加到板子 root@127.0.0.1 上。下面提示输入密码时，输入板子的密码（只需这一次）：
+已设置免密登录 root@127.0.0.1。
+把板子的时间设为本机时间 ...
+上传 libs\lib 中的 1 个库到 /data/app/lib ...
+sftp> put "<repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so" /data/app/lib/.libtwice.so.1.upload-3589ea31
+sftp> chmod 755 /data/app/lib/.libtwice.so.1.upload-3589ea31
+sftp> rename /data/app/lib/.libtwice.so.1.upload-3589ea31 /data/app/lib/libtwice.so.1
+上传 rk1_app 到 root@127.0.0.1:/data/app ...
+sftp> put "<repo>/tmp/sp-test/work/proj/build/aarch64/app/Release/rk1_app" /data/app/.rk1_app.upload-ef6576a4
+sftp> chmod 755 /data/app/.rk1_app.upload-ef6576a4
+sftp> rename /data/app/.rk1_app.upload-ef6576a4 /data/app/rk1_app
+在板子上运行 /data/app/rk1_app ...
+libs/ and user include: twice(5) = 10
+RK1 app: C++20 OK, sum 10, 2 argument(s)
+  argument 1: one
+  argument 2: two
+2026-12-08 03:57:11.356 [[32mINFO[0m] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+2026-12-08 03:57:11.532 [[32mINFO[0m] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+2026-12-08 03:57:11.534 [[32mINFO[0m] [register_topic:172] Registered topic: app://selfcheck with ID: 2 at offset: 1065024 (aligned size: 1048576)
+2026-12-08 03:57:11.538 [[32mINFO[0m] [set_publisher:614] set_publisher 2377016219375493424 rk1_app
+MB_DDF: 3 of 3 messages received
+2026-12-08 03:57:11.645 [[32mINFO[0m] [unregister_subscriber:828] unregister_subscriber 11509079536802383852 rk1_app
+（程序退出码 0）
+Connection to 127.0.0.1 closed.

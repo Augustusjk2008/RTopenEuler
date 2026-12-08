@@ -1,0 +1,21 @@
+0x0000007ff7fd7480 in ?? () from D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1
+Breakpoint 1 at 0x403594: file <repo>/tmp/sp-test/work/proj/src/main.cpp, line 48.
+
+Breakpoint 1, main (argc=1, argv=0x7ffffffce8) at <repo>/tmp/sp-test/work/proj/src/main.cpp:48
+49	in <repo>/tmp/sp-test/work/proj/src/main.cpp
+50	in <repo>/tmp/sp-test/work/proj/src/main.cpp
+51	in <repo>/tmp/sp-test/work/proj/src/main.cpp
+numbers = {<std::_Vector_base<int, std::allocator<int> >> = {_M_impl = {<std::allocator<int>> = {<__gnu_cxx::new_allocator<int>> = {<No data fields>}, <No data fields>}, <std::_Vector_base<int, std::allocator<int> >::_Vector_impl_data> = {_M_start = 0x430ec0, _M_finish = 0x430ed0, _M_end_of_storage = 0x430ed0}, <No data fields>}}, <No data fields>}
+total = 10
+worker = {_M_stop_source = {_M_state = {_M_ptr = 0x430ee0}}, _M_thread = {_M_id = {_M_thread = 549616021728}}}
+From                To                  Syms Read   Shared Object Library
+0x0000007ff7fbee80  0x0000007ff7fd9634  Yes (*)     D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1
+0x0000007ff7f46a90  0x0000007ff7f94d40  Yes (*)     D:\tc\rk1-sysroot\sysroot\usr\local\lib\libMB_DDF.so.1
+0x0000007ff7fe24a0  0x0000007ff7fe259c  Yes (*)     D:\work\dbg\solib\libtwice.so.1
+0x0000007ff7dd1600  0x0000007ff7ebef50  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libstdc++.so.6
+0x0000007ff7ca3b70  0x0000007ff7ce96c0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libm.so.6
+0x0000007ff7c679f0  0x0000007ff7c757e0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libgcc_s.so.1
+0x0000007ff7ae0c40  0x0000007ff7becea0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+(*): Shared library is missing debugging information.
+[Inferior 1 (process 2462) exited normally]
+48	<repo>/tmp/sp-test/work/proj/src/main.cpp: No such file or directory.

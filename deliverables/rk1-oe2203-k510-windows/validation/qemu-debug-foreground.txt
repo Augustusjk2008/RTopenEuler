@@ -1,0 +1,28 @@
+[rk1-debug] starting
+把板子的时间设为本机时间 ...
+上传 libs\lib 中的 1 个库到 /data/app/lib ...
+sftp> put "<repo>/tmp/sp-test/work/proj/libs/lib/libtwice.so" /data/app/lib/.libtwice.so.1.upload-1f3d1e7a
+sftp> chmod 755 /data/app/lib/.libtwice.so.1.upload-1f3d1e7a
+sftp> rename /data/app/lib/.libtwice.so.1.upload-1f3d1e7a /data/app/lib/libtwice.so.1
+上传 rk1_app 到 root@127.0.0.1:/data/app ...
+sftp> put "<repo>/tmp/sp-test/work/proj/build/aarch64/app/Debug/rk1_app" /data/app/.rk1_app.upload-e72fa405
+sftp> chmod 755 /data/app/.rk1_app.upload-e72fa405
+sftp> rename /data/app/.rk1_app.upload-e72fa405 /data/app/rk1_app
+在板子上启动 gdbserver，调试端口 2345 ...
+Process ./rk1_app created; pid = 3239
+Listening on port 2345
+Remote debugging from host ::ffff:127.0.0.1, port 46750
+libs/ and user include: twice(5) = 10
+RK1 app: C++20 OK, sum 10, 0 argument(s)
+2026-12-08 03:58:52.765 [[32mINFO[0m] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+2026-12-08 03:58:52.961 [[32mINFO[0m] [initialize_locked:458] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+2026-12-08 03:58:52.977 [[32mINFO[0m] [set_publisher:614] set_publisher 1311110280621048114 rk1_app
+MB_DDF: 3 of 3 messages received
+2026-12-08 03:58:53.084 [[32mINFO[0m] [unregister_subscriber:828] unregister_subscriber 8654502427339231292 rk1_app
+
+Child exited with status 0
+Connection to 127.0.0.1 closed.
+
+---- gdb ----
+0x0000007ff7fd7480 in ?? () from D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1
+[Inferior 1 (process 3239) exited normally]
