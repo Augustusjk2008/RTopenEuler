@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(rk1_hello LANGUAGES C CXX)
+find_package(Threads REQUIRED)
+add_executable(hello-c hello.c)
+add_executable(hello-cxx hello.cpp)
+target_compile_features(hello-cxx PRIVATE cxx_std_17)
+target_link_libraries(hello-cxx PRIVATE Threads::Threads)

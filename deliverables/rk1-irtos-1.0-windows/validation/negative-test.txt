@@ -1,0 +1,16 @@
+# Negative test: std::string::reserve() (no argument), C++ library symbol new in GCC 11
+$ aarch64-none-linux-gnu-g++ -O2 reserve.cpp -o reserve-arm                      # compiler defaults
+$ aarch64-none-linux-gnu-g++ "@<pkg>/rk1-cxx.rsp" -O2 reserve.cpp -o reserve-pkg   # with the package
+
+## check-binary.ps1
+[失败] neg/reserve-arm
+       需要 libstdc++.so.6 的 GLIBCXX_3.4.29，板子上的 libstdc++.so.6 最高只有 GLIBCXX_3.4.28。
+[通过] neg/reserve-pkg
+
+## On the 1.0 image (QEMU)
+reserve-arm: exit 1: ./reserve-arm: /usr/lib64/libstdc++.so.6: version `GLIBCXX_3.4.29' not found (required by ./reserve-arm)
+reserve-pkg: exit 0: abc
+
+## Re-check for this package (2026-12-08)
+reserve-pkg rebuilt with this package's rk1-cxx.rsp is byte-identical to the binary above
+(SHA-256 8bdb1ec7e5fcc94b5931f667bf8264b283527db422fff327d86a3252fbc5c98d), so the result above applies unchanged.

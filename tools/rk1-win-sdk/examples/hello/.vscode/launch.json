@@ -1,0 +1,71 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "RK1: 远程调试 hello-cxx",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/rk1-debug/hello-cxx",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "stopAtEntry": true,
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "${env:RK1_ARM_GDB}",
+      "miDebuggerServerAddress": "${config:rk1.board}:${config:rk1.gdbPort}",
+      "preLaunchTask": "RK1: 启动调试服务",
+      "setupCommands": [
+        {
+          "description": "显示 C++ 容器内容",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        },
+        {
+          "description": "使用板子的库（与 1.0 镜像相同）",
+          "text": "set sysroot ${env:RK1_IRTOS_SYSROOT}",
+          "ignoreFailures": true
+        },
+        {
+          "description": "MB_DDF 等 /usr/local 下的库",
+          "text": "set solib-search-path ${env:RK1_IRTOS_SYSROOT}/usr/local/lib",
+          "ignoreFailures": true
+        },
+        {
+          "description": "不分页",
+          "text": "set pagination off",
+          "ignoreFailures": true
+        },
+        {
+          "description": "不显示线程启停",
+          "text": "set print thread-events off",
+          "ignoreFailures": true
+        },
+        {
+          "description": "实时程序常用的信号 SIGUSR1 不中断调试",
+          "text": "handle SIGUSR1 nostop noprint pass",
+          "ignoreFailures": true
+        },
+        {
+          "description": "实时程序常用的信号 SIGUSR2 不中断调试",
+          "text": "handle SIGUSR2 nostop noprint pass",
+          "ignoreFailures": true
+        },
+        {
+          "description": "实时程序常用的信号 SIG34 不中断调试",
+          "text": "handle SIG34 nostop noprint pass",
+          "ignoreFailures": true
+        },
+        {
+          "description": "实时程序常用的信号 SIG35 不中断调试",
+          "text": "handle SIG35 nostop noprint pass",
+          "ignoreFailures": true
+        },
+        {
+          "description": "实时程序常用的信号 SIG36 不中断调试",
+          "text": "handle SIG36 nostop noprint pass",
+          "ignoreFailures": true
+        }
+      ]
+    }
+  ]
+}

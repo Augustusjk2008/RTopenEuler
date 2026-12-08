@@ -1,0 +1,95 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "RK1: 编译 Release",
+      "type": "cmake",
+      "command": "build",
+      "preset": "rk1",
+      "group": "build",
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "RK1: 编译 Debug",
+      "type": "cmake",
+      "command": "build",
+      "preset": "rk1-debug",
+      "group": "build",
+      "problemMatcher": [
+        "$gcc"
+      ]
+    },
+    {
+      "label": "RK1: 检查程序能否在板子上运行",
+      "type": "shell",
+      "command": "${env:RK1_IRTOS_SDK}\\tools\\check-binary.cmd",
+      "args": [
+        "${workspaceFolder}\\build\\rk1\\hello-c",
+        "${workspaceFolder}\\build\\rk1\\hello-cxx"
+      ],
+      "dependsOn": "RK1: 编译 Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "RK1: 部署到板子",
+      "type": "shell",
+      "command": "${env:RK1_IRTOS_SDK}\\tools\\deploy.cmd",
+      "args": [
+        "-Board",
+        "${config:rk1.board}",
+        "-Dest",
+        "${config:rk1.remoteDir}",
+        "${workspaceFolder}\\build\\rk1\\hello-c",
+        "${workspaceFolder}\\build\\rk1\\hello-cxx"
+      ],
+      "dependsOn": "RK1: 编译 Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "RK1: 部署并运行 hello-cxx",
+      "type": "shell",
+      "command": "${env:RK1_IRTOS_SDK}\\tools\\deploy.cmd",
+      "args": [
+        "-Board",
+        "${config:rk1.board}",
+        "-Dest",
+        "${config:rk1.remoteDir}",
+        "-Run",
+        "${workspaceFolder}\\build\\rk1\\hello-cxx"
+      ],
+      "dependsOn": "RK1: 编译 Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "RK1: 启动调试服务",
+      "type": "shell",
+      "command": "${env:RK1_IRTOS_SDK}\\tools\\debug.cmd",
+      "args": [
+        "-Board",
+        "${config:rk1.board}",
+        "-Dest",
+        "${config:rk1.remoteDir}",
+        "-GdbPort",
+        "${config:rk1.gdbPort}",
+        "-Foreground",
+        "${workspaceFolder}\\build\\rk1-debug\\hello-cxx"
+      ],
+      "dependsOn": "RK1: 编译 Debug",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "rk1-gdbserver",
+        "pattern": {
+          "regexp": "^\\[rk1-debug\\] error: (.*)$",
+          "message": 1
+        },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^\\[rk1-debug\\] starting",
+          "endsPattern": "Listening on port"
+        }
+      }
+    }
+  ]
+}

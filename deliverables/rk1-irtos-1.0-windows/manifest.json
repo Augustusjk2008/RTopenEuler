@@ -1,0 +1,90 @@
+{
+  "name": "rk1-irtos-1.0",
+  "description": "Windows toolchain package for RK1 / 智能实时操作系统 1.0: board sysroot and CMake/command-line set-up for Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu (the compiler is not included)",
+  "date": "2026-12-08",
+  "compiler": {
+    "name": "Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu",
+    "gcc": "11.3.1",
+    "found_through": "PATH (install folder or its bin folder) or RK1_ARM_TOOLCHAIN"
+  },
+  "board": {
+    "glibc": "2.34",
+    "libstdc++": "10.3.1",
+    "max_GLIBCXX": "3.4.28",
+    "loader": "/lib/ld-linux-aarch64.so.1"
+  },
+  "inputs": {
+    "sysroot": {
+      "file": "rk1-sdk-20261128-0245-linux-x86_64.tar.xz (deliverables/irtos-1.0/sdk/)",
+      "sha256": "64380ca7643bb7a2853df9c6a1e0926bec91313c4b59526fe5fe64dfae8b648c"
+    },
+    "mbddf": {
+      "file": "mb_ddf-1.1.0-rk1-aarch64.tar.gz (deliverables/irtos-1.0/mb_ddf/)",
+      "sha256": "61b20305c6c4933bfaee2186ed14c7ffd53ae173fbc15a73c534ecc91f42fc31"
+    },
+    "rootfs": {
+      "file": "light.final.img.xz (deliverables/irtos-1.0/rootfs/)",
+      "sha256": "95d491047bbb9d4bee4c9659dcf7d8c31f10273235fd41340f140f1d8b801b56"
+    },
+    "ninja": {
+      "file": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+      "sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+    },
+    "gdbserver": {
+      "file": "https://ftp.gnu.org/gnu/gdb/gdb-12.1.tar.xz",
+      "sha256": "0e1793bf8f2b54d53f46dea84ccfd446f48f81b297b28c4f7fc017b818d69fed",
+      "configure": [
+        "--host=aarch64-openeuler-linux-gnu",
+        "--build=x86_64-pc-linux-gnu",
+        "--prefix=/usr",
+        "--disable-gdb",
+        "--disable-sim",
+        "--disable-ld",
+        "--disable-gas",
+        "--disable-binutils",
+        "--disable-gprof",
+        "--disable-gold",
+        "--disable-gdbsupport-tests",
+        "--disable-nls",
+        "--disable-werror",
+        "--without-python",
+        "--disable-inprocess-agent",
+        "--with-pkgversion=rk1-irtos-1.0"
+      ]
+    }
+  },
+  "windows_changes": {
+    "links_replaced_by_copies": 34,
+    "skipped_folder_links": [
+      "lib",
+      "lib64",
+      "usr/include/c++/10.3.1/aarch64-openeuler-linux-gnu"
+    ],
+    "dropped_case_duplicates": [
+      "usr/include/linux/netfilter/xt_CONNMARK.h",
+      "usr/include/linux/netfilter/xt_DSCP.h",
+      "usr/include/linux/netfilter/xt_MARK.h",
+      "usr/include/linux/netfilter/xt_RATEEST.h",
+      "usr/include/linux/netfilter/xt_TCPMSS.h",
+      "usr/include/linux/netfilter_ipv4/ipt_ECN.h",
+      "usr/include/linux/netfilter_ipv4/ipt_TTL.h",
+      "usr/include/linux/netfilter_ipv6/ip6t_HL.h"
+    ],
+    "linker_scripts_rewritten": [
+      {
+        "file": "sysroot/usr/lib64/libc.so",
+        "replaced": [
+          "/lib64/libc.so.6",
+          "/usr/lib64/libc_nonshared.a",
+          "/lib/ld-linux-aarch64.so.1"
+        ]
+      }
+    ],
+    "added": [
+      "usr/lib64/ld-linux-aarch64.so.1 (copy of usr/lib/ld-linux-aarch64.so.1, found by name from libc.so)",
+      "lib/ld-linux-aarch64.so.1 (copy, the loader path in programs; used by gdb)"
+    ]
+  },
+  "files": 2588,
+  "bytes": 68200921
+}

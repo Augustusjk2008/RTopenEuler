@@ -1,0 +1,17 @@
+[rk1-debug] starting
+上传 app 到 root@127.0.0.1:/data/app ...
+sftp> put "/home/jiangkai/apps/agents/general-guotaihaitong/tmp/winsdk-test/wine/d/work/app/build/rk1-debug/app" /data/app/.app.upload-91d222bd
+sftp> chmod 755 /data/app/.app.upload-91d222bd
+sftp> rename /data/app/.app.upload-91d222bd /data/app/app
+在板子上启动 gdbserver，调试端口 2345 ...
+Process ./app created; pid = 2640
+Listening on port 2345
+Remote debugging from host ::ffff:127.0.0.1, port 45822
+RK1 app: C++20 OK, sum 10, bits of 1.5f 0x3fc00000
+
+Child exited with status 0
+Connection to 127.0.0.1 closed.
+
+---- gdb ----
+0x0000007ff7fd7480 in ?? () from D:/tc/rk1-irtos-1.0/sysroot/lib/ld-linux-aarch64.so.1
+[Inferior 1 (process 2640) exited normally]

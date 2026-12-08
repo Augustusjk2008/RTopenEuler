@@ -1,0 +1,21 @@
+0x0000007ff7fd7480 in ?? () from D:/tc/rk1-irtos-1.0/sysroot/lib/ld-linux-aarch64.so.1
+Breakpoint 1 at 0x400d94: file D:/work/app/src/main.cpp, line 16.
+
+Breakpoint 1, main () at D:/work/app/src/main.cpp:16
+16	    const int numbers[] = {1, 2, 3, 4};
+#0  main () at D:/work/app/src/main.cpp:16
+From                To                  Syms Read   Shared Object Library
+0x0000007ff7fbee80  0x0000007ff7fd9634  Yes (*)     D:/tc/rk1-irtos-1.0/sysroot/lib/ld-linux-aarch64.so.1
+0x0000007ff7e62600  0x0000007ff7f4ff50  Yes (*)     D:/tc/rk1-irtos-1.0/sysroot/usr/lib64/libstdc++.so.6
+0x0000007ff7d34b70  0x0000007ff7d7a6c0  Yes (*)     D:/tc/rk1-irtos-1.0/sysroot/usr/lib64/libm.so.6
+0x0000007ff7cf89f0  0x0000007ff7d067e0  Yes (*)     D:/tc/rk1-irtos-1.0/sysroot/usr/lib64/libgcc_s.so.1
+0x0000007ff7b71c40  0x0000007ff7c7dea0  Yes (*)     D:/tc/rk1-irtos-1.0/sysroot/usr/lib64/libc.so.6
+(*): Shared library is missing debugging information.
+17	    int total = 0;
+18	    std::jthread worker([&] { total = sum(numbers); });
+[New Thread 2196.2515]
+19	    worker.join();
+numbers = {1, 2, 3, 4}
+total = 0
+worker = {_M_stop_source = {_M_state = {_M_ptr = 0x426eb0}}, _M_thread = {_M_id = {_M_thread = 549616640256}}}
+[Inferior 1 (process 2196) exited normally]

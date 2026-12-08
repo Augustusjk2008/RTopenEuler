@@ -1,0 +1,116 @@
+{
+ "mbddf_install": 0,
+ "run hello-c": {
+  "exit": 0,
+  "output": [
+   "RK1 C: glibc 2.34"
+  ]
+ },
+ "run hello-cxx": {
+  "exit": 0,
+  "output": [
+   "RK1 C++17: thread and filesystem OK"
+  ]
+ },
+ "run mbddf-demo": {
+  "exit": 0,
+  "output": [
+   "1970-01-01 00:00:57.723 [INFO] [unregister_subscriber:828] unregister_subscriber 16690686361032411710 mbddf-demo"
+  ]
+ },
+ "run app": {
+  "exit": 0,
+  "output": [
+   "RK1 app: C++20 OK, sum 10, bits of 1.5f 0x3fc00000"
+  ]
+ },
+ "run app-debug": {
+  "exit": 0,
+  "output": [
+   "RK1 app: C++20 OK, sum 10, bits of 1.5f 0x3fc00000"
+  ]
+ },
+ "run mbddf-demo-cmake": {
+  "exit": 0,
+  "output": [
+   "1970-01-01 00:01:07.242 [INFO] [unregister_subscriber:828] unregister_subscriber 11473226096188034972 mbddf-demo-cmak"
+  ]
+ },
+ "run app-preset-debug": {
+  "exit": 0,
+  "output": [
+   "RK1 app: C++20 OK, sum 10, bits of 1.5f 0x3fc00000"
+  ]
+ },
+ "run mbddf-demo-preset": {
+  "exit": 0,
+  "output": [
+   "1970-01-01 00:01:13.772 [INFO] [unregister_subscriber:828] unregister_subscriber 8162978514499414080 mbddf-demo-pres"
+  ]
+ },
+ "deploy -SyncTime -Run": {
+  "exit": 0,
+  "output": [
+   "在板子上运行 /data/app/app ...",
+   "RK1 app: C++20 OK, sum 10, bits of 1.5f 0x3fc00000",
+   "（程序退出码 0）",
+   "Warning: Permanently added '[127.0.0.1]:34775' (ED25519) to the list of known hosts."
+  ],
+  "board_clock_minus_host_s": -2
+ },
+ "replace running program": {
+  "exit": 0,
+  "old_process_running_before": true,
+  "old_process_still_running": true,
+  "new_content_on_board": true,
+  "leftover_temp_files": "0"
+ },
+ "debug.ps1 (background, twice)": {
+  "first_exit": 0,
+  "first_listening": true,
+  "first_gdbserver": "1935",
+  "first_program": "1939",
+  "exit": 0,
+  "output": [
+   "Process ./app created; pid = 2196",
+   "Listening on port 2345",
+   "",
+   "已就绪：调试器连接 127.0.0.1:2345（VS Code 中按 F5，或 gdb 中 target remote 127.0.0.1:2345）。",
+   "程序的输出在板子的 /tmp/rk1-gdbserver.log。"
+  ],
+  "first_gdbserver_gone": true,
+  "first_program_gone": true,
+  "second_gdbserver": "2192",
+  "second_is_gdbserver": true,
+  "gdbserver_on_board": "-rwxr-xr-x 1 root root 595824 Dec  7 23:58 /data/rk1-tools/gdbserver"
+ },
+ "gdb.exe (background gdbserver)": {
+  "exit": 0,
+  "stopped_in_main": true,
+  "board_libraries_with_symbols": [
+   "ld-linux-aarch64.so.1",
+   "libstdc++.so.6",
+   "libm.so.6",
+   "libgcc_s.so.1",
+   "libc.so.6"
+  ],
+  "missing_symbols_warning": false,
+  "program_exited_normally": true
+ },
+ "debug.ps1 -Foreground": {
+  "exit": 0,
+  "listening_seen": true,
+  "program_output_seen": true,
+  "gdb_exit": 0,
+  "gdb_saw_exit": true
+ },
+ "stale pid file (other program)": {
+  "other_pid": "2707",
+  "other_comm": "sleep",
+  "exit": 0,
+  "listening": true,
+  "other_program_still_running": true
+ },
+ "board_gdbserver_left": "none",
+ "kernel_faults": []
+}

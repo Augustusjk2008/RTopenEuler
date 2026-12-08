@@ -1,0 +1,8 @@
+{
+  "cmake.useCMakePresets": "always",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "files.eol": "\n",
+  "rk1.board": "192.168.137.100",
+  "rk1.remoteDir": "/data/app",
+  "rk1.gdbPort": 2345
+}

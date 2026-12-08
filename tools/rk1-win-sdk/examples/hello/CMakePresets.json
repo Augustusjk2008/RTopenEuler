@@ -1,0 +1,43 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "generator": "Ninja",
+      "toolchainFile": "$env{RK1_IRTOS_SDK}/rk1-toolchain.cmake",
+      "name": "rk1",
+      "displayName": "RK1 Release (aarch64)",
+      "description": "RK1 / 智能实时操作系统 1.0, Arm GNU Toolchain 11.3.rel1 + rk1-irtos-1.0, optimised",
+      "binaryDir": "${sourceDir}/build/rk1",
+      "cacheVariables": {
+        "CMAKE_MAKE_PROGRAM": "$env{RK1_IRTOS_SDK}/tools/ninja.exe",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "generator": "Ninja",
+      "toolchainFile": "$env{RK1_IRTOS_SDK}/rk1-toolchain.cmake",
+      "name": "rk1-debug",
+      "displayName": "RK1 Debug (aarch64)",
+      "description": "RK1 / 智能实时操作系统 1.0, with debug information, for remote debugging (F5)",
+      "binaryDir": "${sourceDir}/build/rk1-debug",
+      "cacheVariables": {
+        "CMAKE_MAKE_PROGRAM": "$env{RK1_IRTOS_SDK}/tools/ninja.exe",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "rk1",
+      "displayName": "RK1 Release (aarch64)",
+      "configurePreset": "rk1"
+    },
+    {
+      "name": "rk1-debug",
+      "displayName": "RK1 Debug (aarch64)",
+      "configurePreset": "rk1-debug"
+    }
+  ]
+}
