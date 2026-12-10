@@ -1,4 +1,5 @@
 """One test job: connect over SSH, deploy the board bundle to /data, run, stream progress, fetch, analyse."""
+import gzip
 import hashlib
 import json
 import posixpath
@@ -14,7 +15,7 @@ from pathlib import Path
 import paramiko
 
 from . import __version__
-from .analysis import analyze, summary_csv
+from .analysis import KCONFIG_KEYS, analyze, kconfig_debug, summary_csv
 from .report import build_report
 
 REMOTE_ROOT = "/data/rk1-rtbench"
@@ -76,12 +77,20 @@ def validate_plan(p):
                 soft_priority=ints(p.get("soft_priority", 80), 0, 99, "ksoftirqd 优先级"),
                 budget_us=ints(p.get("budget_us", 0), 0, 1000000000, "延迟门限"),
                 memory_mib=ints(p.get("memory_mib", 8), 1, 2048, "内存缓冲区"),
-                cpus=str(p.get("cpus", "all") or "all"), load_cpus=str(p.get("load_cpus", "all") or "all"),
+                cpus=str(p.get("cpus", "all") or "all").strip(), load_cpus=str(p.get("load_cpus", "auto") or "auto").strip(),
                 label=str(p.get("label", ""))[:200])
+    # all: every online CPU, isolated ones included; auto: the online CPUs that are not isolated
+    # (all of them when nothing is isolated); or a list such as 4-7 or 0,2,4
     for k in ("cpus", "load_cpus"):
-        if plan[k] != "all" and not all(t.replace("-", "").isdigit() for t in plan[k].split(",")):
-            raise JobError(f"CPU 列表格式不对：{plan[k]}（例：all、4-7、0,2,4）")
+        if plan[k] not in ("all", "auto") and not all(t.replace("-", "", 1).isdigit() for t in plan[k].split(",")):
+            raise JobError(f"CPU 列表格式不对：{plan[k]}（例：all、auto、4-7、0,2,4）")
     return plan
+
+
+def module_for(manifest, release, version):
+    """The bundle's kernel module built for exactly this kernel (uname -r, uname -v), or None."""
+    return next((m for m in manifest.get("modules", [])
+                 if m["kernel_release"] == release and m["kernel_uts_version"] == version), None)
 
 
 def plan_duration_s(plan):
@@ -192,6 +201,44 @@ class Job:
             raise JobError(f"板上命令失败（{rc}）：{cmd}\n{e.strip() or o.strip()}")
         return rc, o, e
 
+    def _exec_bytes(self, cmd, timeout=60):
+        """Like _exec, but stdout as bytes (binary files such as /proc/config.gz)."""
+        if not self.client or not self.client.get_transport() or not self.client.get_transport().is_active():
+            self._connect()
+        try:
+            _, out, err = self.client.exec_command(cmd, timeout=timeout)
+            o = out.read()
+            err.read()
+            rc = out.channel.recv_exit_status()
+        except (socket.timeout, TimeoutError):
+            raise JobError(f"板上命令 {timeout} 秒内没有完成：{cmd[:120]}")
+        return rc, o
+
+    def _kernel_config(self):
+        """Selected kernel options from /proc/config.gz or /boot/config-RELEASE; None when neither exists."""
+        text, source = None, None
+        _, raw = self._exec_bytes("cat /proc/config.gz 2>/dev/null; true")
+        if raw[:2] == b"\x1f\x8b":
+            try:
+                text, source = gzip.decompress(raw).decode(errors="replace"), "/proc/config.gz"
+            except (OSError, EOFError):
+                text = None
+        if text is None:
+            path = f"/boot/config-{self.board.get('kernel_release', '')}"
+            _, raw = self._exec_bytes(f"cat {shlex.quote(path)} 2>/dev/null; true")
+            if b"CONFIG_" in raw[:65536]:
+                text, source = raw.decode(errors="replace"), path
+        if text is None:
+            return None
+        values = {}
+        for line in text.splitlines():
+            if line.startswith("CONFIG_"):
+                k, _, v = line.partition("=")
+                values[k[7:]] = v.strip().strip('"')
+            elif line.startswith("# CONFIG_") and line.endswith(" is not set"):
+                values[line[9:-11]] = "n"
+        return dict(source=source, values={k: values[k] for k in KCONFIG_KEYS if k in values})
+
     def _reconnect(self, deadline):
         delay = 2
         while time.time() < deadline:
@@ -234,8 +281,20 @@ class Job:
                           data_free_mb=free_kb // 1024, module_present="DEV_PRESENT" in lines)
         if free_kb and free_kb < 64 * 1024:
             raise JobError(f"/data 剩余空间只有 {free_kb // 1024} MB，至少需要 64 MB")
+        _, out, _ = self._exec("for f in online isolated nohz_full; do echo \"$f=$(cat /sys/devices/system/cpu/$f 2>/dev/null)\"; done", timeout=30)
+        cpu = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        self.board.update(online=cpu.get("online", "").strip(), isolated=cpu.get("isolated", "").strip(),
+                          nohz_full=cpu.get("nohz_full", "").strip().replace("(null)", ""))
+        try:
+            self.board["kconfig"] = self._kernel_config()
+        except JobError as e:
+            self.board["kconfig"] = None
+            self.log(f"读取内核配置失败：{e}", "warn")
         self.emit("board", **self.board)
-        self.log(f"板子：{self.board['model'] or '未知型号'}，内核 {self.board['kernel_release']} {self.board['kernel_version']}，/data 剩余 {self.board['data_free_mb']} MB")
+        self.log(f"板子：{self.board['model'] or '未知型号'}，内核 {self.board['kernel_release']} {self.board['kernel_version']}，/data 剩余 {self.board['data_free_mb']} MB"
+                 + (f"，隔离核 {self.board['isolated']}" if self.board["isolated"] else ""))
+        if self.board["kconfig"] is None:
+            self.log("板上没有 /proc/config.gz 或 /boot/config-*，报告中不列内核配置", "warn")
 
     def _deploy(self):
         self.set_stage("uploading", "上传板端程序")
@@ -246,7 +305,6 @@ class Job:
         tag = f"{manifest['tool_version']}-{manifest['files']['rk1-rtbench'][:8]}"
         rdir = f"{REMOTE_ROOT}/bin-{tag}"
         self.remote_bin = f"{rdir}/rk1-rtbench"
-        self.remote_ko = f"{rdir}/rk1_rtbench.ko"
         sums = "".join(f"{h}  {n}\n" for n, h in manifest["files"].items())
         rc, _, _ = self._exec(f"cd {shlex.quote(rdir)} 2>/dev/null && printf %s {shlex.quote(sums)} | sha256sum -c --quiet -", timeout=60)
         if rc == 0:
@@ -264,20 +322,20 @@ class Job:
             self.log(f"已上传并校验板端程序到 {rdir}")
         # kernel module: only for the exact kernel build it was compiled against
         self.module_ok = False
-        same_kernel = (self.board["kernel_release"] == manifest["kernel_release"]
-                       and self.board["kernel_version"] == manifest["kernel_uts_version"])
+        mod = module_for(manifest, self.board["kernel_release"], self.board["kernel_version"])
         if self.board.get("module_present"):
             self.module_ok = True
             self.log("内核模块 rk1_rtbench 已在板上加载，直接使用")
-        elif same_kernel:
-            rc, _, err = self._exec(f"insmod {shlex.quote(self.remote_ko)}", timeout=60)
+        elif mod:
+            rc, _, err = self._exec(f"insmod {shlex.quote(rdir + '/' + mod['file'])}", timeout=60)
             if rc:
                 self.log(f"内核模块加载失败：{err.strip()}", "warn")
             else:
                 self.module_ok = self.loaded_module = True
                 self.log("已加载内核模块 rk1_rtbench（硬中断/软定时器探针与睡眠状态标记）")
         else:
-            self.log(f"板上内核（{self.board['kernel_version']}）与模块编译所用内核（{manifest['kernel_uts_version']}）不同，"
+            built = "；".join(m["kernel_uts_version"] for m in manifest.get("modules", []))
+            self.log(f"板上内核（{self.board['kernel_version']}）不在内核模块的编译内核之列（{built}），"
                      "不加载内核模块：硬中断与软定时器路径跳过，样本不做睡眠状态标记", "warn")
         if not self.module_ok:
             dropped = [b for b in self.plan["backends"] if b in ("hard", "soft")]
@@ -359,8 +417,10 @@ class Job:
                     if final is None and time.time() - last_alive > 15:
                         last_alive = time.time()
                         if not self._alive():
-                            time.sleep(1.5)
-                            final = "crashed"
+                            # The runner writes its last events just before it exits and tail delivers
+                            # them up to a second later: read the file once more (outer loop) before
+                            # calling the run crashed.
+                            break
                 chan.close()
             except (OSError, paramiko.SSHException, EOFError, AttributeError) as e:
                 self.log(f"SSH 连接中断：{e}", "warn")
@@ -494,15 +554,18 @@ def probe_board(ssh, data_dir, bundle_dir):
         job._preflight()
         manifest = json.loads((Path(bundle_dir) / "manifest.json").read_text(encoding="utf-8"))
         b = job.board
-        b["module_compatible"] = (b["kernel_release"] == manifest["kernel_release"]
-                                  and b["kernel_version"] == manifest["kernel_uts_version"])
-        b["bundle_kernel"] = manifest["kernel_uts_version"]
-        rc, out, _ = job._exec("nproc; cat /sys/devices/system/cpu/cpuidle/current_driver 2>/dev/null; "
-                               "grep -c '^processor' /proc/cpuinfo; awk '/CPU part/{print $4}' /proc/cpuinfo | sort | uniq -c | tr '\\n' ';'", timeout=30)
-        parts = out.splitlines()
-        b["nproc"] = int(parts[0]) if parts and parts[0].isdigit() else None
-        b["cpuidle_driver"] = parts[1] if len(parts) > 1 else ""
-        b["cpu_parts"] = parts[3] if len(parts) > 3 else ""
+        b["module_compatible"] = module_for(manifest, b["kernel_release"], b["kernel_version"]) is not None
+        b["bundle_kernel"] = "；".join(m["kernel_uts_version"] for m in manifest.get("modules", []))
+        rc, out, _ = job._exec("echo \"driver=$(cat /sys/devices/system/cpu/cpuidle/current_driver 2>/dev/null)\"; "
+                               "echo \"ncpu=$(grep -c '^processor' /proc/cpuinfo)\"; "
+                               "echo \"parts=$(awk '/CPU part/{print $4}' /proc/cpuinfo | sort | uniq -c | tr '\\n' ';')\"", timeout=30)
+        kv = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        # online CPUs; nproc would count only the CPUs this login may use, without isolated ones
+        b["nproc"] = int(kv["ncpu"]) if kv.get("ncpu", "").isdigit() else None
+        b["cpuidle_driver"] = kv.get("driver", "")
+        b["cpu_parts"] = kv.get("parts", "")
+        kc = b.get("kconfig")
+        b["kconfig_debug"] = kconfig_debug(kc["values"]) if kc else None
         return dict(ok=True, board=b, log=[e["msg"] for e in bus.events if e["type"] == "log"])
     except JobError as e:
         return dict(ok=False, error=str(e), log=[e2["msg"] for e2 in bus.events if e2["type"] == "log"])

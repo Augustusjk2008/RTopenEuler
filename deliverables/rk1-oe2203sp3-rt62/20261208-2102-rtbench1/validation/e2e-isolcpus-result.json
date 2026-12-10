@@ -1,0 +1,122 @@
+{
+ "probe": {
+  "ok": true,
+  "isolated": "2-3",
+  "nproc": 4,
+  "module": true,
+  "kconfig_source": "/proc/config.gz",
+  "kconfig_debug": {
+   "heavy": [],
+   "light": []
+  }
+ },
+ "default": {
+  "state": "done",
+  "isolated_cpus": [
+   2,
+   3
+  ],
+  "affinity": [
+   0,
+   1
+  ],
+  "plan_cpus": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "plan_load_cpus": [
+   0,
+   1
+  ],
+  "groups": [
+   "A72",
+   "isolated",
+   "housekeeping"
+  ],
+  "group_cpus": {
+   "isolated": [
+    2,
+    3
+   ],
+   "housekeeping": [
+    0,
+    1
+   ]
+  },
+  "isolated_samples": {
+   "hard/idle": [
+    5999,
+    5999
+   ],
+   "rt/idle": [
+    5998,
+    5999
+   ],
+   "hard/cpu": [
+    6000,
+    6000
+   ],
+   "rt/cpu": [
+    5826,
+    5824
+   ],
+   "hard/mixed": [
+    5997,
+    5998
+   ],
+   "rt/mixed": [
+    5994,
+    5995
+   ]
+  },
+  "cpu_case_load_cpus": [
+   0,
+   1
+  ],
+  "cpu_workers": 2,
+  "util_cpu_case": {
+   "0-1": 100,
+   "2-3": 0.2
+  },
+  "kpis": [
+   "隔离核",
+   "非隔离核",
+   "A72 核"
+  ],
+  "isolation_finding": "隔离核 CPU 2,3 与非隔离核 CPU 0,1（实时线程，周期 1000 µs，不含深度睡眠唤醒）：空载 P99.9 463 µs 与 557 µs；压力下最坏 P99.9 1.15 ms（CPU 计算）与 930 µs（CPU 计算）；压力下最大 136.11 ms（CPU 计算）与 136.11 ms（CPU 计算）。压力进程只运行在非隔离核 CPU 0,1 上，隔离核上只有测量线程。隔离核与非隔离核差别不大：压力主要通过所有核共享的缓存、内存带宽和总线起作用，isolcpus 只能避开同一核上的调度干扰。内核参数：isolcpus=2-3；未设置 nohz_full=、rcu_nocbs=、irqaffinity=。",
+  "kconfig_finding": "内核没有打开有运行开销的调试选项（ftrace 等跟踪功能不用时几乎没有开销）。",
+  "kconfig_source": "/proc/config.gz",
+  "devfreq": []
+ },
+ "load_all": {
+  "state": "done",
+  "plan_load_cpus": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "cpu_case_load_cpus": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "util_2_3": 100,
+  "finding_mentions_load_on_isolated": true
+ },
+ "kernel_faults": [],
+ "checks": {
+  "probe": true,
+  "default_run": true,
+  "isolated_measured": true,
+  "stress_off_isolated": true,
+  "report_groups": true,
+  "kernel_config": true,
+  "stress_on_all": true,
+  "no_kernel_faults": true
+ },
+ "ok": true
+}

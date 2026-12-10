@@ -53,7 +53,7 @@ def main():
     digest = hashlib.sha256(zpath.read_bytes()).hexdigest()
     (dest / "SHA256SUMS").write_text(f"{digest}  {zpath.name}\n")
     print(json.dumps(dict(zip=str(zpath), sha256=digest, bytes=zpath.stat().st_size, version=version,
-                          board_tool=manifest["tool_version"], kernel=manifest["kernel_uts_version"]), ensure_ascii=False, indent=1))
+                          board_tool=manifest["tool_version"], kernels=[m["kernel_uts_version"] for m in manifest["modules"]]), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

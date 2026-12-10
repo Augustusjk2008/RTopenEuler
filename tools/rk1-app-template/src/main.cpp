@@ -8,7 +8,13 @@
 #include <thread>
 #include <vector>
 
-#ifdef RK1_USE_MB_DDF
+// MB_DDF: switch it on in config/user-libraries.cmake with set(RK1_USE_MB_DDF ON). That adds MB_DDF's
+// headers and library and defines RK1_MB_DDF_ENABLED for this code; a #define in the code is not enough.
+#if defined(RK1_USE_MB_DDF) && !defined(RK1_MB_DDF_ENABLED)
+#error "To use MB_DDF, write set(RK1_USE_MB_DDF ON) in config/user-libraries.cmake and remove the #define RK1_USE_MB_DDF"
+#endif
+
+#ifdef RK1_MB_DDF_ENABLED
 #include "MB_DDF/DDS/DDSCore.h"
 
 #include <atomic>
@@ -51,7 +57,7 @@ int main(int argc, char** argv) {
     worker.join();
     std::printf("RK1 app: C++20 OK, sum %d, %d argument(s)\n", total, argc - 1);
     for (int i = 1; i < argc; ++i) std::printf("  argument %d: %s\n", i, argv[i]);
-#ifdef RK1_USE_MB_DDF
+#ifdef RK1_MB_DDF_ENABLED
     if (!mb_ddf_selfcheck()) return 1;
 #endif
     return 0;

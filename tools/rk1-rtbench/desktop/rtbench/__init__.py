@@ -1,2 +1,2 @@
 """RK1 real-time bench, desktop side: drives the board over SSH, analyses results, renders reports."""
-__version__ = "1.2.0"
+__version__ = "1.3.0"

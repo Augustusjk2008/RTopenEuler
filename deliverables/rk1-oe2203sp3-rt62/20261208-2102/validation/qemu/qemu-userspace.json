@@ -1,0 +1,29 @@
+{
+ "machine": "QEMU virt",
+ "root_device": "/dev/vda",
+ "root_writes": "disposable copy",
+ "kernel_faults": [],
+ "getty_dropin_tested": [
+  "[Service]",
+  "ExecStart=",
+  "ExecStart=-/sbin/agetty --noclear -L 1500000 %I vt100",
+  "[Unit]",
+  "Requires=rk1-enroll.service",
+  "After=rk1-enroll.service"
+ ],
+ "boot1": {
+  "system": "running",
+  "failed_units": 0,
+  "enrolled_marker": "yes",
+  "clean_poweroff": true
+ },
+ "boot2": {
+  "system": "running",
+  "failed_units": 0,
+  "enrolled_marker": "yes",
+  "clean_poweroff": true,
+  "prompt_shown_again": false
+ },
+ "physical_interfaces_tested": false,
+ "result": "pass"
+}

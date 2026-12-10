@@ -30,11 +30,14 @@ STRESS = {"idle": (1.0, 0.0), "idle-nodeep": (1.0, 0.0), "cpu": (1.15, 0.002), "
           "udp": (1.5, 0.006), "disk": (1.3, 0.004), "mixed": (2.6, 0.02), "burst": (2.2, 0.012)}
 
 
-def env():
-    return {"tool": "rk1-rtbench", "tool_version": "1.2.0", "abi": 1, "kernel_release": "5.10.0-rk1-rt62",
+def env(isolated=()):
+    iso = sorted(isolated)
+    return {"tool": "rk1-rtbench", "tool_version": "1.3.0", "abi": 1, "kernel_release": "5.10.0-rk1-rt62",
             "kernel_version": "#1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC", "machine": "aarch64", "hostname": "rk1",
             "model": "RK3588 EVB7 RK1 openEuler", "realtime": "1", "cmdline": "console=ttyS2,1500000n8 root=/dev/mmcblk0p2 rootwait",
-            "clocksource": "arch_sys_counter", "sched_rt_runtime_us": "950000", "sched_rt_period_us": "1000000", "isolated": "",
+            "clocksource": "arch_sys_counter", "sched_rt_runtime_us": "950000", "sched_rt_period_us": "1000000",
+            "isolated": f"{iso[0]}-{iso[-1]}" if iso else "", "isolated_cpus": iso, "nohz_full": "",
+            "affinity": [c for c in range(8) if c not in iso], "irq_default_affinity": "ff",
             "online": list(range(8)), "cpus": [{"cpu": c, "part": "0xd05" if c < 4 else "0xd0b", "group": GROUP[c]} for c in range(8)],
             "cpufreq": [{"policy": "policy0", "cpus": "0 1 2 3", "governor": "performance", "cur_khz": "1296000", "max_khz": "1296000", "min_khz": "408000"},
                         {"policy": "policy4", "cpus": "4 5", "governor": "performance", "cur_khz": "1608000", "max_khz": "1608000", "min_khz": "408000"},
@@ -42,11 +45,15 @@ def env():
             "cpuidle": {"driver": "psci_idle", "governor": "menu", "deep_latency_us": 10, "states": [
                 {"index": 0, "name": "WFI", "desc": "ARM WFI", "latency_us": 1, "residency_us": 1, "disabled": False, "class": "shallow"},
                 {"index": 1, "name": "cpu-sleep", "desc": "cpu-sleep", "latency_us": 120, "residency_us": 1000, "disabled": False, "class": "deep"}]},
+            "devfreq": [{"name": "dmc", "governor": "dmc_ondemand", "cur_freq": "1560000000", "min_freq": "528000000", "max_freq": "2112000000",
+                         "available": "528000000 1068000000 1560000000 2112000000"},
+                        {"name": "fb000000.gpu", "governor": "simple_ondemand", "cur_freq": "300000000", "min_freq": "300000000",
+                         "max_freq": "1000000000", "available": "300000000 400000000 600000000 800000000 1000000000"}],
             "thermal": ["soc-thermal", "bigcore0-thermal"], "data_free_bytes": 28 << 30, "data_mounted": True,
             "module": {"present": True, "idle_tracking": True, "abi": 1}, "mem_total_kb": 3992000, "uid": 0}
 
 
-def case(idx, sc, be, per, rep, seconds, rng, spike=None):
+def case(idx, sc, be, per, rep, seconds, rng, spike=None, isolated=()):
     ticks = seconds * 1_000_000 // per
     n = min(ticks, 30000)
     scale, tail = STRESS[sc]
@@ -56,6 +63,8 @@ def case(idx, sc, be, per, rep, seconds, rng, spike=None):
         cmax = dict.fromkeys(hist, 0)
         ccount = dict.fromkeys(hist, 0)
         g = 1.8 if GROUP[cpu] == "A55" else 1.0
+        # isolated CPUs carry no stress process: only shared caches and memory slow them down
+        scale, tail = (1 + (STRESS[sc][0] - 1) * 0.3, STRESS[sc][1] * 0.2) if cpu in isolated else STRESS[sc]
         if sc == "idle":
             mix = (0.05, 0.55, 0.40) if per >= 1000 else (0.05, 0.85, 0.10)
         elif sc == "idle-nodeep":
@@ -135,11 +144,12 @@ def case(idx, sc, be, per, rep, seconds, rng, spike=None):
     return {"schema": 1, "index": idx, "scenario": sc, "backend": be, "period_us": per, "repeat": rep, "seconds": seconds, "warmup_ticks": -(-1_000_000 // per), "warmup_ms": 1000,
             "status": "complete", "error": "", "priority": 80, "soft_priority": 80 if be in ("soft", "timerfd") else 0,
             "ksoftirqd_boosted": 8 if be in ("soft", "timerfd") else 0, "deep_idle_blocked": sc == "idle-nodeep", "budget_us": 0,
-            "start_mono_ns": 1, "measure_start_ns": 2, "measure_end_ns": 3, "cpus": list(range(8)), "load_cpus": list(range(8)),
+            "start_mono_ns": 1, "measure_start_ns": 2, "measure_end_ns": 3, "cpus": list(range(8)),
+            "load_cpus": [c for c in range(8) if c not in isolated],
             "loads": loads, "load_failures": [], "per_cpu": per_cpu, "telemetry": tel}
 
 
-def main(out, seconds=20, periods=(1000,), repeats=1, scenarios=None, backends=None, spike=None):
+def main(out, seconds=20, periods=(1000,), repeats=1, scenarios=None, backends=None, spike=None, isolated=()):
     out = Path(out)
     (out / "cases").mkdir(parents=True, exist_ok=True)
     rng = random.Random(7)
@@ -147,7 +157,7 @@ def main(out, seconds=20, periods=(1000,), repeats=1, scenarios=None, backends=N
     backends = backends or ["hard", "soft", "rt", "timerfd"]
     plan = {"run_id": "20261207-170000", "label": "RK1 样例数据（合成）", "scenarios": scenarios, "backends": backends, "periods_us": list(periods),
             "seconds": seconds, "repeats": repeats, "warmup_s": 2, "warmup_ms": 1000, "priority": 80, "soft_priority": 80, "budget_us": 0,
-            "cpus": list(range(8)), "load_cpus": list(range(8)), "memory_mib": 8, "io_dir": "/data/rk1-rtbench/io", "io_kib": 64, "io_mib": 32,
+            "cpus": list(range(8)), "load_cpus": [c for c in range(8) if c not in isolated], "memory_mib": 8, "io_dir": "/data/rk1-rtbench/io", "io_kib": 64, "io_mib": 32,
             "udp_bytes": 512, "on_ms": 500, "off_ms": 500, "monitor_ms": 1000, "cases": 0}
     summary = []
     idx = 1
@@ -155,13 +165,16 @@ def main(out, seconds=20, periods=(1000,), repeats=1, scenarios=None, backends=N
         for per in periods:
             for sc in scenarios:
                 for be in backends:
-                    c = case(idx, sc, be, per, rep, seconds, rng, spike)
+                    c = case(idx, sc, be, per, rep, seconds, rng, spike, isolated)
                     name = f"{idx:03d}-{sc}-{be}-{per}us-r{rep}.json"
                     (out / "cases" / name).write_text(json.dumps(c))
                     summary.append({"index": idx, "file": "cases/" + name, "scenario": sc, "backend": be, "period_us": per, "repeat": rep, "status": "complete"})
                     idx += 1
     plan["cases"] = len(summary)
-    (out / "env.json").write_text(json.dumps(env()))
+    e = env(isolated)
+    if isolated:
+        e["cmdline"] += f" isolcpus={e['isolated']} irqaffinity=0,4-7"
+    (out / "env.json").write_text(json.dumps(e))
     (out / "plan.json").write_text(json.dumps(plan))
     (out / "summary.json").write_text(json.dumps({"schema": 1, "run_id": plan["run_id"], "status": "finished", "cases": summary}))
     (out / "events.jsonl").write_text("")

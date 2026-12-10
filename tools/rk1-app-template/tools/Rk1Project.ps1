@@ -319,11 +319,11 @@ function Get-Rk1Soname {
 }
 
 function Get-Rk1ProjectSharedLibraries {
-    # .so files in libs\lib, each with the name the board must have (its SONAME).
+    # .so files in libs\lib, each as @{ Local = file; Name = the name the board must have (its
+    # SONAME) }. Writes one entry per library (none when there are none): collect with @(...).
     param([string]$ProjectRoot, [string]$ToolchainBin)
     $dir = [IO.Path]::Combine($ProjectRoot, 'libs', 'lib')
-    $result = @()
-    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return ,$result }
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
     $readelf = Find-Rk1ArmTool 'readelf' $ToolchainBin
     $seen = @{}
     foreach ($f in (Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '\.so(\.[0-9]+)*$' } | Sort-Object Name)) {
@@ -334,9 +334,8 @@ function Get-Rk1ProjectSharedLibraries {
         }
         if ($seen.ContainsKey($name)) { continue }
         $seen[$name] = $true
-        $result += ,@{ Local = $f.FullName; Name = $name }
+        @{ Local = $f.FullName; Name = $name }
     }
-    return ,$result
 }
 
 function ConvertTo-Rk1Json {
@@ -468,7 +467,7 @@ function Invoke-Rk1Build {
         if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "没有找到编出的程序：$exe" }
         if (-not $NoCheck) {
             $files = @($exe)
-            foreach ($lib in (Get-Rk1ProjectSharedLibraries $S.Root $S.ToolchainBin)) { $files += $lib.Local }
+            foreach ($lib in @(Get-Rk1ProjectSharedLibraries $S.Root $S.ToolchainBin)) { $files += $lib.Local }
             Write-Host '==== 检查能否在板子上运行 ===='
             & ([IO.Path]::Combine($package, 'tools', 'check-binary.ps1')) @files | Out-Host
             if ($LASTEXITCODE -ne 0) { throw '程序或 libs\lib 中的库不能在板子上运行，见上面 check-binary 的说明。' }
@@ -477,7 +476,7 @@ function Invoke-Rk1Build {
         # file name in libs\lib: keep copies under that name for the debugger (launch.json).
         $solibDir = [IO.Path]::Combine($S.Root, 'build', 'aarch64', 'solib')
         if (Test-Path -LiteralPath $solibDir) { Remove-Item -LiteralPath $solibDir -Recurse -Force }
-        $libraries = Get-Rk1ProjectSharedLibraries $S.Root $S.ToolchainBin
+        $libraries = @(Get-Rk1ProjectSharedLibraries $S.Root $S.ToolchainBin)
         if ($libraries.Count -gt 0) {
             New-Item -ItemType Directory -Force -Path $solibDir | Out-Null
             foreach ($lib in $libraries) { Copy-Item -LiteralPath $lib.Local -Destination (Join-Path $solibDir $lib.Name) -Force }

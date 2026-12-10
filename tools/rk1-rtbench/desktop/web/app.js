@@ -103,7 +103,7 @@
       scenarios: sc, backends: picked('backends'), periods_us: picked('periods').map(Number),
       seconds: +$('seconds').value, repeats: +$('repeats').value, budget_us: +$('budget').value || 0,
       probe_warmup_ms: +$('probe-warmup').value || 0,
-      cpus: $('cpus').value.trim() || 'all', load_cpus: $('load-cpus').value.trim() || 'all', warmup_s: +$('warmup').value,
+      cpus: $('cpus').value.trim() || 'all', load_cpus: $('load-cpus').value.trim() || 'auto', warmup_s: +$('warmup').value,
       priority: +$('priority').value, soft_priority: +$('soft-priority').value, memory_mib: +$('memory').value, label: $('label').value.trim(),
     };
   }
@@ -126,7 +126,7 @@
     ['load-cpus', 'load_cpus'], ['warmup', 'warmup_s'], ['priority', 'priority'], ['soft-priority', 'soft_priority'], ['memory', 'memory_mib'], ['label', 'label']];
   function savePrefs() {
     try {
-      localStorage.setItem('rtb-prefs', JSON.stringify({ host: $('host').value, port: $('port').value, user: $('user').value,
+      localStorage.setItem('rtb-prefs', JSON.stringify({ v: 2, host: $('host').value, port: $('port').value, user: $('user').value,
         auth: $('auth-seg').dataset.auth, key: $('key').value, plan: plan() }));
     } catch (e) { /* private mode */ }
   }
@@ -143,6 +143,8 @@
       chips($('backends'), BACK, pl.backends || []);
       chips($('periods'), PERIODS.map((x) => [x, `${x} µs`]), pl.periods_us || [1000]);
       FIELDS.forEach(([id, k]) => { if (pl[k] != null) $(id).value = pl[k]; });
+      // Saved before 1.3.0, where stress on "all" left isolated CPUs out: that is "auto" now.
+      if (!p.v && pl.load_cpus === 'all') $('load-cpus').value = 'auto';
       const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const match = Object.keys(PRESETS).find((k) => { const v = PRESETS[k]; return same(v.scenarios, pl.scenarios) && same(v.backends, pl.backends) && same(v.periods, pl.periods_us) && v.seconds === pl.seconds && v.repeats === pl.repeats; });
       Array.prototype.forEach.call(document.querySelectorAll('#presets button'), (b) => b.setAttribute('aria-pressed', String(!!match && b.dataset.preset === match)));
@@ -209,8 +211,10 @@
           h('dl', { class: 'kv' },
             h('dt', { text: '内核' }), h('dd', { text: `${b.kernel_release} ${b.kernel_version}` }),
             h('dt', { text: 'CPU' }), h('dd', { text: `${b.nproc || '?'} 个（${parts}）` }),
+            h('dt', { text: '隔离核' }), h('dd', { text: b.isolated ? `CPU ${b.isolated}${b.nohz_full ? `；nohz_full ${b.nohz_full}` : ''}` : '无' }),
             h('dt', { text: '/data 剩余' }), h('dd', { text: `${nf0.format(b.data_free_mb)} MB` }),
             h('dt', { text: '睡眠管理' }), h('dd', { text: b.cpuidle_driver || 'none' }),
+            h('dt', { text: '内核调试选项' }), h('dd', { text: kdebug(b.kconfig_debug) }),
             h('dt', { text: '测量模块' }), h('dd', {}, b.module_compatible || b.module_present
               ? h('span', { class: 'badge good' }, h('span', { class: 'dot' }), b.module_present ? '已加载' : '与板上内核匹配')
               : h('span', { class: 'badge warning' }, h('span', { class: 'dot' }), '与板上内核不同：只测实时线程路径，不标记睡眠状态'))));
@@ -222,6 +226,11 @@
     } finally {
       $('btn-probe').disabled = false;
     }
+  }
+  function kdebug(d) {
+    if (!d) return '无法读取内核配置';
+    const all = d.heavy.concat(d.light);
+    return all.length ? `${all.length} 项：${all.join('、')}` : '没有有运行开销的调试选项';
   }
   async function start() {
     $('start-error').textContent = '';
@@ -387,7 +396,8 @@
     const body = h('tbody');
     groupNames().forEach((g) => {
       const s = live.stats[g] || {};
-      body.appendChild(h('tr', {}, h('td', { text: `${g}（CPU ${live.groups[g].join(',')}）` }),
+      const iso = live.groups[g].filter((c) => (live.isolated || []).indexOf(c) >= 0);
+      body.appendChild(h('tr', {}, h('td', { text: `${g}（CPU ${live.groups[g].join(',')}${iso.length ? `；隔离 ${iso.join(',')}` : ''}）` }),
         h('td', { class: 'num', text: us(s.last && s.last[k]) }), h('td', { class: 'num', text: us(s.max && s.max[k]) }),
         h('td', { class: 'num', text: s.samples ? nf0.format(s.samples) : '—' }), h('td', { class: 'num', text: s.samples ? nf0.format(s.deep || 0) : '—' }),
         h('td', { class: 'num', text: s.samples ? nf0.format(s.skipped || 0) : '—' })));
@@ -490,6 +500,7 @@
       live.started = ev.ts;
       live.plan = ev.plan;
       live.groups = {};
+      live.isolated = ev.env.isolated_cpus || [];
       (ev.env.cpus || []).forEach((c) => { if ((ev.plan.cpus || []).indexOf(c.cpu) >= 0) (live.groups[c.group] = live.groups[c.group] || []).push(c.cpu); });
       buildMatrix(ev.plan);
       doneHeader();
@@ -577,7 +588,7 @@
     $('res-html').setAttribute('download', `rk1-rtbench-${id}.html`);
     $('res-csv').href = `/reports/${id}/summary.csv`;
     $('res-zip').href = `/reports/${id}/raw.zip`;
-    const k = (ev.kpis || []).map((x) => `${x.group} 核 ${us(x.worst_nd_max)}`).join('，');
+    const k = (ev.kpis || []).map((x) => `${x.label || x.group + ' 核'} ${us(x.worst_nd_max)}`).join('，');
     $('res-badge').className = 'badge ' + (live.failed ? 'critical' : live.partial ? 'warning' : 'good');
     $('res-eyebrow').textContent = live.failed ? '未完成' : live.partial ? '部分完成' : '测试完成';
     $('res-title').textContent = live.partial ? '测试已停止，已生成部分报告' : '报告已生成';
@@ -595,7 +606,7 @@
       h('td', { text: r.id }), h('td', { text: r.label || '' }), h('td', { text: r.host || '' }),
       h('td', {}, r.status ? h('span', { class: 'st ' + (r.status === 'finished' ? 'good' : 'warning') }, h('span', { class: 'dot' }), r.status === 'finished' ? '完成' : '部分') : h('span', { class: 'muted', text: '无报告' })),
       h('td', { class: 'num', text: r.cases ? String(r.cases) : '—' }),
-      h('td', { text: (r.kpis || []).map((x) => `${x.group} ${us(x.worst_nd_max)}`).join('，') || '—' }),
+      h('td', { text: (r.kpis || []).map((x) => `${x.label || x.group} ${us(x.worst_nd_max)}`).join('，') || '—' }),
       h('td', {}, r.report ? h('a', { href: `/reports/${r.id}/report.html`, target: '_blank', rel: 'noopener', text: '打开报告' }) : null)))
       : h('tr', {}, h('td', { colspan: '7', class: 'muted', text: '还没有测试记录。' })));
     show('history');

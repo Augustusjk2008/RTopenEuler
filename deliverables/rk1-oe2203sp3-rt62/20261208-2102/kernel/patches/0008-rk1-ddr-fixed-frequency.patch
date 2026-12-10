@@ -1,0 +1,22 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
+@@ -553,6 +553,19 @@
+ 				<750000 750000 750000>;
+ 	};
+ };
++
++/*
++ * DDR at one fixed frequency: 2112 MHz, at which the loader trains the LPDDR4X
++ * (the highest DDR operating point of this board; the CPU operating points are
++ * unchanged). Without system-status-level and with auto-freq-en = <0>, the
++ * Rockchip dmc driver only sets the voltage for the running frequency ("don't
++ * add devfreq feature"): no load polling every 50 ms and no frequency switch,
++ * during which the memory accesses of every CPU stall.
++ */
++&dmc {
++	/delete-property/ system-status-level;
++	auto-freq-en = <0>;
++};
+ &i2c2 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c2m3_xfer>;

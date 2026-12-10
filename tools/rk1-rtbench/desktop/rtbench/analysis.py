@@ -30,6 +30,83 @@ BACKENDS = {
 }
 CLASS_LABELS = {"busy": "CPU 忙", "shallow": "浅睡眠唤醒", "deep": "深度睡眠唤醒", "unknown": "未标记"}
 LOAD_LABELS = {"cpu": "计算", "memory": "内存复制", "sched": "线程交接", "udp": "UDP 报文", "disk": "eMMC 事务"}
+# CPU groups: core types (named after the core, e.g. A55), "all" when there are several types, and,
+# when the kernel isolates CPUs (isolcpus=), the isolated and the other measured CPUs.
+GROUP_LABELS = {"all": "全部核", "isolated": "隔离核", "housekeeping": "非隔离核"}
+
+# Kernel options shown in the report (read by the desktop from /proc/config.gz or /boot/config-*).
+# Cost of the debugging options while nobody uses them: "heavy" = checks or bookkeeping on hot paths
+# (every lock, interrupt or preemption toggle, allocation); "light" = small fixed cost on such paths;
+# "idle" = practically nothing until used. None: not a debugging option.
+KCONFIG = [
+    ("PREEMPT_RT", None, "完全可抢占实时内核"),
+    ("HZ", None, "时钟节拍频率（Hz）"),
+    ("NO_HZ_IDLE", None, "空闲时停止时钟节拍"),
+    ("NO_HZ_FULL", None, "只有一个任务运行时也停止节拍（配合 nohz_full=）"),
+    ("RCU_NOCB_CPU", None, "RCU 回调可移出指定核（配合 rcu_nocbs=）"),
+    ("RCU_BOOST", None, "RCU 读者优先级提升"),
+    ("CPU_ISOLATION", None, "支持 isolcpus= 隔离核"),
+    ("CPU_FREQ", None, "CPU 调频"),
+    ("CPU_IDLE", None, "CPU 睡眠状态"),
+    ("PM_DEVFREQ", None, "设备调频（DDR、GPU、NPU 等）"),
+    ("ARM_ROCKCHIP_DMC_DEVFREQ", None, "Rockchip DDR 调频驱动"),
+    ("PROVE_LOCKING", "heavy", "锁依赖检查：每次加锁都记录并校验"),
+    ("DEBUG_LOCK_ALLOC", "heavy", "锁的分配与释放检查（启用 lockdep）"),
+    ("LOCK_STAT", "heavy", "锁争用统计"),
+    ("DEBUG_RT_MUTEXES", "heavy", "rt_mutex 检查：PREEMPT_RT 上普通自旋锁也基于 rt_mutex，加锁都走慢路径"),
+    ("IRQSOFF_TRACER", "heavy", "关中断时长跟踪：每次开关中断都进入跟踪代码"),
+    ("PREEMPT_TRACER", "heavy", "关抢占时长跟踪：每次开关抢占都进入跟踪代码"),
+    ("SLUB_DEBUG_ON", "heavy", "默认打开 SLUB 对象检查"),
+    ("KASAN", "heavy", "内存访问检查"),
+    ("KCSAN", "heavy", "数据竞争检查"),
+    ("DEBUG_OBJECTS", "heavy", "内核对象生命周期检查"),
+    ("DEBUG_KMEMLEAK", "heavy", "内存泄漏检查"),
+    ("DEBUG_PREEMPT", "light", "抢占计数检查：开关抢占变成带检查的函数调用"),
+    ("DEBUG_SPINLOCK", "light", "原始自旋锁检查（不再内联）"),
+    ("DEBUG_ATOMIC_SLEEP", "light", "原子上下文中睡眠的检查"),
+    ("DEBUG_LIST", "light", "链表操作检查"),
+    ("DEBUG_VM", "light", "内存管理检查"),
+    ("DEBUG_PAGEALLOC", "light", "页分配检查（debug_pagealloc=on 时开销很大）"),
+    ("DEBUG_CREDENTIALS", "light", "进程凭据检查"),
+    ("SCHEDSTATS", "light", "调度统计"),
+    ("TASK_DELAY_ACCT", "light", "任务延迟统计（5.10 默认开启）"),
+    ("RCU_TRACE", "light", "RCU 跟踪事件"),
+    ("SOFTLOCKUP_DETECTOR", "light", "软锁死检测：每个核周期性运行检测任务"),
+    ("SLUB_DEBUG", "idle", "SLUB 检查功能（slub_debug= 打开后才检查）"),
+    ("SCHED_DEBUG", "idle", "调度器调试接口（/proc/sched_debug 等）"),
+    ("FTRACE", "idle", "ftrace 跟踪框架"),
+    ("FUNCTION_TRACER", "idle", "函数跟踪"),
+    ("KPROBES", "idle", "kprobes 动态探针"),
+    ("DEBUG_FS", "idle", "debugfs"),
+]
+KCONFIG_KEYS = [k for k, _, _ in KCONFIG]
+
+
+def group_label(g):
+    return GROUP_LABELS.get(g, f"{g} 核")
+
+
+def kconfig_debug(values):
+    """Debugging options that are set, by cost: {"heavy": [...], "light": [...]} (None: config unknown)."""
+    if values is None:
+        return None
+    on = {k for k, v in values.items() if v not in (None, "", "n")}
+    return {cost: [k for k, c, _ in KCONFIG if c == cost and k in on] for cost in ("heavy", "light")}
+
+
+def cpu_list_text(cpus):
+    """[0, 1, 2, 3, 5] -> "0-3,5"."""
+    out, run = [], []
+    for c in sorted(set(cpus)):
+        if run and c == run[-1] + 1:
+            run.append(c)
+            continue
+        if run:
+            out.append(f"{run[0]}-{run[-1]}" if len(run) > 2 else ",".join(map(str, run)))
+        run = [c]
+    if run:
+        out.append(f"{run[0]}-{run[-1]}" if len(run) > 2 else ",".join(map(str, run)))
+    return ",".join(out)
 
 
 # ------------------------------------------------------------------ histogram helpers
@@ -121,6 +198,14 @@ def cpu_groups(env, cpus):
     return {g: groups[g] for g in order}
 
 
+def isolation_groups(env, cpus):
+    """Measured CPUs split into isolated (isolcpus=) and the others; empty unless both kinds were measured."""
+    iso = set(env.get("isolated_cpus") or [])
+    a = [c for c in cpus if c in iso]
+    b = [c for c in cpus if c not in iso]
+    return {"isolated": a, "housekeeping": b} if a and b else {}
+
+
 # ------------------------------------------------------------------ metrics
 def summarize(per_cpu_list):
     """Metrics for a set of per-CPU result objects (one CPU group, possibly several repeats)."""
@@ -195,13 +280,23 @@ def analyze(run_dir, meta_extra=None):
     measured = sorted({c for case in cases for c in case.get("cpus", [])}) or env.get("online", [])
     groups = cpu_groups(env, measured)
     group_names = list(groups) + (["all"] if len(groups) > 1 else [])
+    group_kind = {g: "type" for g in groups}
+    if len(groups) > 1:
+        group_kind["all"] = "all"
+    iso_groups = isolation_groups(env, measured)
+    group_names += list(iso_groups)
+    group_kind.update({g: "isolation" for g in iso_groups})
+    # the group that holds every measured CPU
+    all_group = "all" if len(groups) > 1 else next(iter(groups), "all")
     scen_present = [s for s in SCENARIO_ORDER if any(c["scenario"] == s for c in cases)]
     back_present = [b for b in BACKEND_ORDER if any(c["backend"] == b for c in cases)]
     periods = sorted({c["period_us"] for c in cases})
     ok_cases = [c for c in cases if c.get("status") in ("complete", "interrupted") and c.get("per_cpu")]
 
     def cpus_of(group):
-        return measured if group == "all" else groups[group]
+        if group == "all":
+            return measured
+        return groups[group] if group in groups else iso_groups[group]
 
     # cells: backend|period|group|scenario
     cells = {}
@@ -363,9 +458,11 @@ def analyze(run_dir, meta_extra=None):
                   budget_us=budget, plan=plan, env=env, **dict(dict(desktop_version=__version__), **(meta_extra or {}))),
         labels=dict(scenarios={k: v[0] for k, v in SCENARIOS.items()}, scenario_desc={k: v[1] for k, v in SCENARIOS.items()},
                     backends={k: v[0] for k, v in BACKENDS.items()}, backend_desc={k: v[1] for k, v in BACKENDS.items()},
-                    classes=CLASS_LABELS, impact=IMPACT_LABELS, loads=LOAD_LABELS),
+                    classes=CLASS_LABELS, impact=IMPACT_LABELS, loads=LOAD_LABELS,
+                    groups={g: group_label(g) for g in group_names},
+                    kconfig={k: dict(cost=c, desc=t) for k, c, t in KCONFIG}),
         dims=dict(scenarios=scen_present, backends=back_present, periods=periods, groups=group_names,
-                  group_cpus={g: cpus_of(g) for g in group_names}),
+                  group_cpus={g: cpus_of(g) for g in group_names}, group_kind=group_kind, all_group=all_group),
         cells=cells, per_cpu=per_cpu_cells, impact=impact, timelines=timelines, loads=load_table,
         load_failures={k: sorted(v) for k, v in load_failures.items()}, outliers=outliers, cases=case_list,
     )
@@ -382,6 +479,11 @@ def _primary(data):
     return None
 
 
+def _groups_of_kind(d, kind):
+    kinds = d.get("group_kind") or {}
+    return [g for g in d["groups"] if kinds.get(g, "all" if g == "all" else "type") == kind]
+
+
 def kpis(data):
     d, cells = data["dims"], data["cells"]
     be = _primary(data)
@@ -390,14 +492,14 @@ def kpis(data):
         return out
     per = d["periods"][0] if d["periods"] else None
     stress = [s for s in d["scenarios"] if s not in BASELINES]
-    for g in [x for x in d["groups"] if x != "all"] or d["groups"]:
+    for g in (_groups_of_kind(d, "isolation") + _groups_of_kind(d, "type")) or d["groups"]:
         worst = None
         for sc in stress or d["scenarios"]:
             c = cells.get(f"{be}|{per}|{g}|{sc}")
             if c and c["nd_max"] is not None and (worst is None or c["nd_max"] > worst[1]):
                 worst = (sc, c["nd_max"])
         base = cells.get(f"{be}|{per}|{g}|idle")
-        out.append(dict(group=g, backend=be, period=per, worst_scenario=worst and worst[0], worst_nd_max=worst and worst[1],
+        out.append(dict(group=g, label=group_label(g), backend=be, period=per, worst_scenario=worst and worst[0], worst_nd_max=worst and worst[1],
                         base_p999=base and base["nd_p999"], base_deep_share=base and base["deep_share"],
                         base_max=base and base["max"]))
     return out
@@ -407,7 +509,8 @@ def findings(data):
     d, cells, labels = data["dims"], data["cells"], data["labels"]
     out = []
     budget = data["meta"]["budget_us"]
-    groups = [g for g in d["groups"] if g != "all"] or d["groups"]
+    # Core-type groups; the isolated and other CPUs are compared in their own finding.
+    groups = _groups_of_kind(d, "type") or d["groups"]
     stress = [s for s in d["scenarios"] if s not in BASELINES]
     sname, bname = labels["scenarios"], labels["backends"]
     be = _primary(data)
@@ -512,7 +615,7 @@ def findings(data):
     miss = []
     for k, c in cells.items():
         b, per, g, sc = k.split("|")
-        if g != "all" and c["skipped"]:
+        if g in groups and c["skipped"]:
             miss.append((c["skipped"], b, per, g, sc))
     if miss:
         miss.sort(reverse=True)
@@ -526,7 +629,7 @@ def findings(data):
     spikes = []
     for k, c in cells.items():
         b, per, g, sc = k.split("|")
-        if g != "all" and c.get("spike"):
+        if g in groups and c.get("spike"):
             spikes.append((c["spike"]["late"], b, per, g, sc, c["spike"]))
     if spikes:
         spikes.sort(reverse=True)
@@ -549,6 +652,12 @@ def findings(data):
     out += _simultaneous_findings(data, sname, bname)
     # 4f. worst samples recurring at the same point of every second
     out += _periodic_findings(data, sname, bname)
+    # 4g. isolated CPUs (isolcpus=) against the other CPUs
+    out += _isolation_findings(data, be, per0, stress, cell, sname, bname)
+    # 4h. DDR frequency scaling, unless the chip-wide finding above already covers it
+    out += _ddr_findings(data, chip_wide=any(f["title"] == "多核同时出现的延迟" for f in out))
+    # 4i. kernel debugging options
+    out += _kconfig_findings(data)
 
     # 5. CPU group comparison
     if len(groups) == 2 and be and per0 is not None:
@@ -755,10 +864,173 @@ def _simultaneous_findings(data, sname, bname):
                      + "、".join(f"{'第 %d 轮 ' % e[0] if reps else ''}第 {e[1]:.2f} 秒 {e[2]} 个核 {fmt_us(e[3])}–{fmt_us(e[4])}"
                                  for e in sorted(ev, key=lambda e: (e[0], e[1]))[:4]))
     text = (f"有 {len(events)} 次在同一毫秒内 {need} 个以上的核同时出现较大延迟：" + "；".join(parts[:4]) + "。"
-            "所有核同时受影响，说明是整个芯片范围的事件，而不是某个核上的调度问题；常见原因是 DDR 或总线变频（切换期间所有核的访存暂停），"
-            "或全局同步操作（例如修改内核代码时让所有核同步）。可查看 /sys/class/devfreq/ 下各设备（DDR 通常名为 dmc）的 governor 与 trans_stat，"
-            "把 DDR 固定在一个频率后重测确认。")
+            "所有核同时受影响，说明是整个芯片范围的事件，而不是某个核上的调度问题。")
+    dmc = _ddr_devfreq(data["meta"]["env"])
+    if dmc is None:  # runner before 1.3.0: DDR state not recorded
+        text += ("常见原因是 DDR 或总线变频（切换期间所有核的访存暂停），或全局同步操作（例如修改内核代码时让所有核同步）。"
+                 "可查看 /sys/class/devfreq/ 下各设备（DDR 通常名为 dmc）的 governor 与 trans_stat，把 DDR 固定在一个频率后重测确认。")
+    elif dmc.get("scaling"):
+        text += (f"测试时 DDR 动态调频开启（{dmc['text']}），切换频率期间所有核的访存暂停，这是最可能的原因；"
+                 "把 DDR 固定在一个频率后重测确认（/sys/class/devfreq/ 下 DDR 设备的 trans_stat 记录了切换次数）。")
+    else:
+        text += (f"测试时 DDR 频率没有变化（{dmc['text']}），原因不是 DDR 变频；其他芯片范围的原因有全局同步操作"
+                 "（例如修改内核代码、所有核同步执行的函数调用）、固件调用期间的总线占用、温控或电源管理动作。")
     return [dict(level="warn", title="多核同时出现的延迟", text=text)]
+
+
+def _mhz(hz):
+    try:
+        return round(int(hz) / 1e6)
+    except (TypeError, ValueError):
+        return None
+
+
+def _ddr_devfreq(env):
+    """State of the DDR controller's frequency scaling (devfreq "dmc"); None when not recorded."""
+    lst = env.get("devfreq")
+    if lst is None:
+        return None
+    dev = next((x for x in lst if "dmc" in (x.get("name") or "")), None)
+    if dev is None:
+        return dict(scaling=False, text="/sys/class/devfreq 中没有 DDR 设备 dmc，DDR 固定在启动时的频率")
+    freqs = sorted({f for f in (_mhz(x) for x in (dev.get("available") or "").split()) if f})
+    lo, hi, cur = _mhz(dev.get("min_freq")), _mhz(dev.get("max_freq")), _mhz(dev.get("cur_freq"))
+    gov = (dev.get("governor") or "").strip()
+    usable = [f for f in freqs if (lo is None or f >= lo) and (hi is None or f <= hi)]
+    scaling = len(usable) > 1 and gov not in ("userspace", "performance", "powersave")
+    text = f"{dev['name']}，调频策略 {gov or '未知'}，当前 {cur} MHz"
+    if scaling:
+        text += f"，可在 {'/'.join(map(str, usable))} MHz 之间切换"
+    return dict(scaling=scaling, text=text)
+
+
+def _ddr_findings(data, chip_wide):
+    dmc = _ddr_devfreq(data["meta"]["env"])
+    if not dmc or not dmc["scaling"] or chip_wide:
+        return []
+    return [dict(level="info", title="DDR 动态调频",
+                 text=f"测试时 DDR 动态调频开启（{dmc['text']}）。每次切换频率时所有核的访存都要暂停，可能造成所有核同时出现延迟；"
+                      "本次没有观察到这种多核同时的延迟。对延迟要求高的系统可以把 DDR 固定在一个频率。")]
+
+
+def mask_cpus(mask):
+    """/proc/irq/default_smp_affinity style hex mask ("f", "00000000,000000ff") -> CPU numbers."""
+    try:
+        v = int((mask or "").replace(",", "").strip() or "0", 16)
+    except ValueError:
+        return []
+    return [i for i in range(v.bit_length()) if v >> i & 1]
+
+
+def _cmdline_params(cmdline, names):
+    out = {}
+    for tok in (cmdline or "").split():
+        k, eq, v = tok.partition("=")
+        if eq and k in names:
+            out[k] = v
+    return out
+
+
+def _isolation_findings(data, be, per, stress, cell, sname, bname):
+    """Isolated CPUs (isolcpus=) compared with the other measured CPUs."""
+    env, d, plan = data["meta"]["env"], data["dims"], data["meta"]["plan"]
+    iso_all = env.get("isolated_cpus")
+    if not iso_all:  # nothing isolated, or a runner before 1.3.0 that could not measure isolated CPUs
+        return []
+    title = "隔离核"
+    params = _cmdline_params(env.get("cmdline"), ("isolcpus", "nohz_full", "rcu_nocbs", "irqaffinity"))
+    have = [f"{k}={params[k]}" for k in ("isolcpus", "nohz_full", "rcu_nocbs", "irqaffinity") if k in params]
+    missing = [k + "=" for k in ("nohz_full", "rcu_nocbs", "irqaffinity") if k not in params]
+    kp = "内核参数：" + "；".join(x for x in ("，".join(have), f"未设置 {'、'.join(missing)}" if missing else "") if x) + "。"
+    irq = mask_cpus(env.get("irq_default_affinity"))
+    if set(irq) & set(iso_all):
+        kp += f"设备中断默认送往 CPU {cpu_list_text(irq)}，包括隔离核；可用 irqaffinity= 改到非隔离核。"
+    iso, hk = d["group_cpus"].get("isolated"), d["group_cpus"].get("housekeeping")
+    if not iso or not hk:
+        measured = d["group_cpus"].get(d.get("all_group") or "all") or []
+        which = "只测量了隔离核" if measured and set(measured) <= set(iso_all) else "隔离核没有测量"
+        return [dict(level="info", title=title, text=f"板上隔离了 CPU {cpu_list_text(iso_all)}，本次{which}（测量核 {cpu_list_text(measured)}），"
+                                                     f"无法比较隔离核与其他核。{kp}")]
+    if not be or per is None:
+        return []
+    load = plan.get("load_cpus") or []
+    on_iso = sorted(set(load) & set(iso))
+
+    def worst(g, metric):
+        rows = [(sc, cell(be, per, g, sc)) for sc in stress]
+        rows = [(sc, metric(c)) for sc, c in rows if c and c.get("nd_max") is not None and c.get("nd_p999") is not None]
+        return max(rows, key=lambda r: r[1]) if rows else (None, None)
+
+    p999 = lambda c: c["nd_p999"]  # noqa: E731
+    bi, bh = cell(be, per, "isolated", "idle"), cell(be, per, "housekeeping", "idle")
+    (si, p_i), (sh, p_h) = worst("isolated", p999), worst("housekeeping", p999)
+    (mi, x_i), (mh, x_h) = worst("isolated", _without_spike), worst("housekeeping", _without_spike)
+    text = (f"隔离核 CPU {cpu_list_text(iso)} 与非隔离核 CPU {cpu_list_text(hk)}（{bname.get(be)}，周期 {per} µs，不含深度睡眠唤醒）："
+            f"空载 P99.9 {fmt_us(bi and bi['nd_p999'])} 与 {fmt_us(bh and bh['nd_p999'])}")
+    both = p_i is not None and p_h is not None
+    if both:
+        text += (f"；压力下最坏 P99.9 {fmt_us(p_i)}（{sname.get(si)}）与 {fmt_us(p_h)}（{sname.get(sh)}）"
+                 f"；压力下最大 {fmt_us(x_i)}（{sname.get(mi)}）与 {fmt_us(x_h)}（{sname.get(mh)}）")
+    text += "。"
+    if stress:
+        text += (f"压力进程也运行在隔离核 CPU {cpu_list_text(on_iso)} 上（压力核设置包含隔离核），两组的差别只来自中断与内核任务的分配。" if on_iso
+                 else f"压力进程只运行在非隔离核 CPU {cpu_list_text(load)} 上，隔离核上只有测量线程。")
+    # Core types differ in speed: when the isolated CPUs are of one type and other CPUs of that type
+    # were measured too, judge on that like-for-like pair (per-CPU worst P99.9 under stress, median).
+    types = {c["cpu"]: c["group"] for c in env.get("cpus", [])}
+    iso_types = {types.get(c) for c in iso}
+    mixed = len(iso_types | {types.get(c) for c in hk}) > 1
+    judge = (p_i, p_h, x_i, x_h) if both else None
+    peers = [c for c in hk if len(iso_types) == 1 and types.get(c) in iso_types]
+    if stress and peers and mixed:
+        def worst_cpu(cpus, key):
+            out = []
+            for c in cpus:
+                vals = [((data["per_cpu"].get(f"{be}|{per}|{sc}") or {}).get(str(c)) or {}).get(key) for sc in stress]
+                vals = [v for v in vals if v is not None]
+                if vals:
+                    out.append(max(vals))
+            return out
+        wi, wp = worst_cpu(iso, "nd_p999"), worst_cpu(peers, "nd_p999")
+        mxi, mxp = worst_cpu(iso, "nd_max"), worst_cpu(peers, "nd_max")
+        if wi and wp and mxi and mxp:
+            judge, mixed = (statistics.median(wi), statistics.median(wp), max(mxi), max(mxp)), False
+            text += (f"同为 {next(iter(iso_types))} 核相比：压力下最坏 P99.9（各核中位）隔离核 {fmt_us(judge[0])}、"
+                     f"非隔离的 CPU {cpu_list_text(peers)} {fmt_us(judge[1])}，最大 {fmt_us(judge[2])} 与 {fmt_us(judge[3])}。")
+    level = "info"
+    if judge and not on_iso:
+        a, b, xa, xb = judge
+        if a <= 0.8 * b and xa <= 0.8 * xb:
+            level = "good"
+            text += ("隔离有效：压力对隔离核的影响明显小于非隔离核。隔离核上剩下的影响来自所有核共享的缓存、内存带宽与总线，"
+                     "以及仍送到隔离核的中断（见 /proc/interrupts）。")
+        elif a > max(1.25 * b, b + 3) or xa > max(1.5 * xb, xb + 20):
+            level = "warn"
+            text += ("隔离核反而比非隔离核差：检查隔离核上是否仍有设备中断（/proc/interrupts，irqaffinity=）、"
+                     "周期性的内核任务与定时器（nohz_full=、rcu_nocbs=）"
+                     + ("，以及两组核的类型（小核通常更慢）。" if mixed else "。"))
+        else:
+            text += ("隔离核与非隔离核差别不大：压力主要通过所有核共享的缓存、内存带宽和总线起作用，"
+                     "isolcpus 只能避开同一核上的调度干扰。")
+    return [dict(level=level, title=title, text=text + kp)]
+
+
+def _kconfig_findings(data):
+    kc = (data["meta"].get("board") or {}).get("kconfig")
+    if not kc or kc.get("values") is None:
+        return []
+    dbg = kconfig_debug(kc["values"])
+    title = "内核调试选项"
+    if dbg["heavy"]:
+        return [dict(level="warn", title=title,
+                     text=f"内核打开了在热点路径上有明显开销的调试选项：{'、'.join(dbg['heavy'])}"
+                          + (f"；另有开销较小的：{'、'.join(dbg['light'])}" if dbg["light"] else "")
+                          + "。它们在加锁、开关中断或抢占、内存分配等路径上增加检查，会抬高延迟，实时系统的正式内核应关闭。")]
+    if dbg["light"]:
+        return [dict(level="info", title=title,
+                     text=f"内核打开了以下调试选项：{'、'.join(dbg['light'])}。它们在加锁、调度等路径上增加少量固定开销，"
+                          "单独影响不大；正式使用的实时内核通常关闭。")]
+    return [dict(level="good", title=title, text="内核没有打开有运行开销的调试选项（ftrace 等跟踪功能不用时几乎没有开销）。")]
 
 
 def _periodic_findings(data, sname, bname):
@@ -804,8 +1076,8 @@ def _periodic_findings(data, sname, bname):
         text += ("其中 " + "、".join(f"{bname.get(f['b'])} · {sname.get(f['sc'])}" for f in samp)
                  + " 与本工具每秒一次的系统状态采样同时，可能是采样本身造成的。")
     if len(samp) < len(found):
-        text += ("其余与本工具的采样时刻不同，来自系统中其他每秒一次的活动，例如内核的实时带宽定时器"
-                 "（/proc/sys/kernel/sched_rt_runtime_us 不为 -1 时每秒运行）、温度轮询或其他程序。")
+        text += ("其余与本工具的采样时刻不同，来自系统中其他每秒一次的活动，例如温度轮询、驱动或固件的周期性工作、其他程序；"
+                 "内核的实时带宽定时器（/proc/sys/kernel/sched_rt_runtime_us 不为 -1 时）也每秒运行一次，但每次通常只占几微秒。")
     return [dict(level="info", title="每秒一次的周期性延迟", text=text)]
 
 

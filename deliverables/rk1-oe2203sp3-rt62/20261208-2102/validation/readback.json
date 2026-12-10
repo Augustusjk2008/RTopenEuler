@@ -1,0 +1,56 @@
+{
+  "disk_sha256": "f8fe1611c6256b252e48c600763cd8586f089bbb8dbe43be4e868ee5d330b379",
+  "disk_bytes": 82872296,
+  "raw_bytes": 601882624,
+  "partitions": [
+    {
+      "start": 40960,
+      "end": 131071,
+      "guid": "2d85e734-0bb7-5937-9420-c47b66790114",
+      "name": "boot",
+      "filesystem": "vfat"
+    },
+    {
+      "start": 131072,
+      "end": 1173503,
+      "guid": "85843cfe-9839-547f-8153-84db575643dd",
+      "name": "rootfs",
+      "filesystem": "ext4"
+    }
+  ],
+  "boot_sha256": {
+    "Image": "997f4ba7d484fe9e43354cce0506d056b9ba6c30c5e564f707013f8dc7c47d50",
+    "initrd.img": "8ab549f68235d99841cd0f3ff06bcd889e10535f126a458a0684653f38fc6dcf",
+    "rk3588-evb7-openEuler.dtb": "7d7f29f4f3c0ff9430f6c3b20c9c967806b16dede25c190bd9462dbcc6303cfb",
+    "extlinux/extlinux.conf": "dcc24eb779d13a829b840e72080098dd4bf1e7939d9325265c01cac83b9e8b89"
+  },
+  "kernel": {
+    "kernelrelease": "5.10.0-rk1-rt62",
+    "embedded_config_sha256": "f4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f",
+    "image_header_size": 27066368,
+    "built_in_matches": [
+      "rockchip,rk3588-dwcmshc",
+      "rockchip,rk806",
+      "rockchip,rk3588-pinctrl",
+      "rockchip,rk3588-cru",
+      "rockchip,rk3588-power-controller",
+      "rockchip,rk3066-spi"
+    ]
+  },
+  "initrd": {
+    "init_chain": [
+      "/usr/lib/systemd/systemd",
+      "/usr/lib/ld-linux-aarch64.so.1"
+    ],
+    "aarch64_elf_files": 113
+  },
+  "root_init_chain": [
+    "/usr/lib/systemd/systemd",
+    "/usr/lib/ld-linux-aarch64.so.1"
+  ],
+  "modules": {
+    "count": 22,
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64"
+  },
+  "verified_schematic_balls": 110
+}

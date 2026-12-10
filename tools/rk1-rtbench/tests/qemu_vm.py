@@ -38,9 +38,10 @@ def _free_port():
 
 
 class RK1VM:
-    def __init__(self, image, initrd, rootfs, password, smp=4, mem_mb=2048, log=None):
+    def __init__(self, image, initrd, rootfs, password, smp=4, mem_mb=2048, log=None, append=""):
         self.image, self.initrd, self.rootfs = Path(image), Path(initrd), Path(rootfs)
         self.password, self.smp, self.mem_mb = password, smp, mem_mb
+        self.append = append   # extra kernel command line, e.g. "isolcpus=2-3"
         self.log_path = Path(log) if log else None
         self.port = _free_port()
         self.tmp = None
@@ -81,7 +82,8 @@ class RK1VM:
             "-netdev", f"user,id=other,restrict=on,hostfwd=tcp:127.0.0.1:{other}-10.0.2.15:22",
             "-device", "virtio-net-device,netdev=other,mac=52:54:00:00:00:02",
             "-append", "console=ttyAMA0 root=/dev/vda rw rootwait rd.fstab=no fstab=no "
-                       "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1",
+                       "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1"
+                       + (" " + self.append if self.append else ""),
         ]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
         self.sel = selectors.DefaultSelector()

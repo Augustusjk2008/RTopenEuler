@@ -51,7 +51,7 @@
 #include <vector>
 #include "rtbench_abi.h"
 
-#define TOOL_VERSION "1.2.0"
+#define TOOL_VERSION "1.3.0"
 static const char *DEVICE = "/dev/rk1-rtbench";
 
 using u64 = uint64_t;
@@ -219,7 +219,25 @@ static std::vector<CpuDesc> cpu_topology() {
     }
     return v;
 }
-static std::vector<int> online_cpus() {
+// CPU list in the kernel's sysfs format ("0-3,5"); empty or "(null)" gives an empty list.
+static std::vector<int> parse_cpu_list(const std::string &text) {
+    std::vector<int> v;
+    std::string s = trim(text);
+    if (s.empty() || s == "(null)") return v;
+    for (auto &tok : split(s, ',')) {
+        auto t = trim(tok);
+        if (t.empty()) continue;
+        auto r = split(t, '-');
+        int a = atoi(r[0].c_str()), b = r.size() > 1 ? atoi(r[1].c_str()) : a;
+        for (int c = a; c <= b && c < CPU_SETSIZE; c++) v.push_back(c);
+    }
+    std::sort(v.begin(), v.end());
+    v.erase(std::unique(v.begin(), v.end()), v.end());
+    return v;
+}
+// CPUs this process may run on. With isolcpus= the isolated CPUs are missing here: every task
+// started normally inherits the housekeeping CPUs only.
+static std::vector<int> affinity_cpus() {
     std::vector<int> v;
     cpu_set_t set;
     CPU_ZERO(&set);
@@ -227,6 +245,13 @@ static std::vector<int> online_cpus() {
     for (int i = 0; i < CPU_SETSIZE; i++) if (CPU_ISSET(i, &set)) v.push_back(i);
     return v;
 }
+// Online CPUs, isolated ones included: measurement and load threads pin themselves to their CPU,
+// which root may do on an isolated CPU too.
+static std::vector<int> online_cpus() {
+    auto v = parse_cpu_list(read_file("/sys/devices/system/cpu/online"));
+    return v.empty() ? affinity_cpus() : v;
+}
+static std::vector<int> isolated_cpus() { return parse_cpu_list(read_file("/sys/devices/system/cpu/isolated")); }
 
 struct IdleState { int index; std::string name, desc; u64 latency_us = 0, residency_us = 0; bool disabled = false; };
 struct IdleTable {
@@ -745,6 +770,10 @@ static std::string environment_json() {
       << ",\"sched_rt_runtime_us\":" << q(read_file("/proc/sys/kernel/sched_rt_runtime_us"))
       << ",\"sched_rt_period_us\":" << q(read_file("/proc/sys/kernel/sched_rt_period_us"))
       << ",\"isolated\":" << q(read_file("/sys/devices/system/cpu/isolated"))
+      << ",\"isolated_cpus\":" << arr(isolated_cpus())
+      << ",\"nohz_full\":" << q(read_file("/sys/devices/system/cpu/nohz_full"))
+      << ",\"affinity\":" << arr(affinity_cpus())
+      << ",\"irq_default_affinity\":" << q(read_file("/proc/irq/default_smp_affinity"))
       << ",\"online\":" << arr(online) << ",\"cpus\":[";
     for (size_t i = 0; i < cpus.size(); i++)
         o << (i ? "," : "") << "{\"cpu\":" << cpus[i].cpu << ",\"part\":" << q(cpus[i].part) << ",\"group\":" << q(cpus[i].group) << "}";
@@ -764,7 +793,17 @@ static std::string environment_json() {
           << ",\"latency_us\":" << s.latency_us << ",\"residency_us\":" << s.residency_us << ",\"disabled\":" << (s.disabled ? "true" : "false")
           << ",\"class\":" << q(it.active() ? (s.latency_us >= it.deep_latency_us ? "deep" : "shallow") : "shallow") << "}";
     }
-    o << "]},\"thermal\":[";
+    o << "]},\"devfreq\":[";
+    // Frequency scaling of other devices, above all the DDR controller (dmc).
+    first = true;
+    for (auto &d : list_dir("/sys/class/devfreq")) {
+        std::string b = "/sys/class/devfreq/" + d + "/";
+        o << (first ? "" : ",") << "{\"name\":" << q(d) << ",\"governor\":" << q(read_file(b + "governor"))
+          << ",\"cur_freq\":" << q(read_file(b + "cur_freq")) << ",\"min_freq\":" << q(read_file(b + "min_freq"))
+          << ",\"max_freq\":" << q(read_file(b + "max_freq")) << ",\"available\":" << q(read_file(b + "available_frequencies")) << "}";
+        first = false;
+    }
+    o << "],\"thermal\":[";
     auto tz = thermal_zones();
     for (size_t i = 0; i < tz.size(); i++) o << (i ? "," : "") << q(tz[i].name);
     struct statvfs sv{};
@@ -799,8 +838,16 @@ struct Plan {
 };
 static const std::set<std::string> SCENARIOS{"idle", "idle-nodeep", "cpu", "memory", "sched", "udp", "disk", "mixed", "burst"};
 static const std::set<std::string> BACKENDS{"hard", "soft", "rt", "timerfd"};
-static std::vector<int> parse_cpus(const std::string &s, const std::vector<int> &allowed) {
+// "all": every online CPU, isolated ones included. "auto": the online CPUs that are not isolated
+// (all of them when none is), the default for the load: on a system with isolcpus=, real-time work
+// runs on the isolated CPUs and everything else on the others.
+static std::vector<int> parse_cpus(const std::string &s, const std::vector<int> &allowed, const std::vector<int> &isolated) {
     if (s.empty() || s == "all") return allowed;
+    if (s == "auto") {
+        std::vector<int> v;
+        for (int c : allowed) if (std::find(isolated.begin(), isolated.end(), c) == isolated.end()) v.push_back(c);
+        return v.empty() ? allowed : v;
+    }
     std::set<int> v;
     for (auto &tok : split(s, ',')) {
         auto r = split(tok, '-');
@@ -1384,7 +1431,9 @@ static void usage() {
           "            [--seconds N] [--repeats N] [--warmup-s N] [--warmup-ms N] [--cpus LIST] [--load-cpus LIST]\n"
           "            [--priority N] [--soft-priority N] [--budget-us N] [--workers kind=N,...] [--memory-mib N]\n"
           "            [--io-dir DIR] [--io-kib N] [--io-mib N] [--udp-bytes N] [--on-ms N] [--off-ms N]\n"
-          "            [--monitor-ms N] [--outliers N] [--run-id ID] [--label TEXT]\n", stderr);
+          "            [--monitor-ms N] [--outliers N] [--run-id ID] [--label TEXT]\n"
+          "       CPU LIST: all (every online CPU, isolated ones included; default for --cpus), auto (the online\n"
+          "       CPUs that are not isolated; default for --load-cpus), or numbers such as 1-3,5\n", stderr);
 }
 
 int main(int argc, char **argv) {
@@ -1400,7 +1449,7 @@ int main(int argc, char **argv) {
     R.online = online_cpus();
     R.topo = cpu_topology();
     try {
-        std::string cpus = "all", load_cpus = "all";
+        std::string cpus = "all", load_cpus = "auto";
         R.plan.load.io_dir = "/data/rk1-rtbench/io";
         for (int i = 2; i < argc; i++) {
             std::string a = argv[i];
@@ -1447,8 +1496,9 @@ int main(int argc, char **argv) {
         if (exists(R.plan.out + "/summary.json") || exists(R.plan.out + "/events.jsonl")) throw std::runtime_error("output directory already holds a run: " + R.plan.out);
         for (auto &s : R.plan.scenarios) if (!SCENARIOS.count(s)) throw std::runtime_error("unknown scenario " + s);
         for (auto &b : R.plan.backends) if (!BACKENDS.count(b)) throw std::runtime_error("unknown backend " + b);
-        R.plan.cpus = parse_cpus(cpus, R.online);
-        R.plan.load_cpus = parse_cpus(load_cpus, R.online);
+        auto iso = isolated_cpus();
+        R.plan.cpus = parse_cpus(cpus, R.online, iso);
+        R.plan.load_cpus = parse_cpus(load_cpus, R.online, iso);
         if (R.plan.cpus.empty() || R.plan.load_cpus.empty()) throw std::runtime_error("empty CPU set");
         if (R.plan.run_id.empty()) R.plan.run_id = std::to_string(time(nullptr));
     } catch (std::exception &e) {

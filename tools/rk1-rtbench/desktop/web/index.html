@@ -73,14 +73,16 @@
         <details class="advanced">
           <summary>高级设置</summary>
           <div class="form four">
-            <label class="field">测量核<input id="cpus" value="all" spellcheck="false" placeholder="all 或 4-7"></label>
-            <label class="field">压力核<input id="load-cpus" value="all" spellcheck="false" placeholder="all 或 0-3"></label>
+            <label class="field">测量核<input id="cpus" value="all" spellcheck="false" placeholder="all、auto 或 1-3"></label>
+            <label class="field">压力核<input id="load-cpus" value="auto" spellcheck="false" placeholder="auto、all 或 0,4-7"></label>
             <label class="field">压力预热（秒）<input id="warmup" type="number" min="0" max="600" value="2"></label>
             <label class="field">内存缓冲（MiB）<input id="memory" type="number" min="1" max="2048" value="8"></label>
             <label class="field">测量线程优先级<input id="priority" type="number" min="1" max="99" value="80"></label>
             <label class="field">ksoftirqd 优先级<input id="soft-priority" type="number" min="0" max="99" value="80"></label>
             <label class="field span2">标签（报告标题）<input id="label" maxlength="120" placeholder="例如：RK1 #03 · 无散热片 · 室温 25 °C"></label>
           </div>
+          <p class="muted small adv-note">核的写法：<b>all</b> 为全部在线核，包括用 isolcpus= 隔离的核；<b>auto</b> 为未隔离的核（板上没有隔离核时就是全部核）；也可写编号，如 1-3,5。
+            默认测量全部核、压力只放在未隔离的核上，即实时任务独占隔离核的用法；压力核写 all 则压力也放到隔离核上。</p>
         </details>
       </section>
     </div>

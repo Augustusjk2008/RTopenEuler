@@ -66,6 +66,7 @@ a.btn { display: inline-block; text-decoration: none; }
 .chip.locked { cursor: default; }
 .advanced { margin-top: 10px; }
 .advanced summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.adv-note { margin: 8px 0 0; line-height: 1.6; }
 .startbar { display: flex; justify-content: space-between; align-items: center; }
 .startbar .est-wrap .est { font-size: 15px; font-weight: 600; margin-right: 10px; }
 .startbar .row-actions { margin-top: 0; }

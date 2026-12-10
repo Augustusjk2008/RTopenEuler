@@ -1,0 +1,54 @@
+{
+  "build": "20261208-2102-win1",
+  "source_linux_release": "20261208-2102",
+  "source_linux_image_sha256": "f8fe1611c6256b252e48c600763cd8586f089bbb8dbe43be4e868ee5d330b379",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 116427546,
+    "sha256": "3f54f14df184ae30c8485bb7d4a549b3bc6cf9cc9db008c8358956fb02b4ed27"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "e0707fda2f12e54e77d6cdc4a53befdaf3e93cd31116aef233f190edeee21697",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261207-1327-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt positions and names (so /data stays where it was)": true,
+    "U-Boot FIT components (ATF, OP-TEE, U-Boot, its FDT)": true,
+    "extlinux.conf": true,
+    "changed": [
+      "boot.img: Image (kernel debugging options off), rk3588-evb7-openEuler.dtb (dmc: no system-status-level, auto-freq-en = <0>), initrd.img (kernel modules)",
+      "rootfs.img: usr/lib/modules (22 modules and modules.builtin*), package database and keystore timestamps, account creation day in /etc/shadow (locked system accounts)",
+      "parameter.txt: partition GUIDs derived from the build id"
+    ]
+  },
+  "physical_board": {
+    "20261208-2102-win1": "pending"
+  },
+  "qemu": "pass: qemu-userspace, qemu-rt-push, qemu-data-partition, qemu-debug-port (../20261208-2102/validation/)"
+}

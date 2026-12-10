@@ -1,0 +1,41 @@
+test_chip_wide_event_names_the_ddr_state (__main__.DdrAndKernelConfig.test_chip_wide_event_names_the_ddr_state) ... ok
+test_cpu_list_text (__main__.DdrAndKernelConfig.test_cpu_list_text) ... ok
+test_ddr_finding_only_without_chip_wide_event (__main__.DdrAndKernelConfig.test_ddr_finding_only_without_chip_wide_event) ... ok
+test_ddr_states (__main__.DdrAndKernelConfig.test_ddr_states) ... ok
+test_kernel_debug_options (__main__.DdrAndKernelConfig.test_kernel_debug_options) ... ok
+test_cpu_lists (__main__.DesktopJob.test_cpu_lists) ... ok
+test_follow_reads_the_last_events_after_the_runner_exits (__main__.DesktopJob.test_follow_reads_the_last_events_after_the_runner_exits) ... ok
+test_kernel_config_from_proc_and_boot (__main__.DesktopJob.test_kernel_config_from_proc_and_boot) ... ok
+test_csv (__main__.EndToEndAnalysis.test_csv) ... ok
+test_deep_idle_is_separated (__main__.EndToEndAnalysis.test_deep_idle_is_separated) ... ok
+test_dimensions (__main__.EndToEndAnalysis.test_dimensions) ... ok
+test_findings_and_kpis (__main__.EndToEndAnalysis.test_findings_and_kpis) ... ok
+test_isolated_spike_is_flagged_not_dropped (__main__.EndToEndAnalysis.test_isolated_spike_is_flagged_not_dropped) ... ok
+test_metrics_are_consistent (__main__.EndToEndAnalysis.test_metrics_are_consistent) ... ok
+test_report_is_self_contained_and_escapes_data (__main__.EndToEndAnalysis.test_report_is_self_contained_and_escapes_data) ... ok
+test_stress_impact_against_idle (__main__.EndToEndAnalysis.test_stress_impact_against_idle) ... ok
+test_ccdf_is_monotone_and_positive (__main__.Histograms.test_ccdf_is_monotone_and_positive) ... ok
+test_impact_levels (__main__.Histograms.test_impact_levels) ... ok
+test_quantile_on_integer_bins (__main__.Histograms.test_quantile_on_integer_bins) ... ok
+test_groups (__main__.IsolatedCpus.test_groups) ... ok
+test_isolated_but_not_measured (__main__.IsolatedCpus.test_isolated_but_not_measured) ... ok
+test_isolation_finding (__main__.IsolatedCpus.test_isolation_finding) ... ok
+test_kpis_put_isolated_first (__main__.IsolatedCpus.test_kpis_put_isolated_first) ... ok
+test_no_isolation_no_extra_groups (__main__.IsolatedCpus.test_no_isolation_no_extra_groups) ... ok
+test_other_findings_stay_per_core_type (__main__.IsolatedCpus.test_other_findings_stay_per_core_type) ... ok
+test_single_core_type_board (__main__.IsolatedCpus.test_single_core_type_board) ... ok
+test_chip_wide_event (__main__.NewFindings.test_chip_wide_event) ... ok
+test_no_deep_samples_explained_with_warmup (__main__.NewFindings.test_no_deep_samples_explained_with_warmup) ... ok
+test_noisy_cpu0 (__main__.NewFindings.test_noisy_cpu0) ... ok
+test_once_per_second (__main__.NewFindings.test_once_per_second) ... ok
+test_softirq_path_collapse_is_reported_against_rt (__main__.NewFindings.test_softirq_path_collapse_is_reported_against_rt) ... ok
+test_first_telemetry_sample_dropped_for_old_runners (__main__.OldRunsAndReanalysis.test_first_telemetry_sample_dropped_for_old_runners) ... ok
+test_reanalyze_saved_run (__main__.OldRunsAndReanalysis.test_reanalyze_saved_run) ... 已重新生成 /tmp/tmpj1l8tulg/runs/20261207-124148/report.html（原报告保留为 report-1.0.0.html）
+已重新生成 /tmp/tmpj1l8tulg/runs/20261207-124148/report.html（原报告保留为 report-1.3.0.html）
+找不到测试数据：/tmp/tmpj1l8tulg/runs/no-such-run（需要测试编号，或包含 raw 目录的测试目录）
+ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 2.860s
+
+OK

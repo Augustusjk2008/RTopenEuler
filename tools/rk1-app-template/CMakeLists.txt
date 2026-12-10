@@ -41,7 +41,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE rk1_local_libraries Threads::Threa
 if(RK1_USE_MB_DDF)
   find_package(MB_DDF 1 CONFIG REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE MB_DDF::MB_DDF)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE RK1_USE_MB_DDF=1)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE RK1_MB_DDF_ENABLED=1)
 endif()
 
 # Shared libraries from libs/lib are looked up in lib/ next to the program on the board; no

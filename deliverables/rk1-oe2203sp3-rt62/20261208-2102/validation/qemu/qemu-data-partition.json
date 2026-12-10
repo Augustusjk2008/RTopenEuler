@@ -1,0 +1,49 @@
+{
+ "boot1": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "none",
+  "pass": true
+ },
+ "p1_p3_unchanged": {
+  "pass": true
+ },
+ "boot2": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "keep-ee5f9e32",
+  "pass": true
+ },
+ "table_stable": {
+  "pass": true
+ },
+ "boot3": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "keep-ee5f9e32",
+  "pass": true
+ },
+ "boot4": {
+  "start": null,
+  "source": "none",
+  "fstype": "none",
+  "unit": "failed",
+  "failed_units": 1,
+  "keep": "none",
+  "pass": true
+ },
+ "no_kernel_faults": {
+  "pass": true
+ },
+ "fstab_line_tested": "LABEL=data     /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2",
+ "result": "pass"
+}

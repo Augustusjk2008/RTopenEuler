@@ -1,0 +1,32 @@
+{
+ "probe_ok": true,
+ "bad_password_rejected": true,
+ "csrf_rejected": true,
+ "streamed": true,
+ "runner_pid_logged": [
+  "板上测试已启动（PID 609），结果目录 /data/rk1-rtbench/runs/20261208-213441"
+ ],
+ "state": "done",
+ "events": 84,
+ "report": "/reports/20261208-213441/report.html",
+ "cases_ended": 12,
+ "ticks": 40,
+ "failed_cases": [],
+ "report_bytes": 389956,
+ "csv_rows": 12,
+ "zip_bytes": 131077,
+ "stop": {
+  "final": "partial",
+  "board": "interrupted",
+  "report": true
+ },
+ "stop_ok": true,
+ "hostkey": {
+  "refused": true,
+  "accepted": true,
+  "remembered": true
+ },
+ "history": 2,
+ "kernel_faults": [],
+ "ok": true
+}

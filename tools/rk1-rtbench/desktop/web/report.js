@@ -54,7 +54,23 @@
   const unitLabel = (u) => UNITS[u] || u;
   const sLabel = (s) => L.scenarios[s] || s;
   const bLabel = (b) => L.backends[b] || b;
-  const gLabel = (g) => g === 'all' ? '全部核' : `${g} 核`;
+  const gLabel = (g) => (L.groups && L.groups[g]) || (g === 'all' ? '全部核' : `${g} 核`);
+  const gShort = (g) => ({ all: '全部', isolated: '隔离核', housekeeping: '非隔离核' })[g] || g;
+  // Groups: core types, "all" (several types), and the isolated / other CPUs when isolcpus= is set.
+  const kindOf = (g) => (dims.group_kind || {})[g] || (g === 'all' ? 'all' : 'type');
+  const typeGroups = dims.groups.filter((g) => kindOf(g) === 'type');
+  const isoGroups = dims.groups.filter((g) => kindOf(g) === 'isolation');
+  const allGroup = dims.all_group || (dims.groups.indexOf('all') >= 0 ? 'all' : dims.groups[0]);
+  function cpuList(cpus) {   // [0,1,2,3,5] -> "0-3,5"
+    const s = Array.from(new Set(cpus || [])).sort((a, b) => a - b), out = [];
+    for (let i = 0; i < s.length;) {
+      let j = i;
+      while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+      out.push(j - i >= 2 ? `${s[i]}-${s[j]}` : s.slice(i, j + 1).join(','));
+      i = j + 1;
+    }
+    return out.join(',');
+  }
   function gCpus(g) { return (dims.group_cpus[g] || []).join(', '); }
 
   // ------------------------------------------------------------------ theme & colors
@@ -245,7 +261,7 @@
   const S = {
     backend: dims.backends.includes('rt') ? 'rt' : dims.backends[0],
     period: dims.periods[0],
-    group: dims.groups.find((g) => g !== 'all') || dims.groups[0],
+    group: isoGroups[0] || typeGroups[0] || dims.groups[0],
     deep: 'exclude',
     metric: 'p999',
     tlCase: null,
@@ -285,7 +301,7 @@
     const wrap = h('section', { class: 'kpis', 'aria-label': '关键指标' });
     const be = dims.backends.includes('rt') ? 'rt' : dims.backends[0];
     const per = dims.periods[0];
-    const groups = dims.groups.filter((g) => g !== 'all');
+    const groups = isoGroups.concat(typeGroups);
     let first = true;
     for (const g of groups.length ? groups : dims.groups) {
       let worst = null;
@@ -305,8 +321,8 @@
     let deepShare = null, missed = 0, samples = 0;
     for (const [k, c] of Object.entries(D.cells)) {
       const [, , g, sc] = k.split('|');
-      if (g === 'all' || (dims.groups.length === 1)) { missed += c.skipped; samples += c.samples; }
-      if (sc === 'idle' && k.startsWith(`${be}|${per}|`) && (g === 'all' || dims.groups.length === 1)) deepShare = c.deep_share;
+      if (g === allGroup) { missed += c.skipped; samples += c.samples; }
+      if (sc === 'idle' && k.startsWith(`${be}|${per}|`) && g === allGroup) deepShare = c.deep_share;
     }
     wrap.append(h('div', { class: 'kpi' }, h('div', { class: 'label', text: '空载时从深度睡眠唤醒的样本' }),
       h('div', { class: 'value', text: deepShare == null ? '—' : pct(deepShare) }),
@@ -315,7 +331,7 @@
       h('div', { class: 'value', text: count(missed) }),
       h('div', { class: 'foot', text: `共 ${count(samples)} 个样本，${D.cases.length} 个工况` })));
     if (D.meta.budget_us) {
-      const over = Object.entries(D.cells).filter(([k]) => k.split('|')[2] === 'all' || dims.groups.length === 1).reduce((a, [, c]) => a + c.over_budget, 0);
+      const over = Object.entries(D.cells).filter(([k]) => k.split('|')[2] === allGroup).reduce((a, [, c]) => a + c.over_budget, 0);
       wrap.append(h('div', { class: 'kpi' }, h('div', { class: 'label', text: `超过门限 ${D.meta.budget_us} µs 的样本` }),
         h('div', { class: 'value', text: count(over) }), h('div', { class: 'foot' }, over ? badge('critical', '有超限') : badge('good', '全部满足'))));
     }
@@ -345,7 +361,7 @@
     }
     bar.append(seg('测量路径', dims.backends.map((b) => [b, bLabel(b)]), 'backend'));
     if (dims.periods.length > 1) bar.append(seg('周期', dims.periods.map((p) => [p, `${p} µs`]), 'period'));
-    bar.append(seg('CPU', dims.groups.map((g) => [g, g === 'all' ? '全部' : g]), 'group'));
+    bar.append(seg('CPU', dims.groups.map((g) => [g, gShort(g)]), 'group'));
     bar.append(seg('深度睡眠唤醒', [['exclude', '不计入'], ['include', '计入']], 'deep'));
     const sel = h('select', { 'aria-label': '热图指标', onchange: (e) => { S.metric = e.target.value; rerender(); } },
       Object.entries(METRICS).map(([k, t]) => h('option', { value: k, selected: S.metric === k ? true : null, text: t })));
@@ -612,7 +628,8 @@
       cases.map((c) => h('option', { value: String(c.index), selected: String(c.index) === S.tlCase ? true : null, text: `${sLabel(c.scenario)} · 第 ${c.repeat} 轮（#${c.index}）` })));
     card.append(h('header', {}, h('div', {}, h('h2', { id: 'h-tl', text: '时间线' }),
       h('p', { text: '逐秒的最大延迟与同一时刻的系统状态。几张图共用时间轴，便于把延迟尖峰与压力、温度、睡眠对应起来。' })), sel));
-    const groups = Object.keys(t.groups).filter((g) => g !== 'all');
+    const kind = kindOf(S.group) === 'isolation' ? 'isolation' : 'type';
+    const groups = Object.keys(t.groups).filter((g) => kindOf(g) === kind);
     const gs = groups.length ? groups : Object.keys(t.groups);
     const colors = gs.map((g, i) => p.s[i % 2]);
     const secs = (t.groups[gs[0]] || { max: [] }).max.map((_, i) => i + 0.5);
@@ -643,10 +660,10 @@
       { x: secs, fmt: us, ytitle: '到期延迟', y: { type: 'logarithmic', min: 1 }, tick: logUsTick, budget: D.meta.budget_us }));
     const tel = t.telemetry || {};
     if (tel.t && tel.t.length) {
-      const utilGroups = Object.keys(tel.util || {}).filter((g) => g !== 'all');
+      const utilGroups = Object.keys(tel.util || {}).filter((g) => gs.indexOf(g) >= 0);
       if (utilGroups.length) parts.push(line('CPU 利用率', utilGroups.map((g, i) => ({ label: gLabel(g), color: colors[i] || p.s[i % 2], data: tel.util[g] })),
         { x: tel.t, fmt: (v) => nf1.format(v) + '%', ytitle: '%', y: { min: 0, max: 100 }, tick: (v) => v + '%' }));
-      const dg = Object.keys(tel.deep_idle || {}).filter((g) => g !== 'all');
+      const dg = Object.keys(tel.deep_idle || {}).filter((g) => gs.indexOf(g) >= 0);
       if (dg.some((g) => tel.deep_idle[g].some((v) => v > 0))) parts.push(line('处于深度睡眠的时间比例', dg.map((g, i) => ({ label: gLabel(g), color: colors[i] || p.s[i % 2], data: tel.deep_idle[g] })),
         { x: tel.t, fmt: (v) => nf1.format(v) + '%', ytitle: '%', y: { min: 0, max: 100 }, tick: (v) => v + '%' }));
       if (tel.temp && tel.temp.some((v) => v != null)) {
@@ -675,9 +692,10 @@
     const card = h('section', { class: 'card', 'aria-labelledby': 'h-cpu' },
       h('header', {}, h('div', {}, h('h2', { id: 'h-cpu', text: '各 CPU 核' }),
         h('p', { text: `每个核在各工况下的 ${METRICS[S.metric]}（${bLabel(S.backend)}，周期 ${S.period} µs，${S.deep === 'exclude' ? '不含' : '含'}深度睡眠唤醒的样本）。` }))));
-    const cpus = (dims.group_cpus.all || dims.group_cpus[dims.groups[0]] || []);
+    const cpus = (dims.group_cpus[allGroup] || dims.group_cpus[dims.groups[0]] || []);
     const groupOf = {};
-    for (const g of dims.groups) if (g !== 'all') for (const c of dims.group_cpus[g]) groupOf[c] = g;
+    for (const g of typeGroups) for (const c of dims.group_cpus[g]) groupOf[c] = g;
+    const isoSet = new Set((D.meta.env || {}).isolated_cpus || []);
     const key = S.deep === 'exclude' ? ND[S.metric] : S.metric;
     const vals = [];
     for (const sc of dims.scenarios) { const pc = D.per_cpu[`${S.backend}|${S.period}|${sc}`] || {}; for (const c of cpus) { const v = (pc[c] || {})[key]; if (v) vals.push(v); } }
@@ -685,7 +703,7 @@
     const lo = Math.min(...vals), hi = Math.max(...vals);
     card.append(h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
       h('thead', {}, h('tr', {}, h('th', { text: 'CPU' }), dims.scenarios.map((sc) => h('th', { class: 'num', text: sLabel(sc) })))),
-      h('tbody', {}, cpus.map((c) => h('tr', {}, h('td', { class: 'rowlabel', text: `CPU ${c}${groupOf[c] ? ' · ' + groupOf[c] : ''}` }),
+      h('tbody', {}, cpus.map((c) => h('tr', {}, h('td', { class: 'rowlabel', text: `CPU ${c}${groupOf[c] ? ' · ' + groupOf[c] : ''}${isoSet.has(c) ? ' · 隔离' : ''}` }),
         dims.scenarios.map((sc) => { const v = ((D.per_cpu[`${S.backend}|${S.period}|${sc}`] || {})[c] || {})[key]; return h('td', { class: 'num heat', style: heatStyle(v, lo, hi), text: num(v) }); })))))));
     card.append(h('p', { class: 'note', text: '同一组内某个核明显偏高时，先看“最坏样本”一节该核的尖峰时刻，再对照时间线中的压力与中断。' }));
     return card;
@@ -723,6 +741,36 @@
     return card;
   }
 
+  function maskCpus(mask) {   // "0f" or "00000000,000000ff" -> [0, 1, 2, 3]
+    const hex = String(mask || '').replace(/[,\s]/g, ''), out = [];
+    for (let i = 0; i < hex.length; i++) {
+      const v = parseInt(hex[hex.length - 1 - i], 16);
+      for (let b = 0; b < 4; b++) if (v & (1 << b)) out.push(i * 4 + b);
+    }
+    return out;
+  }
+  const mhz = (hz) => (hz && !Number.isNaN(+hz) ? Math.round(+hz / 1e6) : '?');
+
+  function kconfigBlock() {
+    const kc = (D.meta.board || {}).kconfig;
+    if (!kc || !kc.values || !L.kconfig) return null;
+    const COST = { heavy: ['serious', '开销明显'], light: ['warning', '开销较小'], idle: ['neutral', '不用时几乎无开销'] };
+    const isOn = (v) => v != null && v !== '' && v !== 'n';
+    const keys = Object.keys(L.kconfig);
+    const dbg = keys.filter((k) => (L.kconfig[k].cost === 'heavy' || L.kconfig[k].cost === 'light') && isOn(kc.values[k]));
+    const rows = keys.map((k) => {
+      const info = L.kconfig[k], v = kc.values[k];
+      return h('tr', {}, h('td', { style: 'font-family:var(--mono)', text: 'CONFIG_' + k }), h('td', { text: isOn(v) ? v : '未设置' }),
+        h('td', {}, info.cost && isOn(v) ? badge(COST[info.cost][0], COST[info.cost][1]) : null),
+        h('td', { class: 'muted', text: info.desc }));
+    });
+    return h('details', { class: 'fold', style: 'margin-top:14px' },
+      h('summary', { text: `内核配置（读自板上 ${kc.source}）：` + (dbg.length ? `打开了 ${dbg.length} 项有运行开销的调试选项（${dbg.join('、')}）` : '没有有运行开销的调试选项') }),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
+        h('thead', {}, h('tr', {}, ['选项', '设置', '调试开销', '说明'].map((t) => h('th', { text: t })))),
+        h('tbody', {}, rows))));
+  }
+
   function envCard() {
     const env = D.meta.env || {}, plan = D.meta.plan || {};
     const groups = {};
@@ -735,7 +783,12 @@
         h('div', {}, h('h3', { class: 'subhead', text: '板子' }), kv([
           ['型号', env.model], ['内核', `${env.kernel_release || ''} ${env.kernel_version || ''}`], ['实时内核', env.realtime === '1' ? '是（PREEMPT_RT）' : env.realtime],
           ['CPU 分组', Object.entries(groups).map(([g, c]) => `${g}: ${c.join(',')}`).join('；')],
+          ['隔离核（isolcpus）', env.isolated_cpus ? (env.isolated_cpus.length ? cpuList(env.isolated_cpus) : '无') : null],
+          ['nohz_full', 'nohz_full' in env ? (env.nohz_full && env.nohz_full !== '(null)' ? env.nohz_full : '无') : null],
+          ['中断默认送往', env.irq_default_affinity ? `CPU ${cpuList(maskCpus(env.irq_default_affinity))}（掩码 ${env.irq_default_affinity}）` : null],
           ['调频', (env.cpufreq || []).map((p) => `${p.policy} ${p.governor} ${Math.round((+p.cur_khz || 0) / 1000)} MHz`).join('；')],
+          ['设备调频（devfreq）', env.devfreq ? (env.devfreq.map((d) => `${d.name} ${d.governor} ${mhz(d.cur_freq)} MHz`
+            + ((d.available || '').trim().split(/\s+/).length > 1 ? `（可选 ${(d.available || '').trim().split(/\s+/).map(mhz).join('/')} MHz）` : '')).join('；') || '无') : null],
           ['睡眠管理', env.cpuidle ? `${env.cpuidle.driver || 'none'} / ${env.cpuidle.governor || ''}` : ''],
           ['实时带宽限制', env.sched_rt_runtime_us ? `${env.sched_rt_runtime_us} / ${env.sched_rt_period_us} µs` : ''],
           ['时钟源', env.clocksource], ['内核命令行', env.cmdline],
@@ -744,7 +797,7 @@
           ['工况', (plan.scenarios || []).map(sLabel).join('、')], ['测量路径', (plan.backends || []).map(bLabel).join('、')],
           ['周期', (plan.periods_us || []).map((x) => x + ' µs').join('、')], ['每个工况', `${plan.seconds} 秒；压力先预热 ${plan.warmup_s} 秒；测量开头 ${plan.warmup_ms != null ? plan.warmup_ms + ' ms' : plan.warmup_ticks + ' 个周期'} 单独记录、不计入统计`],
           ['重复', `${plan.repeats} 轮`], ['实时优先级', `测量线程 SCHED_FIFO ${plan.priority}；软定时器路径 ksoftirqd 提升为 FIFO ${plan.soft_priority}`],
-          ['测量核', (plan.cpus || []).join(',')], ['压力核', (plan.load_cpus || []).join(',')],
+          ['测量核', cpuList(plan.cpus)], ['压力核', cpuList(plan.load_cpus)],
           ['内存压力缓冲', `${plan.memory_mib} MiB × 2 / 进程`], ['eMMC 压力', `${plan.io_kib} KiB 块，${plan.io_mib} MiB 范围，目录 ${plan.io_dir}`],
           ['门限', plan.budget_us ? plan.budget_us + ' µs' : '未设置']]))),
       states.length ? h('div', { class: 'table-wrap', style: 'margin-top:14px' }, h('table', { class: 'data' },
@@ -752,6 +805,7 @@
         h('tbody', {}, states.map((s) => h('tr', {}, h('td', { text: `state${s.index} ${s.name}` }), h('td', { text: s.desc }),
           h('td', { class: 'num', text: String(s.latency_us) }), h('td', { class: 'num', text: String(s.residency_us) }),
           h('td', {}, badge(s.class === 'deep' ? 'serious' : 'neutral', s.class === 'deep' ? '深度睡眠' : '浅睡眠'))))))) : null,
+      kconfigBlock(),
       h('div', { class: 'note' },
         h('p', { text: '到期延迟：定时器计划时刻到回调或线程实际开始执行之间的时间。所有测量核按同一绝对时间表运行；一次唤醒跨过多个周期时记一个样本与若干“错过周期”。' }),
         h('p', { text: '唤醒来源标记：内核模块在 cpu_idle 跟踪点记录每个核最近一次进入与退出睡眠的时刻和状态；计划时刻落在某次睡眠之内的样本，即标记为从该状态唤醒。' }),

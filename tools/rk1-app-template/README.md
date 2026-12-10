@@ -50,7 +50,7 @@
 ### 3.2 `config\user-includes.cmake` 与 `config\user-libraries.cmake`
 
 - `user-includes.cmake`：`set(RK1_USER_INCLUDE_DIRS "D:/sdk/include;D:/project/include")`，用分号一次添加任意多个头文件目录；
-- `user-libraries.cmake`：`set(RK1_USE_MB_DDF ON)` 使用 sysroot 包中的 MB_DDF 1.1.0；`RK1_USER_LINK_LIBRARIES` 写额外链接的库。
+- `user-libraries.cmake`：`set(RK1_USE_MB_DDF ON)` 使用 sysroot 包中的 MB_DDF 1.1.0（CMake 加入它的头文件和库，并为代码定义 `RK1_MB_DDF_ENABLED`；不要在代码中 `#define RK1_USE_MB_DDF`，那样找不到头文件）；`RK1_USER_LINK_LIBRARIES` 写额外链接的库。
 
 保存后重新编译即可，不需要其他操作。
 
@@ -122,4 +122,5 @@ debug.bat run        rem 编译 Release 版，传到板子并运行，显示输�
 - **“找不到 aarch64-none-linux-gnu-gcc”**：把 Arm 工具链加入 PATH，或写 `Build.ToolchainBin`。
 - **check-binary 报“需要 GLIBCXX_3.4.29”**：某个库不是为 RK1 编译的，见第 7 节。
 - **连不上板子**：确认能 `ping` 通板子地址（调试网口出厂地址 192.168.137.100）；板子重新烧写过时运行 `debug.bat -ResetHostKey`。
+- **找不到 `MB_DDF/DDS/DDSCore.h`**：MB_DDF 要在 `config\user-libraries.cmake` 中用 `set(RK1_USE_MB_DDF ON)` 打开，在代码中 `#define` 不起作用。
 - **Release 编译报警告即失败**：Release 版把编译器默认给出的警告当作错误（与原模板相同），按提示修改代码。

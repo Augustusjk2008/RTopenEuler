@@ -1,0 +1,31 @@
+{
+ "fresh project: debug.ps1 -Run (first time)": {
+  "exit": 0,
+  "key_set_up": true,
+  "no_library_upload": true,
+  "program_ran": true,
+  "exit_code_shown": true,
+  "error": []
+ },
+ "fresh project: debug.ps1 (gdbserver)": {
+  "exit": 0,
+  "listening": true,
+  "error": []
+ },
+ "two libraries: debug.ps1 -Run": {
+  "exit": 0,
+  "uploaded": [
+   "/data/app/lib/libthrice.so.2",
+   "/data/app/lib/libtwice.so.1"
+  ],
+  "first_library": true,
+  "second_library": true,
+  "mb_ddf": true,
+  "error": []
+ },
+ "board /data/app/lib": [
+  "libthrice.so.2",
+  "libtwice.so.1"
+ ],
+ "kernel_faults": []
+}

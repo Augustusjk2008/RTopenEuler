@@ -36,10 +36,13 @@ def main():
         c.connect("127.0.0.1", port=vm.port, username="root", password=password, allow_agent=False, look_for_keys=False, timeout=30)
         sh(c, "mkdir -p /data/rk1-rtbench/bin")
         sftp = c.open_sftp()
-        for n in ("rk1-rtbench", "rk1_rtbench.ko", "manifest.json"):
+        manifest = json.loads((BUNDLE / "manifest.json").read_text())
+        for n in list(manifest["files"]) + ["manifest.json"]:
             sftp.put(str(BUNDLE / n), f"/data/rk1-rtbench/bin/{n}")
         sftp.chmod("/data/rk1-rtbench/bin/rk1-rtbench", 0o755)
-        print(sh(c, "uname -v; insmod /data/rk1-rtbench/bin/rk1_rtbench.ko && ls -l /dev/rk1-rtbench")[1])
+        uts = sh(c, "uname -v")[1].strip()
+        ko = next(m["file"] for m in manifest["modules"] if m["kernel_uts_version"] == uts)
+        print(sh(c, f"uname -v; insmod /data/rk1-rtbench/bin/{ko} && ls -l /dev/rk1-rtbench")[1])
         info = json.loads(sh(c, "/data/rk1-rtbench/bin/rk1-rtbench info")[1])
         print("info:", {k: info[k] for k in ("kernel_version", "online", "module", "cpuidle")})
         t0 = time.time()

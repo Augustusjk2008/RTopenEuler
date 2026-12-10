@@ -262,5 +262,237 @@ class OldRunsAndReanalysis(unittest.TestCase):
             self.assertEqual(rk1_rtbench.reanalyze(Path(tmp), ["no-such-run"]), 1)
 
 
+class IsolatedCpus(unittest.TestCase):
+    """isolcpus=1-3: the isolated A55 cores are measured, stress runs only on 0 and 4-7 (runner 1.3.0)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        run = fake_run.main(Path(cls.tmp.name) / "run", seconds=4, scenarios=["idle", "cpu", "memory", "mixed"],
+                            backends=["hard", "rt"], isolated=[1, 2, 3])
+        cls.data = analyze(run)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_groups(self):
+        d = self.data["dims"]
+        self.assertEqual(d["groups"], ["A55", "A76", "all", "isolated", "housekeeping"])
+        self.assertEqual(d["group_cpus"]["isolated"], [1, 2, 3])
+        self.assertEqual(d["group_cpus"]["housekeeping"], [0, 4, 5, 6, 7])
+        self.assertEqual(d["group_kind"], {"A55": "type", "A76": "type", "all": "all", "isolated": "isolation", "housekeeping": "isolation"})
+        self.assertEqual(d["all_group"], "all")
+        self.assertEqual(self.data["labels"]["groups"]["isolated"], "隔离核")
+        self.assertIn("rt|1000|isolated|mixed", self.data["cells"])
+        self.assertIn(",isolated,mixed,", summary_csv(self.data))
+
+    def test_kpis_put_isolated_first(self):
+        self.assertEqual([k["group"] for k in self.data["kpis"]], ["isolated", "housekeeping", "A55", "A76"])
+        self.assertEqual(self.data["kpis"][0]["label"], "隔离核")
+
+    def test_isolation_finding(self):
+        f = [x for x in self.data["findings"] if x["title"] == "隔离核"]
+        self.assertEqual(len(f), 1)
+        t = f[0]["text"]
+        self.assertEqual(f[0]["level"], "good", t)
+        self.assertIn("隔离核 CPU 1-3 与非隔离核 CPU 0,4-7", t)
+        self.assertIn("压力进程只运行在非隔离核 CPU 0,4-7 上", t)
+        self.assertIn("同为 A55 核相比", t)                     # judged against CPU 0, not the faster A76 cores
+        self.assertIn("非隔离的 CPU 0", t)
+        self.assertIn("isolcpus=1-3，irqaffinity=0,4-7；未设置 nohz_full=、rcu_nocbs=", t)
+        self.assertIn("设备中断默认送往 CPU 0-7，包括隔离核", t)          # fake env: default_smp_affinity ff
+        self.assertEqual(analysis.mask_cpus("00000000,0000000f"), [0, 1, 2, 3])
+        self.assertEqual(analysis.mask_cpus("f1"), [0, 4, 5, 6, 7])
+        self.assertEqual(analysis.mask_cpus(""), [])
+
+    def test_other_findings_stay_per_core_type(self):
+        for f in self.data["findings"]:
+            if f["title"] != "隔离核":
+                self.assertNotIn("isolated", f["text"], f["title"])
+                self.assertNotIn("housekeeping", f["text"], f["title"])
+
+    def test_no_isolation_no_extra_groups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = analyze(fake_run.main(Path(tmp) / "run", seconds=3, scenarios=["idle", "cpu"], backends=["rt"]))
+        self.assertEqual(data["dims"]["groups"], ["A55", "A76", "all"])
+        self.assertFalse(any(f["title"] == "隔离核" for f in data["findings"]))
+
+    def test_isolated_but_not_measured(self):
+        d = dict(meta=dict(env=dict(isolated_cpus=[1, 2, 3], cmdline="root=/dev/mmcblk0p2 isolcpus=1-3", cpus=[]), plan=dict(load_cpus=[0, 4, 5])),
+                 dims=dict(groups=["A55", "A76", "all"], group_cpus={"A55": [0], "A76": [4, 5], "all": [0, 4, 5]}, all_group="all"))
+        f = analysis._isolation_findings(d, "rt", 1000, ["cpu"], lambda *a: None, {}, {})
+        self.assertEqual(len(f), 1)
+        self.assertIn("隔离了 CPU 1-3，本次隔离核没有测量", f[0]["text"])
+        self.assertIn("未设置 nohz_full=、rcu_nocbs=、irqaffinity=", f[0]["text"])
+
+    def test_single_core_type_board(self):
+        # QEMU-like board: one core type, isolcpus=2-3; the type group holds every measured CPU
+        with tempfile.TemporaryDirectory() as tmp:
+            run = fake_run.main(Path(tmp) / "run", seconds=3, scenarios=["idle", "cpu"], backends=["rt"], isolated=[2, 3])
+            env = json.loads((run / "env.json").read_text())
+            for c in env["cpus"]:
+                c["group"] = "A57"
+            (run / "env.json").write_text(json.dumps(env))
+            data = analyze(run)
+        self.assertEqual(data["dims"]["groups"], ["A57", "isolated", "housekeeping"])
+        self.assertEqual(data["dims"]["all_group"], "A57")
+        text = next(f["text"] for f in data["findings"] if f["title"] == "隔离核")
+        self.assertIn("隔离核 CPU 2,3 与非隔离核 CPU 0,1", text)
+        self.assertNotIn("同为", text)              # one core type: the groups already compare like with like
+
+
+class DdrAndKernelConfig(unittest.TestCase):
+    DMC = dict(name="dmc", governor="dmc_ondemand", cur_freq="1560000000", min_freq="528000000", max_freq="2112000000",
+               available="528000000 1068000000 1560000000 2112000000")
+
+    def test_ddr_states(self):
+        self.assertIsNone(analysis._ddr_devfreq({}))                                    # runner before 1.3.0
+        x = analysis._ddr_devfreq(dict(devfreq=[self.DMC]))
+        self.assertTrue(x["scaling"])
+        self.assertIn("528/1068/1560/2112 MHz", x["text"])
+        self.assertFalse(analysis._ddr_devfreq(dict(devfreq=[dict(self.DMC, governor="userspace")]))["scaling"])
+        self.assertFalse(analysis._ddr_devfreq(dict(devfreq=[dict(self.DMC, min_freq="2112000000")]))["scaling"])
+        fixed = analysis._ddr_devfreq(dict(devfreq=[dict(name="fb000000.gpu", governor="simple_ondemand")]))
+        self.assertFalse(fixed["scaling"])
+        self.assertIn("没有 DDR 设备 dmc", fixed["text"])
+
+    def chip_wide(self, env):
+        d = NewFindings().base()
+        d["meta"]["env"].update(env)
+        d["outliers"]["hard|1000|burst"] = [dict(cpu=c, repeat=1, t=10.959, late=72, cls="busy", state=-1, wake=None) for c in range(8)]
+        return analysis._simultaneous_findings(d, {"burst": "间歇突发"}, {"hard": "硬中断定时器"})[0]["text"]
+
+    def test_chip_wide_event_names_the_ddr_state(self):
+        self.assertIn("这是最可能的原因", self.chip_wide(dict(devfreq=[self.DMC])))
+        self.assertIn("原因不是 DDR 变频", self.chip_wide(dict(devfreq=[])))
+
+    def test_ddr_finding_only_without_chip_wide_event(self):
+        d = dict(meta=dict(env=dict(devfreq=[self.DMC])))
+        self.assertEqual(analysis._ddr_findings(d, chip_wide=False)[0]["title"], "DDR 动态调频")
+        self.assertEqual(analysis._ddr_findings(d, chip_wide=True), [])
+        self.assertEqual(analysis._ddr_findings(dict(meta=dict(env=dict(devfreq=[]))), chip_wide=False), [])
+
+    def test_kernel_debug_options(self):
+        def f(values):
+            return analysis._kconfig_findings(dict(meta=dict(board=dict(kconfig=dict(source="/proc/config.gz", values=values)))))
+        light = f(dict(DEBUG_PREEMPT="y", SCHEDSTATS="y", FTRACE="y", PREEMPT_RT="y", HZ="1000"))
+        self.assertEqual(light[0]["level"], "info")
+        self.assertIn("DEBUG_PREEMPT、SCHEDSTATS", light[0]["text"])
+        self.assertNotIn("FTRACE", light[0]["text"])
+        heavy = f(dict(PROVE_LOCKING="y", DEBUG_SPINLOCK="y"))
+        self.assertEqual(heavy[0]["level"], "warn")
+        self.assertIn("PROVE_LOCKING；另有开销较小的：DEBUG_SPINLOCK", heavy[0]["text"])
+        self.assertEqual(f(dict(FTRACE="y", DEBUG_PREEMPT="n"))[0]["level"], "good")
+        self.assertEqual(analysis._kconfig_findings(dict(meta=dict(board={}))), [])
+        self.assertEqual(analysis.kconfig_debug(dict(SLUB_DEBUG="y", LOCK_STAT="y")), {"heavy": ["LOCK_STAT"], "light": []})
+
+    def test_cpu_list_text(self):
+        self.assertEqual(analysis.cpu_list_text([0, 1, 2, 3, 5]), "0-3,5")
+        self.assertEqual(analysis.cpu_list_text([0, 4, 5, 6, 7]), "0,4-7")
+        self.assertEqual(analysis.cpu_list_text([4, 5]), "4,5")
+        self.assertEqual(analysis.cpu_list_text([]), "")
+
+
+class DesktopJob(unittest.TestCase):
+    """Plan validation and kernel config reading (needs paramiko, as the desktop does)."""
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from rtbench import job
+        except ImportError as e:
+            raise unittest.SkipTest(f"paramiko not installed: {e}")
+        cls.job = job
+
+    def test_cpu_lists(self):
+        vp = self.job.validate_plan
+        base = dict(scenarios=["idle"], backends=["rt"])
+        p = vp(base)
+        self.assertEqual((p["cpus"], p["load_cpus"]), ("all", "auto"))
+        self.assertEqual(vp(dict(base, cpus="auto", load_cpus="0,4-7"))["load_cpus"], "0,4-7")
+        for bad in ("1--3", "a-b", "0;1", "all,1"):
+            with self.assertRaises(self.job.JobError):
+                vp(dict(base, load_cpus=bad))
+
+    def test_kernel_config_from_proc_and_boot(self):
+        import gzip
+        text = "\n".join(["CONFIG_PREEMPT_RT=y", "CONFIG_HZ=1000", "# CONFIG_DEBUG_PREEMPT is not set",
+                          "CONFIG_SCHEDSTATS=y", "CONFIG_UNRELATED=y", 'CONFIG_CMDLINE=""']) + "\n"
+        j = self.job.Job.__new__(self.job.Job)
+        j.board = dict(kernel_release="5.10.0-rk1-rt62")
+        calls = []
+
+        def fake(cmd, timeout=60):
+            calls.append(cmd)
+            if "/proc/config.gz" in cmd:
+                return 0, gzip.compress(text.encode()) if proc else b""
+            return 0, text.encode() if "/boot/config-5.10.0-rk1-rt62" in cmd else b""
+        j._exec_bytes = fake
+        proc = True
+        kc = j._kernel_config()
+        self.assertEqual(kc["source"], "/proc/config.gz")
+        self.assertEqual(kc["values"], {"PREEMPT_RT": "y", "HZ": "1000", "DEBUG_PREEMPT": "n", "SCHEDSTATS": "y"})
+        proc = False
+        self.assertEqual(j._kernel_config()["source"], "/boot/config-5.10.0-rk1-rt62")
+        j._exec_bytes = lambda cmd, timeout=60: (0, b"")
+        self.assertIsNone(j._kernel_config())
+
+    def follow(self, sessions):
+        """Run Job._follow against scripted tail sessions; the runner has already exited."""
+        import socket
+        import types
+        job = self.job
+
+        class Chan:
+            def __init__(self, script):
+                self.script = list(script)
+
+            def settimeout(self, t):
+                pass
+
+            def exec_command(self, cmd):
+                self.cmd = cmd
+
+            def recv(self, n):
+                item = self.script.pop(0) if self.script else socket.timeout()
+                if isinstance(item, Exception):
+                    raise item
+                return item
+
+            def close(self):
+                pass
+
+        chans = [Chan(x) for x in sessions]
+        clock = [1000.0]
+
+        def now():
+            clock[0] += 4.0          # every look at the clock is 4 s later: the 15 s liveness check comes quickly
+            return clock[0]
+        j = job.Job.__new__(job.Job)
+        j.bus, j.log_file, j.id, j.remote_pid, j.remote_out = job.EventBus(), None, "t", 4242, "/data/x"
+        j.client = types.SimpleNamespace(get_transport=lambda: types.SimpleNamespace(open_session=lambda: chans.pop(0)))
+        j._alive = lambda: False
+        j._exec = lambda cmd, timeout=60: (0, "", "")
+        real = job.time
+        job.time = types.SimpleNamespace(time=now, sleep=lambda s: None)
+        try:
+            return j._follow(), chans
+        finally:
+            job.time = real
+
+    def test_follow_reads_the_last_events_after_the_runner_exits(self):
+        import socket
+        start = b'{"type":"start"}\n{"type":"case_end","index":1}\n'
+        # session 1: the final line has not arrived when the liveness check finds the runner gone;
+        # session 2 (read once more) delivers it, then tail exits
+        final, left = self.follow([[start] + [socket.timeout()] * 6, [b'{"type":"done","status":"finished"}\n', b""]])
+        self.assertEqual(final, "finished")
+        self.assertEqual(left, [])
+        # a real crash: nothing more arrives in the last pass
+        final, _ = self.follow([[start] + [socket.timeout()] * 6, [b""]])
+        self.assertEqual(final, "crashed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
