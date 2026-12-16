@@ -40,6 +40,7 @@
 
 - **在代码中 `#define RK1_USE_MB_DDF` 时找不到 MB_DDF 头文件（2026-12-08，使用者反馈）**：MB_DDF 的开关在 `config\user-libraries.cmake`，代码中的 `#define` 不会让 CMake 加入 MB_DDF。模板现在由 CMake 为代码定义单独的 `RK1_MB_DDF_ENABLED`，代码中只写 `#define RK1_USE_MB_DDF` 时编译直接报出该怎么改；开关与 `#define` 同时存在也能正常编译（Release 的 `-Werror` 下不会出现宏重复定义）。三种情形均已验证。
 - **`libs\lib` 为空时部署失败（2026-12-08 在真实 Windows 电脑上发现）**：列出工程库的函数把结果多包了一层，`libs\lib` 为空或不存在时被当成“1 个库”，上传时报“无法将参数绑定到参数‘LiteralPath’，因为该参数是空值”。原来的测试工程都带一个库，恰好不受影响。已修正 `tools\Rk1Project.ps1`；单元测试覆盖没有目录、空目录、1 个、2 个、两个文件同一 SONAME 五种情形；QEMU 中重新验证：新建模板工程（无库）第一次 `debug.ps1 -Run` 与启动 gdbserver、两个库的工程 `-Run` 均通过（`qemu-libs-regression.json`）。
+- **CMake 最低版本（2026-12-16，使用者反馈 3.15 可用）**：模板和 sysroot 包自检原来要求 CMake 3.16，文档写的是 3.21，都不是实际需要。模板与工具链文件用到的最新功能是 `cmake -S/-B` 和 `target_link_options`（3.13）。两处 `cmake_minimum_required` 改为 3.13，模板说明与 `build.ps1` 的提示同步改为 3.13。用 Kitware 官方 3.13.5、3.15.7 验证：sysroot 包自检全部通过，模板工程（MB_DDF、`libs\lib` 共享库、额外头文件目录）Debug、Release 编译通过并通过 `check-binary`，程序 RPATH 为 `$ORIGIN/lib`（`cmake-3.13-3.15.log`）。两个压缩包中只有这 4 个文件改变。
 - **gdb 找不到工程库的符号**：板上的库按 SONAME 命名（`libtwice.so.1`），`libs\lib` 中可能叫 `libtwice.so`。现在编译时在 `build\aarch64\solib\` 按 SONAME 留一份副本，`launch.json` 让调试器到那里找。
 - **程序参数**：`-ProgramArgs a,b` 经 `.bat` 或 VS Code 传入时会成为一个参数；改为一个用空格分隔的字符串 `-ProgramArgs "a b"`。
 - **MB_DDF 自检计数**：MB_DDF 的主题在共享内存中保留以前运行发布的消息，新订阅者也会收到，曾显示“12 of 3”。模板和 sysroot 包的 MB_DDF 测试程序现在只统计带有本进程号的消息。
@@ -64,4 +65,5 @@
 | `qemu-board-test.json` | 1.0 镜像中运行、部署、调试的结果汇总 |
 | `qemu-debug-run.txt`、`qemu-debug-background.txt`、`qemu-gdb-background.txt`、`qemu-debug-foreground.txt` | `debug.ps1` 各种用法和调试会话的输出 |
 | `qemu-libs-regression.json` | 第 3 节第一个问题修正后的回归测试结果 |
+| `cmake-3.13-3.15.log` | CMake 3.13.5、3.15.7 下的自检与模板编译 |
 | `gdbserver-build.txt`、`windows-openssh-test.json`、`windows-scp-test.json`、`toolchain-equivalence.txt` | 沿用上一版（rk1-irtos-1.0-windows）的检查，对象未变 |

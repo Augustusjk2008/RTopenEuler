@@ -5,7 +5,7 @@
 #   - libs/include and libs/lib are used automatically (cmake/LocalLibraries.cmake).
 #   - Extra include folders: config/user-includes.cmake; MB_DDF and extra libraries:
 #     config/user-libraries.cmake.
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 
 set(RK1_PROJECT_NAME "rk1_app" CACHE STRING "Program name (build.ps1 passes Project.Name)")
 if(NOT CMAKE_TOOLCHAIN_FILE)

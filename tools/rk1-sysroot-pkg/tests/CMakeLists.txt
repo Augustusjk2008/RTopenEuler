@@ -1,5 +1,5 @@
 # Self-test programs of the RK1 sysroot package (selftest.ps1 builds them with the toolchain file).
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.13)
 project(rk1_sysroot_selftest LANGUAGES C CXX)
 find_package(Threads REQUIRED)
 find_package(MB_DDF 1 CONFIG REQUIRED)

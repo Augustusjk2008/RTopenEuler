@@ -428,7 +428,7 @@ function Invoke-Rk1Build {
     }
     $tool = Resolve-Rk1BuildTool $S.MakePath $package
     $cmake = Get-Command cmake -ErrorAction SilentlyContinue
-    if (-not $cmake) { throw '找不到 cmake：请安装 CMake 3.21 或更新版本，并加入 PATH。' }
+    if (-not $cmake) { throw '找不到 cmake：请安装 CMake 3.13 或更新版本，并加入 PATH。' }
     $buildDir = [IO.Path]::Combine($S.Root, 'build', 'aarch64', 'app', $Config)
     $toolchainFile = Join-Path $package 'rk1-toolchain.cmake'
 

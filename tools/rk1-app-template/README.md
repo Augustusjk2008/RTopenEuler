@@ -11,7 +11,7 @@
 ## 1. 准备（每台电脑一次）
 
 - Arm GNU Toolchain 11.3.rel1（aarch64-none-linux-gnu）已安装，安装目录或其中的 `bin` 已加入 PATH；
-- CMake 3.21 或更新版本，已加入 PATH；
+- CMake 3.13 或更新版本，已加入 PATH；
 - **RK1 sysroot 包**已解压（例如 `D:\tc\rk1-sysroot`）并运行过其中的 `setup.cmd`、`selftest.cmd`；
 - Windows 自带的 OpenSSH 客户端（Windows 10/11 默认已有；命令窗口中能运行 `ssh -V` 即可）；
 - 推荐 VS Code 和它的 C/C++ 扩展。
