@@ -72,3 +72,8 @@ __pycache__/
 .env
 .env.*
 
+
+# irtos-1.1 release: assets are attached to the GitHub release, only notes and checksums are tracked
+/deliverables/irtos-1.1/*
+!/deliverables/irtos-1.1/RELEASE-NOTES.md
+!/deliverables/irtos-1.1/SHA256SUMS
