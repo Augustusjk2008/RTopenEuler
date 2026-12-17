@@ -1,0 +1,61 @@
+#!/bin/sh
+# Apply only after identifying the RK1 external MAC. Never infer it from ethN.
+set -eu
+case "$1" in
+    start|restart|force-reload) ;;
+    *) exit 0 ;;
+esac
+
+node_of() {
+    readlink -f "/sys/class/net/$1/device/of_node" 2>/dev/null || :
+}
+fail() {
+    echo "RK1 debug Ethernet: $*" >&2
+    exit 1
+}
+debug=
+tries=0
+while [ "$tries" -lt 5 ]; do
+    for nic in /sys/class/net/*; do
+        name=${nic##*/}
+        case "$(node_of "$name")" in
+            */ethernet@fe1c0000)
+                [ -z "$debug" ] || fail "ambiguous GMAC1"
+                debug=$name ;;
+        esac
+    done
+    [ -z "$debug" ] || break
+    tries=$((tries + 1))
+    sleep 1
+done
+[ -n "$debug" ] || fail "GMAC1 missing, leaving all addresses untouched"
+
+if [ "$debug" != eth0 ]; then
+    # Only swap the two known MACs. Do not disturb e.g. a USB NIC named eth0.
+    parked=no
+    if [ -e /sys/class/net/eth0 ]; then
+        case "$(node_of eth0)" in
+            */ethernet@fe1b0000) ;;
+            *) fail "eth0 occupied by an unrelated device" ;;
+        esac
+        [ ! -e /sys/class/net/rk1park ] || fail "temporary name busy"
+        ip link set dev eth0 down
+        ip link set dev eth0 name rk1park
+        parked=yes
+    fi
+    if ! ip link set dev "$debug" down || ! ip link set dev "$debug" name eth0; then
+        if [ "$parked" = yes ]; then ip link set dev rk1park name eth0; fi
+        fail "cannot rename GMAC1"
+    fi
+    if [ "$parked" = yes ]; then
+        ip link set dev rk1park name "$debug" || fail "cannot restore peer name"
+    fi
+fi
+case "$(node_of eth0)" in
+    */ethernet@fe1c0000) ;;
+    *) fail "GMAC1 identity changed" ;;
+esac
+ip link set dev eth0 up
+ip address replace 192.168.137.100/24 dev eth0
+ip route replace default via 192.168.137.1 dev eth0
+echo 'RK1 GMAC1 eth0 debug address 192.168.137.100/24'

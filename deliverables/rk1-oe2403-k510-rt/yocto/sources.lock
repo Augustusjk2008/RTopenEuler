@@ -1,0 +1,13 @@
+# RK1 V3: verify the pinned .oebuild/manifest.yaml before fetching package sources.
+container swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container@sha256:b17c6b61bd379c5cf9a933ce69d6b37ae053c6fc95736de1e3f2e5aaad230e5f
+manifest-sha256 490ee5ac6ba6ae31f93adce853b85243a4b4d7464311c8dcd5d99656ecf8bc44
+layer yocto-meta-openeuler 69891d69fab7eb4fe64873f40817bc9714fcf8df https://atomgit.com/openeuler/yocto-meta-openeuler.git
+layer yocto-meta-rockchip 9f66b6011d0743ae0551341397cb826619e1afdb https://gitee.com/openeuler/yocto-meta-rockchip.git
+layer yocto-meta-openembedded a82d92c8a6525da01524bf8f4a60bf6b35dcbb3d https://gitee.com/openeuler/yocto-meta-openembedded.git
+layer yocto-poky 4bf0e3ea7a5cd4577ae43c510870f235a39eedc0 https://gitee.com/openeuler/yocto-poky.git
+source rockchip-kernel 373fc5db0a6f2a92c2034e51386013663e6dfdf9 https://gitee.com/openeuler/rockchip-kernel.git
+source src-kernel-5.10-tag-rockchip 27403d59696af85f0720587473da610cace11187 https://gitee.com/src-openeuler/kernel.git
+source rk-binary-native ae64fd1abd825c85950bd2741fb278d50a12d80c https://gitee.com/emancipator/rk-binary.git
+source u-boot-rockchip 57076598f1b68ada83302dab3bb6b7b93983f90b https://gitee.com/emancipator/u-boot-rockchip.git
+source busybox 0ce2fe7c876e1f52624e17e742dfaedbfae63944 https://gitee.com/src-openeuler/busybox.git
+source openssh 7bf431dcb12a2cdac5194b214c6fe54618da71c0 https://gitee.com/src-openeuler/openssh.git
