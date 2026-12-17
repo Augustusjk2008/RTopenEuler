@@ -1,0 +1,53 @@
+{
+  "run_id": "20261217-195519",
+  "scenarios": [
+    "idle",
+    "idle-nodeep",
+    "cpu",
+    "memory",
+    "sched",
+    "udp",
+    "disk",
+    "mixed",
+    "burst"
+  ],
+  "backends": [
+    "rt"
+  ],
+  "periods_us": [
+    1000
+  ],
+  "seconds": 30,
+  "repeats": 1,
+  "warmup_s": 2,
+  "warmup_ms": 1000,
+  "priority": 80,
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "load_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "memory_mib": 8,
+  "io_kib": 64,
+  "io_mib": 32,
+  "udp_bytes": 512,
+  "on_ms": 500,
+  "off_ms": 500,
+  "monitor_ms": 1000,
+  "cases": 9
+}
