@@ -1,0 +1,6 @@
+package-file package-file
+bootloader loader.bin
+parameter parameter
+uboot uboot.img
+boot boot.img
+rootfs rootfs.img

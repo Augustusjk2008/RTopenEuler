@@ -1,0 +1,50 @@
+DISTRO ?= "openeuler"
+PACKAGE_CLASSES ?= "package_rpm"
+USER_CLASSES ?= "buildstats"
+PATCHRESOLVE = "noop"
+BB_DISKMON_DIRS ??= "\
+STOPTASKS,${TMPDIR},1G,100K \
+STOPTASKS,${DL_DIR},1G,100K \
+STOPTASKS,${SSTATE_DIR},1G,100K \
+STOPTASKS,/tmp,100M,100K \
+HALT,${TMPDIR},100M,1K \
+HALT,${DL_DIR},100M,1K \
+HALT,${SSTATE_DIR},100M,1K \
+HALT,/tmp,10M,1K"
+CONF_VERSION = "2"
+TCMODE = "external-openeuler"
+INHERIT:remove = "uninative"
+PATCHDEPENDENCY:remove = "patch-replacement-native:do_populate_sysroot"
+OPENEULER_SP_DIR  = "/usr1/openeuler/src"
+OPENEULER_PREBUILT_TOOLS_ENABLE = "yes"
+OVERRIDES .= "${@['', ':openeuler-prebuilt']['${OPENEULER_PREBUILT_TOOLS_ENABLE}' == 'yes']}"
+OPENEULER_NATIVESDK_SYSROOT = "/opt/buildtools/nativesdk/sysroots/x86_64-openeulersdk-linux"
+EXTERNAL_TOOLCHAIN_GCC:arm = "/usr1/openeuler/gcc/openeuler_gcc_arm32le"
+EXTERNAL_TOOLCHAIN_GCC:aarch64 = "/usr1/openeuler/gcc/openeuler_gcc_arm64le"
+EXTERNAL_TOOLCHAIN_GCC:x86-64 = "/usr1/openeuler/gcc/openeuler_gcc_x86_64"
+EXTERNAL_TOOLCHAIN_GCC:riscv64 = "/usr1/openeuler/gcc/openeuler_gcc_riscv64"
+EXTERNAL_TOOLCHAIN_LLVM = "/usr1/openeuler/llvm"
+EXTERNAL_TARGET_SYS:arm = "arm-openeuler-linux-gnueabi"
+EXTERNAL_TARGET_SYS:aarch64 = "aarch64-openeuler-linux-gnu"
+EXTERNAL_TARGET_SYS:x86-64 = "x86_64-openeuler-linux-gnu"
+EXTERNAL_TARGET_SYS:riscv64 = "riscv64-openeuler-linux-gnu"
+EXTERNAL_TOOLCHAIN ?= "${EXTERNAL_TOOLCHAIN_GCC}"
+require conf/distro/include/security_flags.inc
+require conf/distro/include/security_flags_openeuler.inc
+EXTERNAL_TOOLCHAIN_FEATURES_DEFAULT = "locale-utf8-is-default"
+MANIFEST_DIR ?= "${OPENEULER_SP_DIR}/yocto-meta-openeuler/.oebuild/manifest.yaml"
+MAPLIST_DIR ?= "${OPENEULER_SP_DIR}/yocto-meta-openeuler/.oebuild/maplist.yaml"
+LDFLAGS += " -Wl,-zmax-page-size=0x1000 "
+MACHINE = "rk3588-fc"
+PREFERRED_PROVIDER_virtual/kernel = "linux-openeuler-rt"
+DISTRO_FEATURES:append = " preempt-rt "
+BB_NUMBER_THREADS = "4"
+BB_NUMBER_PARSE_THREADS = "4"
+PARALLEL_MAKE = "-j 6"
+DL_DIR = "${TOPDIR}/downloads"
+SSTATE_DIR = "${TOPDIR}/sstate-cache"
+require conf/rk1-bringup.inc
+require conf/rk1-base-v2.inc
+require conf/rk1-stage.inc
+require conf/ssh-stage.inc
+require conf/access.inc

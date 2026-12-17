@@ -1,0 +1,6 @@
+# GC41 RK1 V3 SSH. Both GPT and the Rockchip package use a 512 MiB ext4 root.
+bootloader --ptable gpt
+part --source rawcopy --sourceparams="file=idblock.img" --align 32 --no-table
+part --source rawcopy --sourceparams="file=uboot.img" --part-name uboot --align 8192 --fixed-size 8M
+part --source rawcopy --sourceparams="file=boot.img" --part-name boot --align 8192 --fixed-size 64M
+part / --source rawcopy --sourceparams="file=rootfs.img" --fstype ext4 --part-name rootfs --align 8192 --fixed-size 512M --uuid 40146fd8-f904-5abf-8955-472edaa09738

@@ -1,0 +1,22 @@
+# Local build state and credentials
+/build/
+/work/
+/output/
+/src/
+/downloads/
+/sstate-cache/
+rk1-initial.hash
+*.pem
+*.key
+.env
+*.wic
+*.wic.*
+*.ext4
+*.tgz
+*.bin
+*.dtbo
+Image
+Image.*
+kernel.config
+uboot.config
+rootfs.manifest

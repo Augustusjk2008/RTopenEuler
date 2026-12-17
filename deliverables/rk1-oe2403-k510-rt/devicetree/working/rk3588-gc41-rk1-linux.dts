@@ -1,0 +1,1053 @@
+/*
+ * GC41 RK1 · openEuler Embedded 24.03 LTS SP3 · Rockchip Linux 5.10 RT
+ * 单系统台架工作稿。RK1 全部 CPU 和板级外设均归 openEuler Embedded。
+ * Sheet1 按 A 列分组内的黄色列选功能。未确认的接口保留禁用状态。
+ * 单板启动前核实 RAM、供电、散热及 USB 角色。构建选项见 README。
+ * 默认不假设特定固件的低端内存布局，不写死根分区。
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3588.dtsi"
+#include "rk3588-rk806-single.dtsi"
+
+/ {
+	model = "GC41 RK3588 RK1 openEuler Embedded";
+	/* 板级 vendor prefix 未定。 */
+	compatible = "rockchip,rk3588";
+
+	/* Linux MMC 编号固定。SDIO 控制器仍禁用，根分区由引导器指定。 */
+	aliases {
+		mmc0 = &sdhci;
+		mmc1 = &sdio;
+		mmc2 = &sdmmc;
+	};
+
+	chosen {
+		/* UART2 M0 → J56，使用普通 8250 控制台。 */
+		stdout-path = "serial2:1500000n8";
+	};
+
+#ifdef RK1_IRTOS_HANDOFF
+	/*
+	 * 仅限已核实的同板固件交接。Linux RAM 起点为 0x00200000，
+	 * 0x00110000–0x001fffff 留给持久日志，安全内存由固件排除。
+	 * 不填显示占位区。通用 CMA 沿用本内核的 16 MiB 默认值。
+	 */
+	firmware {
+		optee {
+			compatible = "linaro,optee-tz";
+			method = "smc";
+		};
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		ramoops@110000 {
+			compatible = "ramoops";
+			reg = <0 0x00110000 0 0x000f0000>;
+			record-size = <0x20000>;
+			console-size = <0x80000>;
+		};
+	};
+#endif
+
+	/*
+	 * 核心板第 12、13、16 页。外部常供输入。接口板、电源板和
+	 * 核心板网名不一致，实装电压待测，故不声明固定微伏数。
+	 */
+	vcc4v0_sys: regulator-vcc4v0-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc4v0_sys";
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	/* U2302 由 PMIC_EXT_EN_OUT 使能，无 SoC GPIO。 */
+	vcc_1v1_nldo_s3: regulator-vcc-1v1-nldo-s3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v1_nldo_s3";
+		vin-supply = <&vcc4v0_sys>;
+		regulator-min-microvolt = <1100000>;
+		regulator-max-microvolt = <1100000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	/* 接口板第 8 页。J10 卡座使用板外 VCC_3V3D。 */
+	vcc_3v3d: regulator-vcc-3v3d {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3d";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};
+
+/*
+ * U2200 RK806-1。使用 BSP 单 PMIC 的 21 路输出与休眠状态。
+ * SPI2 M2 只用 CS0，CS1 仍是 K112。MOSI/MISO 在板上并接。
+ * 在 SPI 控制器探测时先配置 SoC 引脚，不依赖 PMIC 内部 pinctrl 子设备。
+ */
+&spi2 {
+	pinctrl-0 = <&spi2m2_cs0 &spi2m2_pins &pmic_pins>;
+	num-cs = <1>;
+	status = "okay";
+};
+
+/* 核心板第 2 页。GPIO0_C2 是 K115，不能复用为 PMIC_SLEEP4。 */
+&pmic_pins {
+	rockchip,pins =
+		<0 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>, /* PMIC_INT_L */
+		<0 RK_PA2 1 &pcfg_pull_none>, /* PMIC_PWR_CTRL1 */
+		<0 RK_PA3 1 &pcfg_pull_none>, /* CPU_BIG0_VSEL */
+		<0 RK_PC1 1 &pcfg_pull_none>, /* NPU_VSEL */
+		<0 RK_PC3 1 &pcfg_pull_none>, /* PMIC_PWR_CTRL2 */
+		<0 RK_PD6 1 &pcfg_pull_none>; /* CPU_BIG1_VSEL */
+};
+
+/* 此版 BSP 的 dvs1_null 和 dvs2_null 都指向 PWRCTRL2。 */
+&rk806_dvs1_null {
+	pins = "gpio_pwrctrl1";
+};
+
+&rk806single {
+	interrupt-parent = <&gpio0>;
+	interrupts = <RK_PA7 IRQ_TYPE_LEVEL_LOW>;
+	pinctrl-0 = <&rk806_dvs1_null &rk806_dvs2_null &rk806_dvs3_null>;
+
+	/* 核心板第 12 页。VCC11 来自 BUCK7，VCC13/14 来自 U2302。 */
+	vcc1-supply = <&vcc4v0_sys>;
+	vcc2-supply = <&vcc4v0_sys>;
+	vcc3-supply = <&vcc4v0_sys>;
+	vcc4-supply = <&vcc4v0_sys>;
+	vcc5-supply = <&vcc4v0_sys>;
+	vcc6-supply = <&vcc4v0_sys>;
+	vcc7-supply = <&vcc4v0_sys>;
+	vcc8-supply = <&vcc4v0_sys>;
+	vcc9-supply = <&vcc4v0_sys>;
+	vcc10-supply = <&vcc4v0_sys>;
+	vcc11-supply = <&vcc_2v0_pldo_s3>;
+	vcc12-supply = <&vcc4v0_sys>;
+	vcc13-supply = <&vcc_1v1_nldo_s3>;
+	vcc14-supply = <&vcc_1v1_nldo_s3>;
+	vcca-supply = <&vcc4v0_sys>;
+};
+
+/* RK3588J Datasheet Rev 1.5 表 3-2。按 SoC 供电范围约束各调压器。 */
+&vdd_cpu_lit_s0 {
+	regulator-min-microvolt = <675000>;
+	regulator-max-microvolt = <950000>;
+};
+
+&vdd_vdenc_s0 {
+	regulator-min-microvolt = <675000>;
+	regulator-max-microvolt = <825000>;
+};
+
+/* 未绑定 GPU 驱动时防止 regulator 清理无消费者的 BUCK1。 */
+&vdd_gpu_s0 {
+	regulator-min-microvolt = <675000>;
+	regulator-max-microvolt = <950000>;
+	regulator-always-on;
+};
+
+/* 核心板第 13 页。三个 EN 共用 R2302/R2303 分压，不分配使能 GPIO。
+ * 运行时 VSEL0，休眠 VSEL1。保留供应商爬升速率，按 J 版表 3-2 限压。
+ */
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0m2_xfer>;
+	status = "okay";
+
+	/* U2300 */
+	vdd_cpu_big0_s0: rk8602@42 {
+		compatible = "rockchip,rk8602";
+		reg = <0x42>;
+		vin-supply = <&vcc4v0_sys>;
+		regulator-compatible = "rk860x-reg";
+		regulator-name = "vdd_cpu_big0_s0";
+		regulator-min-microvolt = <675000>;
+		regulator-max-microvolt = <950000>;
+		regulator-ramp-delay = <2300>;
+		rockchip,suspend-voltage-selector = <1>;
+		regulator-boot-on;
+		regulator-always-on;
+
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+
+	/* U2301 */
+	vdd_cpu_big1_s0: rk8603@43 {
+		compatible = "rockchip,rk8603";
+		reg = <0x43>;
+		vin-supply = <&vcc4v0_sys>;
+		regulator-compatible = "rk860x-reg";
+		regulator-name = "vdd_cpu_big1_s0";
+		regulator-min-microvolt = <675000>;
+		regulator-max-microvolt = <950000>;
+		regulator-ramp-delay = <2300>;
+		rockchip,suspend-voltage-selector = <1>;
+		regulator-boot-on;
+		regulator-always-on;
+
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1m2_xfer>;
+	status = "okay";
+
+	/* U2303 与 U2300 同址，分属两条总线。 */
+	vdd_npu_s0: rk8602@42 {
+		compatible = "rockchip,rk8602";
+		reg = <0x42>;
+		vin-supply = <&vcc4v0_sys>;
+		regulator-compatible = "rk860x-reg";
+		regulator-name = "vdd_npu_s0";
+		regulator-min-microvolt = <675000>;
+		regulator-max-microvolt = <950000>;
+		regulator-ramp-delay = <2300>;
+		rockchip,suspend-voltage-selector = <1>;
+		regulator-boot-on;
+		regulator-always-on;
+
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+};
+
+/*
+ * 核心板第 1、12、13 页。每个共享 OPP 域只给代表核接两路引用。
+ * LIT 和 BIG0 的 MEM 直接同轨，BIG1 的 MEM 经 FB2300 同源。
+ */
+&cpu_l0 {
+	cpu-supply = <&vdd_cpu_lit_s0>; /* U2200 BUCK2 / DCDC_REG2 */
+	mem-supply = <&vdd_cpu_lit_s0>;
+};
+
+&cpu_b0 {
+	cpu-supply = <&vdd_cpu_big0_s0>;
+	mem-supply = <&vdd_cpu_big0_s0>;
+};
+
+&cpu_b2 {
+	cpu-supply = <&vdd_cpu_big1_s0>;
+	mem-supply = <&vdd_cpu_big1_s0>;
+};
+
+/* 声明供电关系，保留 SoC 对加速器的初始禁用状态。 */
+&gpu {
+	mali-supply = <&vdd_gpu_s0>;
+	mem-supply = <&vdd_gpu_s0>;
+};
+
+&rknpu {
+	rknpu-supply = <&vdd_npu_s0>;
+	mem-supply = <&vdd_npu_s0>;
+};
+
+/*
+ * 保留 rk3588s.dtsi 的七路测温、soc-thermal 降频映射及 CRU 关断。
+ * R1100 接 RESET_L，未经实测不切换为外部 TSHUT 输出。
+ */
+&tsadc {
+	status = "okay";
+};
+
+/*
+ * RK3588J CPU Overdrive。图纸未标后缀，按 J 的性能档设计。
+ * Datasheet Rev 1.5 表 3-2 及注 ③。按 1.7/2.0 GHz 字面上限取
+ * SDK 子集，去掉 1704/2016 MHz，保留最高 1608/1800 MHz。
+ * 未知实物分档时不降低 SDK 电压。RK1_CPU_750MV_ONLY 是台架回退选项。
+ * 共同频点与双电压沿用 RTopenEuler e5b64bd 的
+ * deliverables/irtos-1.0/device-tree/rk3588-evb7-openEuler.dtsi。
+ * 性能档取 board-input/evb7/rk3588s.dtsi 的 J/M 表及各档最高目标电压
+ * (Copyright (c) 2021 Rockchip Electronics Co., Ltd., GPL-2.0+ OR MIT)。
+ * 对照 rk3588j.dtsi，长期高温运行 Overdrive 可能缩短芯片寿命。
+ * 本 BSP 能读 OTP，但没有 J 专用表。清除通用分档、测频参数和旧 OPP。
+ * 保留 OTP、GRF、读裕量、DSU 共享、温度点及 CPU 降频映射。
+ * SoC 达 85 °C 及重启时用各域共同的最高 750 mV 目标点 (kHz)。
+ */
+#ifdef RK1_CPU_750MV_ONLY
+#define RK1_COMMON_OPP_MAX_UV 750000
+#else
+#define RK1_COMMON_OPP_MAX_UV 950000
+#endif
+
+&cluster0_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	/delete-property/ rockchip,pvtm-offset;
+	/delete-property/ rockchip,pvtm-sample-time;
+	/delete-property/ rockchip,pvtm-freq;
+	/delete-property/ rockchip,pvtm-volt;
+	/delete-property/ rockchip,pvtm-ref-temp;
+	/delete-property/ rockchip,pvtm-temp-prop;
+	rockchip,reboot-freq = <1200000>;
+	rockchip,high-temp-max-freq = <1200000>;
+
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+
+	/* Cortex-A55, RK3588J 408–1608 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+#ifndef RK1_CPU_750MV_ONLY
+	opp-j-1296000000 {
+		opp-hz = /bits/ 64 <1296000000>;
+		opp-microvolt = <775000 775000 950000>,
+				<775000 775000 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1416000000 {
+		opp-hz = /bits/ 64 <1416000000>;
+		opp-microvolt = <787500 787500 950000>,
+				<787500 787500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1608000000 {
+		opp-hz = /bits/ 64 <1608000000>;
+		opp-microvolt = <887500 887500 950000>,
+				<887500 887500 950000>;
+		clock-latency-ns = <40000>;
+	};
+#endif
+};
+
+&cluster1_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	/delete-property/ rockchip,pvtm-offset;
+	/delete-property/ rockchip,pvtm-sample-time;
+	/delete-property/ rockchip,pvtm-freq;
+	/delete-property/ rockchip,pvtm-volt;
+	/delete-property/ rockchip,pvtm-ref-temp;
+	/delete-property/ rockchip,pvtm-temp-prop;
+	/delete-property/ rockchip,pvtm-low-len-sel;
+	rockchip,reboot-freq = <1200000>;
+	rockchip,high-temp-max-freq = <1200000>;
+
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+	/delete-node/ opp-2016000000;
+	/delete-node/ opp-2208000000;
+	/delete-node/ opp-2256000000;
+	/delete-node/ opp-2304000000;
+	/delete-node/ opp-2352000000;
+	/delete-node/ opp-2400000000;
+
+	/* Cortex-A76 CPU4/5, RK3588J 408–1800 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+#ifndef RK1_CPU_750MV_ONLY
+	opp-j-1416000000 {
+		opp-hz = /bits/ 64 <1416000000>;
+		opp-microvolt = <762500 762500 950000>,
+				<762500 762500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1608000000 {
+		opp-hz = /bits/ 64 <1608000000>;
+		opp-microvolt = <787500 787500 950000>,
+				<787500 787500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1800000000 {
+		opp-hz = /bits/ 64 <1800000000>;
+		opp-microvolt = <875000 875000 950000>,
+				<875000 875000 950000>;
+		clock-latency-ns = <40000>;
+	};
+#endif
+};
+
+&cluster2_opp_table {
+	/delete-property/ rockchip,supported-hw;
+	/delete-property/ rockchip,pvtm-voltage-sel;
+	/delete-property/ rockchip,pvtm-pvtpll;
+	/delete-property/ rockchip,pvtm-offset;
+	/delete-property/ rockchip,pvtm-sample-time;
+	/delete-property/ rockchip,pvtm-freq;
+	/delete-property/ rockchip,pvtm-volt;
+	/delete-property/ rockchip,pvtm-ref-temp;
+	/delete-property/ rockchip,pvtm-temp-prop;
+	/delete-property/ rockchip,pvtm-low-len-sel;
+	rockchip,reboot-freq = <1200000>;
+	rockchip,high-temp-max-freq = <1200000>;
+
+	/delete-node/ opp-408000000;
+	/delete-node/ opp-600000000;
+	/delete-node/ opp-816000000;
+	/delete-node/ opp-1008000000;
+	/delete-node/ opp-1200000000;
+	/delete-node/ opp-1416000000;
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
+	/delete-node/ opp-2016000000;
+	/delete-node/ opp-2208000000;
+	/delete-node/ opp-2256000000;
+	/delete-node/ opp-2304000000;
+	/delete-node/ opp-2352000000;
+	/delete-node/ opp-2400000000;
+
+	/* Cortex-A76 CPU6/7, RK3588J 408–1800 MHz */
+	opp-j-408000000 {
+		opp-hz = /bits/ 64 <408000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-600000000 {
+		opp-hz = /bits/ 64 <600000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-816000000 {
+		opp-hz = /bits/ 64 <816000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <750000 750000 RK1_COMMON_OPP_MAX_UV>,
+				<750000 750000 RK1_COMMON_OPP_MAX_UV>;
+		clock-latency-ns = <40000>;
+	};
+#ifndef RK1_CPU_750MV_ONLY
+	opp-j-1416000000 {
+		opp-hz = /bits/ 64 <1416000000>;
+		opp-microvolt = <762500 762500 950000>,
+				<762500 762500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1608000000 {
+		opp-hz = /bits/ 64 <1608000000>;
+		opp-microvolt = <787500 787500 950000>,
+				<787500 787500 950000>;
+		clock-latency-ns = <40000>;
+	};
+	opp-j-1800000000 {
+		opp-hz = /bits/ 64 <1800000000>;
+		opp-microvolt = <875000 875000 950000>,
+				<875000 875000 950000>;
+		clock-latency-ns = <40000>;
+	};
+#endif
+};
+
+#undef RK1_COMMON_OPP_MAX_UV
+
+/*
+ * 保留引导器训练的 DDR 频率，不按系统状态或负载切频。
+ * 默认保持固件交接的电压。仅在确认 ATF 频点及 BUCK5/3 后
+ * 才启用 DMC 的电压匹配分支。表中最高频率须经固件映射。
+ */
+&dfi {
+#ifdef RK1_IRTOS_HANDOFF
+	status = "okay";
+#else
+	status = "disabled";
+#endif
+};
+
+&dmc {
+	center-supply = <&vdd_ddr_s0>;
+	mem-supply = <&vdd_log_s0>;
+	/delete-property/ system-status-level;
+	auto-freq-en = <0>;
+#ifdef RK1_IRTOS_HANDOFF
+	status = "okay";
+#else
+	status = "disabled";
+#endif
+};
+
+/* RK3588J 的 DDR 双轨电压表。 */
+&dmc_opp_table {
+	/delete-node/ opp-528000000;
+	/delete-node/ opp-1068000000;
+	/delete-node/ opp-1560000000;
+	/delete-node/ opp-2750000000;
+
+	/* DDR, RK3588J operating points */
+	opp-j-528000000 {
+		opp-hz = /bits/ 64 <528000000>;
+		opp-microvolt = <750000 750000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-1068000000 {
+		opp-hz = /bits/ 64 <1068000000>;
+		opp-microvolt = <750000 750000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-1560000000 {
+		opp-hz = /bits/ 64 <1560000000>;
+		opp-microvolt = <800000 800000 875000>,
+				<750000 750000 750000>;
+	};
+	opp-j-2750000000 {
+		opp-hz = /bits/ 64 <2750000000>;
+		opp-microvolt = <875000 875000 875000>,
+				<750000 750000 750000>;
+	};
+};
+
+/*
+ * 两路千兆以太网。接口表第 2～33 行，核心板第 6、10、16 页。
+ * 两颗 RTL8211FI-CG 的 PHYAD[2:0] 均按图中 001 取值，分别使用
+ * MDIO0 和 MDIO1。引脚定义见 RTL8211F 系列手册第 16、23 页。
+ *
+ * 以下按 RXDLY 上拉、TXDLY 下拉及 PHY CLKOUT 接入 SoC 编写。
+ * 上板前须核实地址和延时电阻的装配、CLKOUT 频率、复位电平和
+ * 供电时序。0x43 是 NET1 的实测初值，板内 GMAC0 需单独验证。
+ */
+
+/* 接口板第 6、17 页。U7 经 J8、零欧姆电阻和 J19 接至 U37。 */
+&mdio0 {
+	rk1_phy0: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <1>;
+	};
+};
+
+&gmac0 {
+	phy-handle = <&rk1_phy0>;
+	phy-mode = "rgmii-rxid";
+	tx_delay = <0x43>;
+	clock_in_out = "input";	/* U7 CLKOUT 经 R42 接 GMAC0_MCLKINOUT */
+	pinctrl-names = "default";
+	pinctrl-0 = <&gmac0_miim &gmac0_clkinout
+		     &gmac0_tx_bus2 &gmac0_rx_bus2
+		     &gmac0_rgmii_clk &gmac0_rgmii_bus>;
+	/* AJ24 经 R39 接 U7 的 12 脚 PHYRSTB。 */
+	snps,reset-gpio = <&gpio3 RK_PC7 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 150000>;
+	status = "okay";
+};
+
+/* 接口板第 7、20 页。U8 经 J9 接外部连接器 J23，端口编号需核对。 */
+&mdio1 {
+	rk1_phy1: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <1>;
+	};
+};
+
+&gmac1 {
+	phy-handle = <&rk1_phy1>;
+	phy-mode = "rgmii-rxid";
+	tx_delay = <0x43>;
+	clock_in_out = "input";	/* U8 CLKOUT 经 R72 接 GMAC1_MCLKINOUT */
+	pinctrl-names = "default";
+	pinctrl-0 = <&gmac1_miim &gmac1_clkinout
+		     &gmac1_tx_bus2 &gmac1_rx_bus2
+		     &gmac1_rgmii_clk &gmac1_rgmii_bus>;
+	/* AA28 为 GPIO3_B7，经 R67 接 U8 的 12 脚 PHYRSTB。 */
+	snps,reset-gpio = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 150000>;
+	status = "okay";
+};
+
+/* C34–C53。业务口按 BSP 的 TX/RX 顺序命名 DMA，UART2 控制台保留 PIO。 */
+&uart0 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0m2_xfer>;
+	status = "okay";
+};
+
+&uart1 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1m1_xfer>;
+	status = "okay";
+};
+
+&uart2 {
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart2m0_xfer>;
+	status = "okay";
+};
+
+&uart3 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart3m2_xfer>;
+	status = "okay";
+};
+
+&uart4 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart4m1_xfer>;
+	status = "okay";
+};
+
+&uart5 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart5m1_xfer>;
+	status = "okay";
+};
+
+&uart6 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart6m1_xfer>;
+	status = "okay";
+};
+
+&uart7 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart7m0_xfer>;
+	status = "okay";
+};
+
+&uart8 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart8m0_xfer>;
+	status = "okay";
+};
+
+&uart9 {
+	dma-names = "tx", "rx";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart9m2_xfer>;
+	status = "okay";
+};
+
+/* 第 54～63 行。接口板第 13 页的 IMU_SPI1 信号接 FPGA U23。 */
+&spi0 {
+	assigned-clocks = <&cru CLK_SPI0>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi0m2_cs0 &spi0m2_cs1 &spi0m2_pins>;
+	num-cs = <2>;
+	status = "okay";
+
+	/* ICM-20602，片选映射须按 FPGA 版本核实。 */
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+&spi1 {
+	assigned-clocks = <&cru CLK_SPI1>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1m2_cs0 &spi1m2_cs1 &spi1m2_pins>;
+	num-cs = <2>;
+	status = "okay";
+
+	/* ICM-42605，片选映射须按 FPGA 版本核实。 */
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+	};
+
+	/* ICM-42688-P，片选映射须按 FPGA 版本核实。 */
+	spidev@1 {
+		compatible = "rockchip,spidev";
+		reg = <1>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+/* 第 64～65 行。D30/E30 经接口板 U24 接 IMU 板 J1。 */
+&i2c2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c2m3_xfer>;
+	status = "okay";
+
+	/* MS5637 手册第 9 页。reg 使用七位地址。 */
+	pressure@76 {
+		compatible = "meas,ms5637";
+		reg = <0x76>;
+		status = "okay";
+	};
+};
+
+/* 第 66～67 行。G29 按核心板第 6 页及内核 M0 引脚组为 GPIO1_C0。 */
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3m0_xfer>;
+	status = "okay";
+};
+
+/*
+ * 第 68～69 行。D29/E29 对应 M4。电平转换器另一侧的网络名含 M3。
+ * 电源板第 5 页 U5 旁注 D0/D1 对应七位地址 0x68，与 HYM8563S
+ * 手册第 1 页不符。以下按手册填写，使用前须核实装配型号及应答地址。
+ */
+&i2c4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4m4_xfer>;
+	status = "okay";
+
+	rtc@51 {
+		compatible = "haoyu,hym8563";
+		reg = <0x51>;
+		#clock-cells = <0>;
+		status = "disabled";
+	};
+};
+
+/* 第 70～71 行，预留接口。 */
+&i2c6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6m1_xfer>;
+	status = "okay";
+};
+
+/* 第 72～75 行。接口表注明经 FPGA 转接，需核对逻辑设计。 */
+&can0 {
+	assigned-clocks = <&cru CLK_CAN0>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&can0m0_pins>;
+	status = "okay";
+};
+
+&can1 {
+	assigned-clocks = <&cru CLK_CAN1>;
+	assigned-clock-rates = <200000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&can1m1_pins>;
+	status = "okay";
+};
+
+/*
+ * H76–I94。U4000 的 VCC/VCCQ 接 BUCK8/10。J10 的 I/O 接 PLDO5。
+ * TF 按 3.3 V 启动，不请求 UHS 电压切换。尚未定义根分区。
+ */
+&sdhci {
+	vmmc-supply = <&vcc_3v3_s3>;
+	vqmmc-supply = <&vcc_1v8_s3>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_bus8 &emmc_cmd &emmc_clk &emmc_data_strobe &emmc_rstnout>;
+	bus-width = <8>;
+	non-removable;
+	no-sdio;
+	no-sd;
+	cap-mmc-highspeed;
+	max-frequency = <200000000>;
+	status = "okay";
+};
+
+&sdmmc {
+	vmmc-supply = <&vcc_3v3d>;
+	vqmmc-supply = <&vccio_sd_s0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc_bus4 &sdmmc_cmd &sdmmc_clk &sdmmc_det>;
+	bus-width = <4>;
+	no-sdio;
+	no-mmc;
+	no-1-8-v;
+	disable-wp;
+	max-frequency = <25000000>;
+	status = "okay";
+};
+
+/* J95–J101 使用 IN0–IN6。启动、恢复、板号输入不额外绑定为按键。 */
+&saradc {
+	vref-supply = <&avcc_1v8_s0>; /* U2200 PLDO1，图纸 VCCA_1V8_S0 */
+	status = "okay";
+};
+
+/* K102–K122 与 N180。按 bank 的 A/B/C/D 顺序命名，不强制方向或电平。 */
+&gpio0 {
+	gpio-line-names =
+		"RK1_GPIO0_A0", "", "", "", "", "", "", "",
+		"RK1_GPIO0_B0", "", "RK1_GPIO0_B2", "", "", "", "", "",
+		"", "", "RK1_GPIO0_C2", "", "", "", "", "",
+		"RK1_GPIO0_D0", "", "", "RK1_GPIO0_D3", "", "", "", "";
+};
+
+&gpio1 {
+	gpio-line-names =
+		"", "", "", "", "RK1_GPIO1_A4", "", "RK1_GPIO1_A6", "RK1_GPIO1_A7",
+		"", "", "", "", "", "", "", "",
+		"", "", "", "", "", "", "", "",
+		"", "", "", "", "RK1_GPIO1_D4", "", "", "";
+};
+
+&gpio2 {
+	gpio-line-names =
+		"", "", "", "", "", "", "", "",
+		"", "", "", "", "", "", "", "",
+		"", "", "", "RK1_GPIO2_C3", "RK1_GPIO2_C4", "RK1_GPIO2_C5", "", "",
+		"", "", "", "", "", "", "", "";
+};
+
+&gpio3 {
+	gpio-line-names =
+		"", "", "", "", "", "", "RK1_GPIO3_A6", "",
+		"", "", "RK1_GPIO3_B2", "", "", "", "", "",
+		"RK1_GPIO3_C0", "RK1_GPIO3_C1", "", "", "", "", "RK1_GPIO3_C6", "",
+		"", "", "", "", "", "", "", "";
+};
+
+&gpio4 {
+	gpio-line-names =
+		"HDMI0_TX_ON_H", "RK1_GPIO4_A1", "RK1_GPIO4_A2", "", "", "", "", "",
+		"", "", "", "", "RK1_GPIO4_B4", "", "", "",
+		"", "", "", "", "", "", "", "",
+		"", "", "", "", "", "", "", "";
+};
+
+/* F123–F128。核实 FPGA 方向、空闲电平和外接负载前不申请 PWM 复用。 */
+&pwm0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm0m2_pins>;
+	status = "disabled";
+};
+
+&pwm1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm1m2_pins>;
+	status = "disabled";
+};
+
+&pwm2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm2m0_pins>;
+	status = "disabled";
+};
+
+&pwm4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm4m0_pins>;
+	status = "disabled";
+};
+
+&pwm5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm5m1_pins>;
+	status = "disabled";
+};
+
+&pwm6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm6m0_pins>;
+	status = "disabled";
+};
+
+/* L129–L140。USB0 升级口按同板配置使用 OTG。需核对实际 VBUS 和角色事件。 */
+&u2phy0 { status = "okay"; };
+&u2phy0_otg { status = "okay"; };
+&usbdp_phy0 { status = "okay"; };
+&usbdp_phy0_u3 { status = "okay"; };
+&usbdrd3_0 { status = "okay"; };
+
+&usbdrd_dwc3_0 {
+	dr_mode = "otg";
+	extcon = <&u2phy0>;
+	maximum-speed = "super-speed";
+	status = "okay";
+};
+
+/*
+ * L141–L152。USB1 固定主机。J194 已确认 D+/D−。只有实装高速线、
+ * 方向及供电确认后才选用 SuperSpeed。12 V 板网不作为 USB VBUS。
+ */
+&u2phy1 { status = "okay"; };
+&u2phy1_otg { status = "okay"; };
+&usbdrd3_1 { status = "okay"; };
+
+#ifdef RK1_USB1_SUPERSPEED
+&usbdp_phy1 { status = "okay"; };
+&usbdp_phy1_u3 { status = "okay"; };
+#endif
+
+&usbdrd_dwc3_1 {
+	dr_mode = "host";
+#ifdef RK1_USB1_SUPERSPEED
+	maximum-speed = "super-speed";
+#else
+	phys = <&u2phy1_otg>;
+	phy-names = "usb2-phy";
+	maximum-speed = "high-speed";
+#endif
+	status = "okay";
+};
+
+/*
+ * USB 2.0 主机。接口表第 153～156 行，核心板第 5、16 页，
+ * 接口板第 2、21 页，电源板第 6、4 页。
+ * 假设两颗 CH397A 及其串联电阻已装配，3.3 V 电源已就绪。
+ * CH397A 由 USB 枚举。控制器的 phys 和 companion 沿用 rk3588s.dtsi。
+ */
+
+/* HOST0：AK6/AL6 经 R89/R90 接电源板 U8 的 UDP/UDM。 */
+&u2phy2 {
+	status = "okay";
+};
+
+&u2phy2_host {
+	status = "okay";
+};
+
+&usb_host0_ehci {
+	status = "okay";
+};
+
+&usb_host0_ohci {
+	status = "okay";
+};
+
+/* HOST1：AL7/AM7 经 R91/R92 接电源板 U9 的 UDP/UDM。 */
+&u2phy3 {
+	status = "okay";
+};
+
+&u2phy3_host {
+	status = "okay";
+};
+
+&usb_host1_ehci {
+	status = "okay";
+};
+
+&usb_host1_ohci {
+	status = "okay";
+};
+
+/*
+ * M157–M167。M1 的 HPD 占 UART9 RX，M0 的 HPD 占 O201。
+ * M114 的 DET 让位给 K114。先保留 DDC 和 CEC，待核实检测路径。
+ */
+&hdmirx_ctrler {
+	pinctrl-names = "default";
+	pinctrl-0 = <&hdmim1_rx_scl &hdmim1_rx_sda &hdmim0_rx_cec>;
+	status = "disabled";
+};
+
+/* N168–N180。待核实输出路由、终端及 GPIO4_A0 控制逻辑。 */
+&hdmi0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&hdmim0_tx0_scl &hdmim0_tx0_sda &hdmim0_tx0_hpd &hdmim0_tx0_cec>;
+	status = "disabled";
+};
+
+/*
+ * O181–O201。PORT0 两条 lane 接 RK2，PORT1 的 lane 0 接 U41。
+ * AJ27 只到本地网卡。独立声明其 M1 复用，不申请 K121 和 M167，
+ * 不把网卡复位绑到片间控制器。待确定分拆、RC/EP 和复位时序。
+ */
+&pinctrl {
+	rk1-pcie {
+		rk1_perst_m1: rk1-perst-m1 {
+			rockchip,pins = <4 RK_PB6 4 &pcfg_pull_none>;
+		};
+	};
+};
+
+&pcie30phy { status = "disabled"; };
+&pcie3x4 { status = "disabled"; };
+&pcie3x2 { status = "disabled"; };
+
+/* P202–P214。待确定 DPHY 模式、发送协议和端点。
+ * FPGA U23-E7 的时钟候选组为 mipim0_camera3_clk，不预设输出频率。
+ */
+&csi2_dphy0_hw { status = "disabled"; };
