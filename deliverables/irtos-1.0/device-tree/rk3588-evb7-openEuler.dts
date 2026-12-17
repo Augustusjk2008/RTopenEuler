@@ -6,7 +6,7 @@
 
 /*
  * The RK1 eMMC is mmc0. The SBC image layout puts the ext4 root on partition 2.
- * The interface requirement assigns UART2 to debugging on GC41, YF3.5 and
+ * The interface requirement assigns UART2 to debugging on RK2603, YF3.5 and
  * YF4.0, and UART0 to the data link on YF3.5/YF4.0, so the console is ttyS2.
  */
 &chosen {

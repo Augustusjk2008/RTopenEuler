@@ -20,11 +20,11 @@
 |---|---|---|
 | 调试串口 | UART2 为调试口；YF3.5/YF4.0 的 UART0 接数传 | Linux 控制台、登录和首次设置密码改到 UART2 M0（`ttyS2`，1500000 8N1），即主板 J56 的 `UART2_*_M0_DEBUG`。UART0 不再输出内核日志，作为普通串口 `ttyS0`。 |
 | SPI 惯性测量单元 | SPI0 CS0 接 ICM20602；SPI1 CS0、CS1 接 ICM42605、ICM42688 | 增加三个 spidev 设备：`/dev/spidev0.0`、`/dev/spidev1.0`、`/dev/spidev1.1`。`spi-max-frequency` 设为 10 MHz。SPI0/SPI1 源时钟固定为 200 MHz，驱动 20 分频后正好输出 10 MHz。 |
-| CAN | GC41 的 CAN0 接电调，CAN1 接电池 BMS | 启用 CAN0（M0，球位 T28/T31）和 CAN1（M1，球位 AM25/AK25），控制器时钟按 Rockchip 参考板设为 200 MHz。Linux 网卡名为 `can0`、`can1`。 |
+| CAN | RK2603 的 CAN0 接电调，CAN1 接电池 BMS | 启用 CAN0（M0，球位 T28/T31）和 CAN1（M1，球位 AM25/AK25），控制器时钟按 Rockchip 参考板设为 200 MHz。Linux 网卡名为 `can0`、`can1`。 |
 | USB1（Type-C1） | 激光雷达网口 | 固定为主机模式。板上没有 Type-C 角色控制芯片，原来的双角色设置不能自动切到主机。USB0 仍为双角色，用于升级和预留外设。 |
 | 板上工具 | 调试 I²C 和 CAN | 轻量版加入 SP3 官方 `i2c-tools-4.3-3`。SP3 的 OS、everything、EPOL 仓库都没有 can-utils，本批用 SP3 交叉工具链编译上游 can-utils 2023.03 的 14 个经典 CAN 工具，装在 `/usr/local/bin`。 |
 
-RTC（I2C4，GC41）按要求暂不处理，I2C4 总线仍可用 `/dev/i2c-4` 访问。
+RTC（I2C4，RK2603）按要求暂不处理，I2C4 总线仍可用 `/dev/i2c-4` 访问。
 
 **SPI 速率。** 三个 spidev 设备的最高速率为 10 MHz。应用不设置速率时，spidev 就按 10 MHz 传输，等于 ICM20602 的 SPI 上限，也在 ICM42605/ICM42688 的 24 MHz 以内。应用可以用 `SPI_IOC_WR_MAX_SPEED_HZ` 或每次传输的 `speed_hz` 改用更低的速率，不能超过 10 MHz。SPI 模式由应用用 `SPI_IOC_WR_MODE` 设置。开机日志中的 `no high_speed pinctrl state` 只与 24 MHz 以上的传输有关，本批不受影响。
 

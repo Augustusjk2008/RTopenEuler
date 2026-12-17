@@ -577,7 +577,7 @@
 	status = "okay";
 };
 
-/* GC41: CAN0 to the ESCs, CAN1 to the battery BMS, both via the FPGA. */
+/* RK2603: CAN0 to the ESCs, CAN1 to the battery BMS, both via the FPGA. */
 &can0 {
 	assigned-clocks = <&cru CLK_CAN0>;
 	assigned-clock-rates = <200000000>;

@@ -89,7 +89,7 @@ def check_dtb(rows):
             expect(f"{node}/spidev@{cs}", "compatible", "rockchip,spidev")
             expect(f"{node}/spidev@{cs}", "reg", str(cs), "u")
             expect(f"{node}/spidev@{cs}", "spi-max-frequency", "10000000", "u")
-    # GC41 ESC (CAN0 M0) and BMS (CAN1 M1), the yellow Excel selections.
+    # RK2603 ESC (CAN0 M0) and BMS (CAN1 M1), the yellow Excel selections.
     for node, family, group in (("/can@fea50000", "can0", "can0m0-pins"), ("/can@fea60000", "can1", "can1m1-pins")):
         expect(node, "compatible", "rockchip,can-2.0")
         expect(node, "assigned-clock-rates", "200000000", "u")

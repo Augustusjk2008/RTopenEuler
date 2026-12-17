@@ -90,9 +90,9 @@ device-tree/inputs/evb7/rk3588s.dtsi	205039	eb2c265694154b6a358e07b21ab616365f50
 device-tree/inputs/evb7/rockchip-pinconf.dtsi	8621	355db072ced0d68cba67965143e65684b9e36900be052ee1ca39f5dd834d2468	board-input/evb7/rockchip-pinconf.dtsi
 device-tree/rk3588-evb7-openEuler.decompiled.dts	188032	6ed75bfe04f3e6c9a58192c52ee67aac6cc4bae84733c0b3b155d5d1efd19031	dtc -I dtb -O dts device-tree/rk3588-evb7-openEuler.dtb
 device-tree/rk3588-evb7-openEuler.dtb	144639	3f1fbbea7c56508ca116402ccc464dad9e505e71f1e097655ee78c150d26a6fb	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/rk3588-evb7-openEuler.dtb
-device-tree/rk3588-evb7-openEuler.dts	663	fc5d6ae55f07150c483b60147102cc528fbb4931ca5d785fb22631a5df4d8b46	BSP 2d3fca5f + kernel/patches/0001–0007 (rk3588-evb7-openEuler.dts)
-device-tree/rk3588-evb7-openEuler.dtsi	19924	c66f86538b85f6cc6e98d052bd216db1db6fa7dc720e8099b573208333f68429	BSP 2d3fca5f + kernel/patches/0001–0007 (rk3588-evb7-openEuler.dtsi)
-device-tree/接口与引脚对照表.md	12472	47f3b48ce7c917163c9ddc365c5d5278510eedfa1bfd4fef5719df60d1a6c82a	docs/evb7-excel-dts-interface-matrix.md
+device-tree/rk3588-evb7-openEuler.dts	665	58c06fc1238d183a687f7f25d19d8ae4aa8b34db68480e0279c10c856e31e390	BSP 2d3fca5f + kernel/patches/0001–0007 (rk3588-evb7-openEuler.dts)
+device-tree/rk3588-evb7-openEuler.dtsi	19926	0d0d8d0f3a0a64c2ae50fd32e139882de8ab747ec1b9e3bb554ecde5c33d0ab0	BSP 2d3fca5f + kernel/patches/0001–0007 (rk3588-evb7-openEuler.dtsi)
+device-tree/接口与引脚对照表.md	12474	047c1240ea28b6c693d16a2017bd685fc6fde0f556e6adac978790a0a735f7b5	docs/evb7-excel-dts-interface-matrix.md
 image/image-layout.json	1819	99094b21b1278ad0344a2915c9a7cd3d0e75554acc09e4634054db83c50e447b	deliverables/rk1-oe2203sp3-rt62/20261207-1327/boot/image-layout.json
 image/readback.json	1671	6e874263fdd459e77aa80e1891c711df7f2254a0fb73de2addd0a989730ed037	deliverables/rk1-oe2203sp3-rt62/20261207-1327/validation/readback.json
 image/rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz	82996276	a8e4c0d6d6807a029a7dff41b918f786e7d6c6a20e14c48a497045eae92979cb	deliverables/rk1-oe2203sp3-rt62/20261207-1327/rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz
@@ -118,7 +118,7 @@ kernel/logs/rebuild.log	184187	ccc6956215e36c1eb71165c20f054b381898f54e6fc751cf8
 kernel/logs/stage1.log	91	4d3cebe412de40b041ffbb0c74efd3072adbc5da2ccbd7d58c454469bbf3a9ee	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/logs/stage1.log
 kernel/patches/0001-rk1-board.patch	12220	e9ef32f1b0468a18a829c86a7eb7fb56ec1819ebe6fe07c0843a3133a1ead1be	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0001-rk1-board.patch
 kernel/patches/0002-openeuler-rt62-on-rk3588.patch	836450	68d8fcf099b4a8210ce81dc99130e91a252ea741229ff7c4c8f83a34ecaa7f4a	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0002-openeuler-rt62-on-rk3588.patch
-kernel/patches/0003-rk1-interface-requirements.patch	4305	bd6c9386f4b08600701c0882636a3fff6cf1ae3d6d0a8f6bd0ed5e20ba05917d	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0003-rk1-interface-requirements.patch
+kernel/patches/0003-rk1-interface-requirements.patch	4309	a88c07e79fc8c7c3b851f16a41d53e6defe8823c9075b6d94d77f3e04c453dda	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0003-rk1-interface-requirements.patch
 kernel/patches/0004-rk1-cpu-dvfs.patch	1919	f4a299d911dc2d9cf71416dbada0937d7bf9d5d52866815f2014161ed92d959e	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0004-rk1-cpu-dvfs.patch
 kernel/patches/0005-rk1-rk3588j-normal-mode-opp.patch	7125	ca8da38ff60cafd2579a3da863af0f161e2dc21bd8e5820ad77109e6db343cd3	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0005-rk1-rk3588j-normal-mode-opp.patch
 kernel/patches/0006-rk1-rt-rto-push-work-hard-irq.patch	589	1b43894c5b840aeed398c75f12c7ee5d68f855dc0ef8f337695c446e1b8c8fe9	deliverables/rk1-oe2203sp3-rt62/20261207-1327/kernel/patches/0006-rk1-rt-rto-push-work-hard-irq.patch

@@ -152,7 +152,7 @@ def render(signals: list[Signal]) -> str:
         "| USB0、USB1 | 两路 USB 3.0 Type-C 控制器。USB0 保持主机/设备双角色，用于升级和预留外设。"
         "USB1 接激光雷达网口，固定为主机。主板图第 5 页的 J194 只画出 USB1 的 D+/D− 两根 USB 2.0 数据线，"
         "高速线出口和正反插要用实物确认。 |",
-        "| CAN0、CAN1 | GC41 的 CAN0 选 M0（T28/T31）接电调，CAN1 选 M1（AM25/AK25）接电池 BMS，"
+        "| CAN0、CAN1 | RK2603 的 CAN0 选 M0（T28/T31）接电调，CAN1 选 M1（AM25/AK25）接电池 BMS，"
         "经 FPGA 后由主板 CAN 收发器引出。Linux 网卡名为 `can0`、`can1`，用 `ip link` 设置波特率，"
         "镜像带 can-utils。CAN 引脚不计入下表的 98 条信号，由校验脚本另查是否与其他接口冲突。 |",
         "| NET2、NET3 | 电源板图第 4 页的 U8、U9 各有一颗 CH397A，将 USB2、USB3 两路主机接口分别转为"

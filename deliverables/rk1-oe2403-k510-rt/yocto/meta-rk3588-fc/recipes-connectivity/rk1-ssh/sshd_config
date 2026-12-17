@@ -1,0 +1,16 @@
+# Passwords are accepted only on the RK1 debug IPv4 address.
+Port 22
+AddressFamily inet
+HostKey /etc/ssh/ssh_host_ed25519_key
+UsePAM yes
+PermitEmptyPasswords no
+KbdInteractiveAuthentication no
+PasswordAuthentication no
+PermitRootLogin prohibit-password
+PubkeyAuthentication yes
+UseDNS no
+X11Forwarding no
+Subsystem sftp internal-sftp
+Match LocalAddress 192.168.137.100 User root
+    PermitRootLogin yes
+    PasswordAuthentication yes

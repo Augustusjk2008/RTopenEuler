@@ -1,0 +1,16 @@
+Subject: [PATCH] net: skip the unconditional ivshmem-net module on standalone RK1
+
+RK1 boots one Linux instance without a shared-memory network peer.
+Drop only the unconditional obj-m entry. Leave PCIe and GMAC intact.
+
+Upstream-Status: Inappropriate [standalone RK1 deployment policy]
+
+diff --git a/drivers/net/Makefile b/drivers/net/Makefile
+--- a/drivers/net/Makefile
++++ b/drivers/net/Makefile
+@@ -85,4 +85,3 @@
+ obj-$(CONFIG_NETDEVSIM) += netdevsim/
+ obj-$(CONFIG_NET_FAILOVER) += net_failover.o
+ obj-$(CONFIG_NET_LOCALIP_LST) += localip/
+-obj-m += ivshmem-net.o
+\ No newline at end of file

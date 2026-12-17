@@ -21,7 +21,7 @@
 | 串口 UART | 按接口需求，Linux 调试口用 UART2 M0（`ttyS2`），即主板图第 2 页 J56 上的 `UART2_*_M0_DEBUG`，速率 1500000，8 位数据、无校验、1 位停止位（8N1）。其余九路经 FPGA 引出供业务设备使用，YF3.5、YF4.0 的 UART0 接数传。最早的开机日志从哪里输出还要看启动固件和 FPGA。 |
 | 器件总线 SPI、I²C | SPI0、SPI1 都选 M2，每组有两根片选线，用于指定本次通信的器件。惯性测量单元由应用通过 spidev 访问：SPI0 CS0 接主 IMU ICM20602（`/dev/spidev0.0`），SPI1 CS0、CS1 接从 IMU ICM42605、ICM42688（`/dev/spidev1.0`、`/dev/spidev1.1`）。设备树把三个设备的最高速率设为 10 MHz，这也是 spidev 的默认传输速率，应用按器件手册设置模式和更低的速率。I²C2、3、4、6 分别选 M3、M0、M4、M1。现有 rk3x I²C 驱动靠中断通知或主动查询来收发数据。由控制器直接搬运数据（DMA）这一项尚无 I²C 实测结果。 |
 | USB0、USB1 | 两路 USB 3.0 Type-C 控制器。USB0 保持主机/设备双角色，用于升级和预留外设。USB1 接激光雷达网口，固定为主机。主板图第 5 页的 J194 只画出 USB1 的 D+/D− 两根 USB 2.0 数据线，高速线出口和正反插要用实物确认。 |
-| CAN0、CAN1 | GC41 的 CAN0 选 M0（T28/T31）接电调，CAN1 选 M1（AM25/AK25）接电池 BMS，经 FPGA 后由主板 CAN 收发器引出。Linux 网卡名为 `can0`、`can1`，用 `ip link` 设置波特率，镜像带 can-utils。CAN 引脚不计入下表的 98 条信号，由校验脚本另查是否与其他接口冲突。 |
+| CAN0、CAN1 | RK2603 的 CAN0 选 M0（T28/T31）接电调，CAN1 选 M1（AM25/AK25）接电池 BMS，经 FPGA 后由主板 CAN 收发器引出。Linux 网卡名为 `can0`、`can1`，用 `ip link` 设置波特率，镜像带 can-utils。CAN 引脚不计入下表的 98 条信号，由校验脚本另查是否与其他接口冲突。 |
 | NET2、NET3 | 电源板图第 4 页的 U8、U9 各有一颗 CH397A，将 USB2、USB3 两路主机接口分别转为 NET2、NET3 的 10/100 Mbit/s 网口。Linux 按芯片实际报告的 USB 模式选网卡驱动，CDC-ECM 模式使用 `cdc_ether`。 |
 | NET1、板内网 | RK1 的 GMAC1 通过 RTL8211FI 网口芯片接面板 NET1，GMAC0 通过另一颗同型芯片接 RK2。两颗芯片各有独立的管理总线（MDIO），地址均为 1。图中时钟由网口芯片的 CLKOUT 送回 MCLKINOUT，芯片与网口间的 RGMII 信号时序仍需实测。 |
 | 板载存储 eMMC | Linux 将 `mmc0` 分配给焊在板上的 8 位 eMMC。项目镜像的第 1 分区放启动文件，第 2 分区存放 ext4 根文件系统。HDMI、PCIe、摄像头和可移除 SD 卡在本版验收范围以外。 |
