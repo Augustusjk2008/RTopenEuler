@@ -1,0 +1,815 @@
+{
+  "index": 2,
+  "scenario": "idle-nodeep",
+  "backend": "rt",
+  "period_us": 1000,
+  "seconds": 30,
+  "priority": 80,
+  "status": "complete",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "load_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "measure_start_ns": 109024548000,
+  "measure_end_ns": 139024548000,
+  "per_cpu": {
+    "0": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 12636,
+      "max_ns": 23645,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            7,
+            2061
+          ],
+          [
+            8,
+            22896
+          ],
+          [
+            9,
+            4641
+          ],
+          [
+            10,
+            172
+          ],
+          [
+            11,
+            103
+          ],
+          [
+            12,
+            36
+          ],
+          [
+            13,
+            22
+          ],
+          [
+            14,
+            12
+          ],
+          [
+            15,
+            10
+          ],
+          [
+            16,
+            19
+          ],
+          [
+            17,
+            6
+          ],
+          [
+            18,
+            4
+          ],
+          [
+            19,
+            2
+          ],
+          [
+            20,
+            5
+          ],
+          [
+            21,
+            5
+          ],
+          [
+            22,
+            5
+          ],
+          [
+            24,
+            1
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "1": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 11178,
+      "max_ns": 22060,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            7,
+            2038
+          ],
+          [
+            8,
+            23159
+          ],
+          [
+            9,
+            4596
+          ],
+          [
+            10,
+            80
+          ],
+          [
+            11,
+            53
+          ],
+          [
+            12,
+            22
+          ],
+          [
+            13,
+            23
+          ],
+          [
+            14,
+            9
+          ],
+          [
+            15,
+            3
+          ],
+          [
+            16,
+            4
+          ],
+          [
+            17,
+            3
+          ],
+          [
+            18,
+            3
+          ],
+          [
+            21,
+            2
+          ],
+          [
+            22,
+            3
+          ],
+          [
+            23,
+            2
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "2": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 10345,
+      "max_ns": 24681,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            7,
+            2618
+          ],
+          [
+            8,
+            24049
+          ],
+          [
+            9,
+            3214
+          ],
+          [
+            10,
+            47
+          ],
+          [
+            11,
+            31
+          ],
+          [
+            12,
+            8
+          ],
+          [
+            13,
+            6
+          ],
+          [
+            14,
+            6
+          ],
+          [
+            15,
+            5
+          ],
+          [
+            16,
+            1
+          ],
+          [
+            17,
+            1
+          ],
+          [
+            18,
+            4
+          ],
+          [
+            19,
+            2
+          ],
+          [
+            20,
+            3
+          ],
+          [
+            21,
+            3
+          ],
+          [
+            22,
+            1
+          ],
+          [
+            25,
+            1
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "3": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 10928,
+      "max_ns": 21896,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            7,
+            7528
+          ],
+          [
+            8,
+            20528
+          ],
+          [
+            9,
+            1762
+          ],
+          [
+            10,
+            60
+          ],
+          [
+            11,
+            60
+          ],
+          [
+            12,
+            14
+          ],
+          [
+            13,
+            15
+          ],
+          [
+            14,
+            7
+          ],
+          [
+            15,
+            1
+          ],
+          [
+            16,
+            8
+          ],
+          [
+            17,
+            3
+          ],
+          [
+            18,
+            1
+          ],
+          [
+            19,
+            2
+          ],
+          [
+            20,
+            5
+          ],
+          [
+            21,
+            2
+          ],
+          [
+            22,
+            4
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "4": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 5428,
+      "max_ns": 8024,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            3,
+            866
+          ],
+          [
+            4,
+            25916
+          ],
+          [
+            5,
+            3181
+          ],
+          [
+            6,
+            34
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            8,
+            1
+          ],
+          [
+            9,
+            1
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "5": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 5386,
+      "max_ns": 9096,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            3,
+            1550
+          ],
+          [
+            4,
+            26497
+          ],
+          [
+            5,
+            1912
+          ],
+          [
+            6,
+            36
+          ],
+          [
+            7,
+            2
+          ],
+          [
+            8,
+            2
+          ],
+          [
+            10,
+            1
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "6": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 5178,
+      "max_ns": 10274,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            3,
+            742
+          ],
+          [
+            4,
+            26014
+          ],
+          [
+            5,
+            3199
+          ],
+          [
+            6,
+            39
+          ],
+          [
+            7,
+            5
+          ],
+          [
+            11,
+            1
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    },
+    "7": {
+      "samples": 30000,
+      "skipped": 0,
+      "dropped": 0,
+      "wrong_cpu": 0,
+      "warmup_samples": 1000,
+      "warmup_max_ns": 5095,
+      "max_ns": 7316,
+      "hist": {
+        "busy": [],
+        "shallow": [],
+        "deep": [],
+        "unknown": [
+          [
+            3,
+            1088
+          ],
+          [
+            4,
+            26662
+          ],
+          [
+            5,
+            2225
+          ],
+          [
+            6,
+            21
+          ],
+          [
+            7,
+            2
+          ],
+          [
+            8,
+            2
+          ]
+        ]
+      },
+      "class_counts": {
+        "busy": 0,
+        "shallow": 0,
+        "deep": 0,
+        "unknown": 30000
+      }
+    }
+  },
+  "telemetry": [
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    },
+    {
+      "freq_mhz": {
+        "policy0": 1608,
+        "policy4": 1800,
+        "policy6": 1800
+      },
+      "peak_temp_c": 34.2
+    }
+  ]
+}

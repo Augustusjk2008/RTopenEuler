@@ -1,0 +1,33 @@
+{
+  "tool_version": "1.3.0",
+  "kernel_release": "5.10.0-openeuler",
+  "realtime": "1",
+  "clocksource": "arch_sys_counter",
+  "isolated_cpus": [],
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "online": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "irq_default_affinity": "ff",
+  "module": {
+    "present": false,
+    "idle_tracking": false,
+    "abi": 0
+  }
+}
