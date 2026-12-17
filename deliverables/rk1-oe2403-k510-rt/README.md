@@ -1,0 +1,17 @@
+# GC41 RK1 · V3 基础实时系统
+
+本目录对应 2026-12-17 的单系统 V3。目标为 openEuler Embedded 24.03 LTS SP3，实板报告的系统版本为 24.03-LTS。SP3 发行清单仍待核对。构建基线以 [源码版本锁](yocto/sources.lock) 为准。
+
+| 要做的事 | 入口 |
+| --- | --- |
+| 在独立目录准备构建和封装 | [构建说明](docs/BUILD.md) |
+| 修改设备树、驱动或实时配置 | [开发说明](docs/DEVELOP.md) |
+| 核对板级引脚与节点 | [自建主版 DTS](devicetree/working/rk3588-gc41-rk1-linux.dts) |
+| 检查单网口与首次登录策略 | [网络脚本](yocto/meta-rk3588-fc/recipes-connectivity/rk1-ssh/rk1-network) · [SSH 配置](yocto/meta-rk3588-fc/recipes-connectivity/rk1-ssh/sshd_config) |
+
+### V3 实际范围
+
+- machine 为 `rk3588-fc`，内核为 `5.10.0-openeuler`，启用 PREEMPT_RT、HZ=1000 和 performance。RK1 的八个 CPU 和选定外设都由 openEuler 管理。设备树启用状态与实际外设功能须分别验证。
+- J56 使用 UART2，1500000 8N1。GMAC1 按设备树节点识别，设为 `eth0` 和 `192.168.137.100/24`，网关为 `192.168.137.1`。GMAC0 不配地址。仅调试地址允许 root 密码 SSH，首次登录须改密。仅在隔离链路首启。
+- 原工作区已构建 Wic 和 Rockchip 升级包，完成离线回读与 QEMU 用户态测试。实板已从 eMMC 启动，取得短时实时线程数据，GMAC1 多次掉链。实板 SSH 掉电持久性、外设闭环和长期时延仍待验证。
+- 本目录只交付构建输入、脚本及测试资料。新整理的独立构建入口尚未完成全新环境整机重建。原版未签名，无视觉导航软件包。
