@@ -210,7 +210,9 @@ def extract_partition(raw, partition, path):
     return dict(line.split("=", 1) for line in result.splitlines() if "=" in line)
 
 
-def check_fstab(data, parts, metadata):
+def check_fstab(data, parts, metadata, root_fsck=False):
+    """With root_fsck, / must be checked first (pass 1) and remounted read-write: images that boot
+    without an initrd have the kernel mount / read-only for systemd-fsck-root."""
     rows = [line.partition("#")[0].split() for line in data.decode().splitlines()]
     for n, (mount, kind) in enumerate((("/boot", "vfat"), ("/", "ext4")), 1):
         entries = [r for r in rows if len(r) >= 4 and r[1] == mount]
@@ -223,6 +225,10 @@ def check_fstab(data, parts, metadata):
             if fs.get(field):
                 sources.add(f"{field}={fs[field]}")
         require(entries[0][0] in sources, f"fstab {mount} source {entries[0][0]} is absent from disk")
+    if root_fsck:
+        root = [r for r in rows if len(r) >= 4 and r[1] == "/"][0]
+        require("ro" not in root[3].split(","), "fstab keeps / read-only")
+        require(len(root) == 6 and root[5] == "1", "fstab must check / first (pass 1)")
 
 
 def validate(args, scratch):
@@ -247,9 +253,16 @@ def validate(args, scratch):
     subprocess.run(["e2fsck", "-fn", str(root)], check=True)
     boot = scratch / "boot"
     (boot / "extlinux").mkdir(parents=True)
-    for name in ("Image", DTB_NAME, "initrd.img", "extlinux/extlinux.conf"):
+    # Releases up to 20261208-2102 boot through an initrd (--initrd); later ones boot without one.
+    names = ["Image", DTB_NAME, "extlinux/extlinux.conf"] + (["initrd.img"] if args.initrd else [])
+    listing = subprocess.run(["mdir", "-/", "-b", "-i", str(fat), "::"], check=True, stdout=subprocess.PIPE,
+                             text=True).stdout.split()
+    on_fat = sorted(n.removeprefix("::/") for n in listing if not n.endswith("/"))
+    require(on_fat == sorted(names), f"boot partition holds {on_fat}, expected {sorted(names)}")
+    for name in names:
         subprocess.run(["mcopy", "-i", str(fat), "::/" + name, str(boot / name)], check=True)
-    for name, source in (("Image", args.image), (DTB_NAME, args.dtb), ("initrd.img", args.initrd)):
+    inputs = (("Image", args.image), (DTB_NAME, args.dtb)) + ((("initrd.img", args.initrd),) if args.initrd else ())
+    for name, source in inputs:
         require(sha(boot / name) == sha(source), f"on-disk {name} differs from selected input")
     config = args.kernel_out / ".config"
     release = (args.kernel_out / "include/config/kernel.release").read_text().strip()
@@ -259,14 +272,14 @@ def validate(args, scratch):
                     "--dtb", str(boot / DTB_NAME), "--kernel-tree", str(args.kernel_tree),
                     "--kernel-config", str(config), "--boot-dir", str(boot)], check=True)
     pin_count = verify_pins(args.schematics, boot / DTB_NAME)
-    initrd = check_initrd(boot / "initrd.img", release)
+    initrd = check_initrd(boot / "initrd.img", release) if args.initrd else None
     fs = Ext4(root)
     root_chain = check_program(fs.entry, "/sbin/init")
     require(resolve(fs.entry, "/etc/rk1/kernelrelease")[2] == (release + "\n").encode(), "rootfs release marker mismatch")
     os_release = resolve(fs.entry, "/etc/os-release")[2].decode()
     require(re.search(r'^ID="?openEuler"?$', os_release, re.M | re.I) and "22.03" in os_release
             and "LTS-SP3" in os_release, "rootfs is not openEuler 22.03 LTS SP3")
-    check_fstab(resolve(fs.entry, "/etc/fstab")[2], parts, metadata)
+    check_fstab(resolve(fs.entry, "/etc/fstab")[2], parts, metadata, root_fsck=not args.initrd)
     moddir = resolve(fs.entry, "/lib/modules")[0]
     listing = debugfs(root, "ls -p " + quoted(moddir)).decode().splitlines()
     versions = [line.split("/")[5] for line in listing if line and line.split("/")[5] not in (".", "..")]
@@ -286,8 +299,9 @@ def validate(args, scratch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("kernel-tree", "kernel-out", "modules-root", "image", "dtb", "initrd", "disk", "schematics"):
+    for flag in ("kernel-tree", "kernel-out", "modules-root", "image", "dtb", "disk", "schematics"):
         parser.add_argument("--" + flag, type=Path, required=True)
+    parser.add_argument("--initrd", type=Path, help="the initrd of releases that boot through one (up to 20261208-2102)")
     parser.add_argument("--sha256sums", type=Path, help="also verify the compressed disk against the release manifest")
     parser.add_argument("--scratch-dir", type=Path, help="parent for temporary read-only inspection copies")
     parser.add_argument("--json", type=Path, help="write machine-readable evidence after every check passes")
