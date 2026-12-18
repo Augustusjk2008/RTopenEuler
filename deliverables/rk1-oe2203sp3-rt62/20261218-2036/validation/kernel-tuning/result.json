@@ -1,0 +1,33 @@
+{
+ "delivered": {
+  "tuning": "Tuning: none  uname -v: #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "fragments": "Fragments hold: 103 options from 1 file(s)",
+  "uname_v": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "image_bytes": 26444288,
+  "image_sha256": "dd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811",
+  "config_sha256": "f4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f",
+  "modules": 22
+ },
+ "variant_o2_jump_label": {
+  "tuning": "Tuning: o2 jump-label  uname -v: #1+o2+jump-label SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "fragments": "Fragments hold: 106 options from 3 file(s)",
+  "uname_v": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "image_bytes": 29946368,
+  "image_sha256": "83b56cc4b3faea7ad9446cc3a91f48ef01766b48a9ada83c7712d38fb0760e81",
+  "config_sha256": "91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af",
+  "modules": 22
+ },
+ "variant_note": "Built only to check the switch; not packed into an image. RK1_TUNING=\"o2 jump-label\".",
+ "negative_test": {
+  "selection": "bogus (tuning/bogus.cfg: CONFIG_RK1_NO_SUCH_OPTION=y, scratch copy only)",
+  "exit_status": 1,
+  "message": [
+   "CONFIG_RK1_NO_SUCH_OPTION is not y in the final .config"
+  ]
+ },
+ "argument_checks": {
+  "RK1_TUNING=bogus (no such file)": "Unknown tuning option 'bogus'. Available: jump-label o2",
+  "RK1_TUNING='o2 o2'": "Tuning option 'o2' given twice",
+  "RK1_TUNING=O2": "Unknown tuning option 'O2'. Available: jump-label o2"
+ }
+}

@@ -447,6 +447,11 @@ def analyze(run_dir, meta_extra=None):
                       warmup_ticks=c.get("warmup_ticks"), warmup_max=warm(c, "warmup_max_ns"),
                       warmup_max_nd=warm(c, "warmup_max_nodeep_ns"))
                  for c in cases]
+    links = link_summary(cases)
+    watched = {i["name"] for i in (links or {}).get("interfaces", []) if i["physical"] and i["ever_up"]}
+    for item in case_list:
+        rows = (links or {}).get("cases", {}).get(str(item["index"]), [])
+        item["link_down"] = {r["name"]: r["down_s"] for r in rows if r["down_s"] > 0 and r["name"] in watched}
     for s in summary.get("cases", []):
         if s.get("status") == "skipped":
             case_list.append(dict(index=s["index"], scenario=s["scenario"], backend=s["backend"], period=s["period_us"],
@@ -466,10 +471,103 @@ def analyze(run_dir, meta_extra=None):
                   group_cpus={g: cpus_of(g) for g in group_names}, group_kind=group_kind, all_group=all_group),
         cells=cells, per_cpu=per_cpu_cells, impact=impact, timelines=timelines, loads=load_table,
         load_failures={k: sorted(v) for k, v in load_failures.items()}, outliers=outliers, cases=case_list,
+        links=links,
     )
     data["findings"] = findings(data)
     data["kpis"] = kpis(data)
     return data
+
+
+# ------------------------------------------------------------------ network links
+def _down_in(at_start, events, lo, hi):
+    """Seconds an interface was not up within [lo, hi] (ns), and the state changes inside it."""
+    state, t, down, changes = at_start[0], lo, 0, 0
+    for te, st, _why in events:
+        if te <= lo:
+            state = st
+            continue
+        if te > hi:
+            break
+        if state != "up":
+            down += te - t
+        if st != state:
+            changes += 1
+        state, t = st, te
+    if state != "up":
+        down += hi - t
+    return down / 1e9, changes
+
+
+def link_summary(cases):
+    """Link state of the board's network interfaces during each case (runner 1.5.0 and later).
+
+    Returns None for runs without link records. Otherwise: per interface whether it is a
+    hardware port, carries the SSH control connection and was up at some point of the run; per
+    case and interface the seconds without link inside the measurement window and the changes
+    over the whole case (times relative to the start of the measurement)."""
+    recorded = [c for c in cases if isinstance(c.get("links"), dict) and c["links"].get("monitored")]
+    if not recorded:
+        return None
+    ifaces, per_case, overrun = {}, {}, False
+    for c in recorded:
+        lk = c["links"]
+        overrun = overrun or bool(lk.get("overrun"))
+        ms, me = c.get("measure_start_ns"), c.get("measure_end_ns")
+        rows = []
+        for i in lk.get("interfaces", []):
+            name = i.get("name") or "?"
+            info = ifaces.setdefault(name, dict(name=name, physical=False, control=False, ever_up=False))
+            info["physical"] |= bool(i.get("physical"))
+            info["control"] |= bool(i.get("control"))
+            events = [tuple(e) for e in i.get("events", [])]
+            info["ever_up"] |= i["at_start"][0] == "up" or any(e[1] == "up" for e in events)
+            down, changes = _down_in(i["at_start"], events, ms, me) if ms and me and me > ms else (0.0, 0)
+            rows.append(dict(name=name, at_start=i["at_start"][0], down_s=round(down, 3), changes=changes,
+                             events=[[round((e[0] - ms) / 1e9, 3) if ms else None, e[1], e[2]] for e in events]))
+        per_case[str(c["index"])] = rows
+    return dict(interfaces=sorted(ifaces.values(), key=lambda x: x["name"]), cases=per_case, overrun=overrun)
+
+
+def _link_findings(data):
+    lk = data.get("links")
+    if not lk:
+        return []
+    watched = {i["name"]: i for i in lk["interfaces"] if i["physical"] and i["ever_up"]}
+    if not watched:
+        return []
+    sname, bname = data["labels"]["scenarios"], data["labels"]["backends"]
+    cases = {str(c["index"]): c for c in data["cases"]}
+    hit = {}   # interface -> [(case, down_s, changes)]
+    flapped = set()
+    for idx, rows in lk["cases"].items():
+        for r in rows:
+            if r["name"] not in watched:
+                continue
+            if r["down_s"] > 0:
+                hit.setdefault(r["name"], []).append((cases.get(idx), r["down_s"], r["changes"]))
+            elif r["events"]:
+                flapped.add(r["name"])
+    note = "（链路记录有丢失，可能不完整）" if lk.get("overrun") else ""
+    if not hit:
+        names = "、".join(sorted(watched))
+        extra = f"；{'、'.join(sorted(flapped))} 只在工况之间（压力预热、测量预热或两个工况之间）有过变化" if flapped else ""
+        return [dict(level="good", title="网口链路", text=f"所有工况的测量期间，{names} 的链路一直保持连接{extra}。{note}")]
+    parts, control = [], False
+    for name, lst in sorted(hit.items()):
+        info = watched[name]
+        control = control or info["control"]
+        lst.sort(key=lambda x: (x[0] or {}).get("index", 0))
+        items = [f"{sname.get(c['scenario'], c['scenario'])} · {bname.get(c['backend'], c['backend'])}"
+                 f"{'（第 ' + str(c['repeat']) + ' 轮）' if c and c.get('repeat', 1) > 1 else ''} {down:.1f} 秒"
+                 if c else f"工况 {down:.1f} 秒" for c, down, _n in lst]
+        total = sum(n for _c, _d, n in lst)
+        who = "（电脑经此网口连接板子）" if info["control"] else " "
+        parts.append(f"{name}{who}在 {len(lst)} 个工况的测量期间断开：" + "、".join(items[:8])
+                     + (f" 等" if len(items) > 8 else "") + f"，测量期间共变化 {total} 次")
+    text = ("；".join(parts) + "。断开期间该网口既没有收发，也没有网络中断，受影响工况的延迟结果可能偏乐观。"
+            + ("电脑与板子之间的 SSH 流量同样中断，板上测试继续运行。" if control else "")
+            + "检查网线、对端设备与供电后，重测这些工况。" + note)
+    return [dict(level="warn", title="测试期间网口断开", text=text)]
 
 
 # ------------------------------------------------------------------ findings
@@ -660,6 +758,8 @@ def findings(data):
     out += _ddr_findings(data, chip_wide=any(f["title"] == "多核同时出现的延迟" for f in out))
     # 4i. kernel debugging options
     out += _kconfig_findings(data)
+    # 4j. network ports that lost their link during a measurement
+    out += _link_findings(data)
 
     # 5. CPU group comparison
     if len(groups) == 2 and be and per0 is not None:

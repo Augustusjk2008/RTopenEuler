@@ -801,6 +801,8 @@
           ['定时器软中断线程', env.timer_thread ? (env.timer_thread === 'ktimers' ? 'ktimers（每核一个，SCHED_FIFO 1）' : 'ksoftirqd（内核没有定时器线程）') : null],
           ['实时带宽限制', env.sched_rt_runtime_us ? `${env.sched_rt_runtime_us} / ${env.sched_rt_period_us} µs` : ''],
           ['时钟源', env.clocksource], ['内核命令行', env.cmdline],
+          ['网口（测试开始时）', env.net_links ? (env.net_links.filter((l) => l.physical).map((l) => `${l.name} ${linkText(l.state, l.why)}`
+            + (l.control ? '（电脑经此连接）' : '')).join('；') || '无') : null],
           ['测试工具', `板端 ${env.tool_version || ''}，电脑端 ${D.meta.desktop_version || ''}`]])),
         h('div', {}, h('h3', { class: 'subhead', text: '测试计划' }), kv([
           ['工况', (plan.scenarios || []).map(sLabel).join('、')], ['测量路径', (plan.backends || []).map(bLabel).join('、')],
@@ -822,10 +824,44 @@
     return card;
   }
 
+  function linkText(state, why) {
+    if (state === 'up') return '有链路';
+    if (state === 'absent') return '已移除';
+    return { carrier: '无链路（对端）', admin: '已关闭', dormant: '未就绪' }[why] || '无链路';
+  }
+
+  function linksBlock() {   // link changes of the hardware ports during the cases (runner 1.5.0 and later)
+    const L = D.links;
+    if (!L) return null;
+    const ports = {};
+    L.interfaces.forEach((i) => { if (i.physical) ports[i.name] = i; });
+    const byIdx = {};
+    D.cases.forEach((c) => { byIdx[c.index] = c; });
+    const rows = [];
+    Object.keys(L.cases).sort((a, b) => a - b).forEach((idx) => {
+      L.cases[idx].forEach((r) => {
+        if (!ports[r.name] || (!r.events.length && !r.down_s)) return;
+        const c = byIdx[idx] || {};
+        rows.push(h('tr', {}, h('td', { text: idx }), h('td', { text: `${sLabel(c.scenario)} · ${bLabel(c.backend)}` }),
+          h('td', { text: r.name + (ports[r.name].control ? '（电脑经此连接）' : '') }),
+          h('td', { text: linkText(r.at_start, '') }),
+          h('td', { text: r.events.map((e) => `${e[0] == null ? '' : (e[0] >= 0 ? '+' : '') + e[0].toFixed(1) + ' 秒 '}${linkText(e[1], e[2])}`).join('，') }),
+          h('td', { class: 'num' }, r.down_s ? badge('warning', r.down_s.toFixed(1)) : '0')));
+      });
+    });
+    const head = h('thead', {}, h('tr', {}, ['#', '工况', '网口', '工况开始时', '变化（相对测量开始）', '测量期间断开 秒']
+      .map((t, i) => h('th', { class: i === 5 ? 'num' : '', text: t }))));
+    return h('div', { style: 'margin-top:14px' },
+      h('h3', { class: 'subhead', text: '网口链路' }),
+      rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, head, h('tbody', {}, rows)))
+        : h('p', { class: 'muted', text: `测试期间 ${Object.keys(ports).join('、') || '各网口'} 的链路没有变化。` + (L.overrun ? '（链路记录有丢失）' : '') }));
+  }
+
   function casesCard() {
     const st = { complete: ['good', '完成'], interrupted: ['warning', '中断'], failed: ['critical', '失败'], skipped: ['neutral', '跳过'] };
     const rows = D.cases.map((c) => {
-      const note = [c.error, c.boosted ? `${c.timer_thread || 'ksoftirqd'} 已提升 ${c.boosted} 个` : '', c.deep_blocked ? '已阻止深度睡眠' : ''].filter(Boolean).join('；');
+      const down = Object.entries(c.link_down || {}).map(([n, s]) => `${n} 测量期间断开 ${s.toFixed(1)} 秒`);
+      const note = [c.error, ...down, c.boosted ? `${c.timer_thread || 'ksoftirqd'} 已提升 ${c.boosted} 个` : '', c.deep_blocked ? '已阻止深度睡眠' : ''].filter(Boolean).join('；');
       const [lvl, txt] = st[c.status] || ['neutral', c.status];
       return h('tr', {},
         h('td', { text: String(c.index) }), h('td', { text: sLabel(c.scenario) }), h('td', { text: bLabel(c.backend) }),
@@ -840,8 +876,8 @@
     const summary = Object.entries(tally).map(([k, n]) => `${(st[k] || ['', k])[1]} ${n}`).join('，');
     return h('section', { class: 'card', 'aria-labelledby': 'h-cases' },
       h('header', {}, h('div', {}, h('h2', { id: 'h-cases', text: `全部工况（${D.cases.length}）` }), h('p', { text: summary }))),
-      h('details', { class: 'fold', open: D.cases.some((c) => c.status !== 'complete') ? true : null },
-        h('summary', { text: '展开工况列表' }), h('div', { class: 'table-wrap' }, table)));
+      h('details', { class: 'fold', open: D.cases.some((c) => c.status !== 'complete' || Object.keys(c.link_down || {}).length) ? true : null },
+        h('summary', { text: '展开工况列表' }), h('div', { class: 'table-wrap' }, table), linksBlock()));
   }
 
   // ------------------------------------------------------------------ assemble

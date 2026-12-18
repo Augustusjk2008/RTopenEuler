@@ -441,8 +441,17 @@ class Job:
 
     def _board_event(self, ev):
         t = ev.get("type")
-        if t in ("start", "case_start", "case_end", "tick", "log", "done"):
+        if t in ("start", "case_start", "case_end", "tick", "log", "done", "link"):
             self.emit("board_" + t, **{k: v for k, v in ev.items() if k != "type"})
+        if t == "link" and ev.get("physical"):
+            why = {"carrier": "对端无链路（网线、对端设备或 PHY）", "admin": "被关闭", "dormant": "未就绪"}.get(ev.get("why"), "")
+            name = ev.get("ifname", "?")
+            if ev.get("state") == "up":
+                self.log(f"板上网口 {name} 链路恢复")
+            else:
+                self.log(f"板上网口 {name} 链路断开{'：' + why if why else ''}"
+                         + ("；电脑经此网口连接板子，板上测试继续运行" if ev.get("control") else "")
+                         + "。断开期间的工况结果可能偏乐观，报告中会标出", "warn")
 
     def _download(self):
         self.set_stage("downloading", "取回结果")

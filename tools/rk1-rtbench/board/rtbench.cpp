@@ -27,10 +27,16 @@
 #include <malloc.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
 #include <map>
+#include <mutex>
+#include <net/if.h>
 #include <memory>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sched.h>
 #include <set>
@@ -52,7 +58,7 @@
 #include <vector>
 #include "rtbench_abi.h"
 
-#define TOOL_VERSION "1.4.0"
+#define TOOL_VERSION "1.5.0"
 static const char *DEVICE = "/dev/rk1-rtbench";
 
 using u64 = uint64_t;
@@ -178,7 +184,9 @@ template <class T> static std::string arr(const std::vector<T> &v) {
 // ---------------------------------------------------------------- event output
 static FILE *g_events = nullptr;
 static bool g_stdout_ok = true;
+static std::mutex g_emit_mu;   // the link watcher emits from its own thread
 static void emit(const std::string &line) {
+    std::lock_guard<std::mutex> lock(g_emit_mu);
     if (g_stdout_ok) {
         if (fputs(line.c_str(), stdout) < 0 || fputc('\n', stdout) < 0 || fflush(stdout)) g_stdout_ok = false;
     }
@@ -775,6 +783,219 @@ static std::vector<int> idle_disabled_cpus(const std::vector<int> &online, int i
 }
 
 // ---------------------------------------------------------------- environment report
+// ---------------------------------------------------------------- network links
+// Link state of every network interface during the run, from rtnetlink (RTMGRP_LINK), timestamped
+// with CLOCK_MONOTONIC like the measurement windows. A port that loses its link during a case
+// carries no traffic and raises no interrupts meanwhile, so that case's results are optimistic.
+#ifndef IFF_LOWER_UP
+#define IFF_LOWER_UP 0x10000
+#endif
+struct LinkIf { std::string name, state = "absent", why; bool physical = false; };
+struct LinkEvent { u64 t; int index; std::string state, why; };
+
+static void link_state(unsigned flags, std::string &state, std::string &why) {
+    state = "down";
+    if (!(flags & IFF_UP)) why = "admin";            // switched off (ip link set ... down)
+    else if (!(flags & IFF_LOWER_UP)) why = "carrier"; // no link partner: cable, peer, PHY
+    else if (!(flags & IFF_RUNNING)) why = "dormant";
+    else { state = "up"; why = ""; }
+}
+
+// The interface that holds the SSH connection the runner was started from (SSH_CONNECTION).
+static std::string control_interface() {
+    const char *sc = getenv("SSH_CONNECTION");
+    if (!sc) return "";
+    auto f = split(trim(sc), ' ');
+    if (f.size() < 4) return "";
+    std::string ip = f[2];
+    if (ip.rfind("::ffff:", 0) == 0 && ip.find('.') != std::string::npos) ip = ip.substr(7);
+    auto pct = ip.find('%');
+    if (pct != std::string::npos) ip = ip.substr(0, pct);
+    struct ifaddrs *list = nullptr;
+    if (getifaddrs(&list)) return "";
+    std::string name;
+    for (auto *a = list; a && name.empty(); a = a->ifa_next) {
+        if (!a->ifa_addr) continue;
+        char buf[INET6_ADDRSTRLEN] = "";
+        if (a->ifa_addr->sa_family == AF_INET) inet_ntop(AF_INET, &((sockaddr_in *)a->ifa_addr)->sin_addr, buf, sizeof buf);
+        else if (a->ifa_addr->sa_family == AF_INET6) inet_ntop(AF_INET6, &((sockaddr_in6 *)a->ifa_addr)->sin6_addr, buf, sizeof buf);
+        else continue;
+        if (ip == buf) name = a->ifa_name;
+    }
+    freeifaddrs(list);
+    return name;
+}
+
+// Calls fn(index, flags, name) for each RTM_NEWLINK message in buf; returns false on NLMSG_DONE/ERROR.
+template <class F> static bool parse_links(const char *buf, size_t len, F fn) {
+    for (auto *nh = (const nlmsghdr *)buf; NLMSG_OK(nh, len); nh = NLMSG_NEXT(nh, len)) {
+        if (nh->nlmsg_type == NLMSG_DONE || nh->nlmsg_type == NLMSG_ERROR) return false;
+        if (nh->nlmsg_type != RTM_NEWLINK && nh->nlmsg_type != RTM_DELLINK) continue;
+        auto *ifi = (const ifinfomsg *)NLMSG_DATA(nh);
+        std::string name;
+        int alen = (int)IFLA_PAYLOAD(nh);
+        for (auto *ra = (const rtattr *)IFLA_RTA(ifi); RTA_OK(ra, alen); ra = RTA_NEXT(ra, alen))
+            if (ra->rta_type == IFLA_IFNAME) name = std::string((const char *)RTA_DATA(ra), strnlen((const char *)RTA_DATA(ra), RTA_PAYLOAD(ra)));
+        if (ifi->ifi_flags & IFF_LOOPBACK) continue;
+        fn(ifi->ifi_index, nh->nlmsg_type == RTM_DELLINK ? ~0u : ifi->ifi_flags, name);
+    }
+    return true;
+}
+
+// One RTM_GETLINK dump: the current state of every interface.
+static bool dump_links(std::map<int, LinkIf> &out) {
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    if (fd < 0) return false;
+    struct { nlmsghdr nh; ifinfomsg ifi; } req{};
+    req.nh.nlmsg_len = sizeof req;
+    req.nh.nlmsg_type = RTM_GETLINK;
+    req.nh.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+    req.nh.nlmsg_seq = 1;
+    req.ifi.ifi_family = AF_UNSPEC;
+    bool ok = send(fd, &req, sizeof req, 0) == (ssize_t)sizeof req;
+    std::vector<char> buf(65536);
+    while (ok) {
+        ssize_t n = recv(fd, buf.data(), buf.size(), 0);
+        if (n <= 0) { ok = false; break; }
+        bool more = parse_links(buf.data(), (size_t)n, [&](int index, unsigned flags, const std::string &name) {
+            LinkIf &l = out[index];
+            l.name = name;
+            l.physical = exists("/sys/class/net/" + name + "/device");
+            if (flags == ~0u) { l.state = "absent"; l.why = ""; } else link_state(flags, l.state, l.why);
+        });
+        if (!more) break;
+    }
+    close(fd);
+    return ok;
+}
+
+struct LinkWatch {
+    int fd = -1, wake[2] = {-1, -1};
+    std::thread th;
+    std::mutex mu;
+    std::map<int, LinkIf> ifs, initial;
+    std::vector<LinkEvent> events;
+    bool overrun = false, active = false;
+    std::string control;
+
+    void start() {
+        control = control_interface();
+        // Subscribe first, then dump: a change in between shows up as an event, never gets lost.
+        fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_ROUTE);
+        sockaddr_nl sa{};
+        sa.nl_family = AF_NETLINK;
+        sa.nl_groups = RTMGRP_LINK;
+        if (fd < 0 || bind(fd, (sockaddr *)&sa, sizeof sa) || pipe2(wake, O_CLOEXEC) || !dump_links(ifs)) {
+            emit_log("warn", "network link monitoring unavailable: %s", strerror(errno));
+            stop();
+            return;
+        }
+        initial = ifs;
+        active = true;
+        th = std::thread([this] { loop(); });
+    }
+    bool is_control(const std::string &name) const { return !control.empty() && name == control; }
+    // Called with mu held.
+    void record(int index, const std::string &name, const std::string &state, const std::string &why, u64 t) {
+        LinkIf &l = ifs[index];
+        if (!name.empty()) { l.name = name; l.physical = exists("/sys/class/net/" + name + "/device"); }
+        if (state == l.state && why == l.why) return;
+        l.state = state;
+        l.why = why;
+        events.push_back({t, index, state, why});
+        emit("{\"type\":\"link\",\"t\":" + num(t / 1e9, 3) + ",\"ifname\":" + q(l.name) + ",\"state\":" + q(state) +
+             ",\"why\":" + q(why) + ",\"physical\":" + (l.physical ? "true" : "false") +
+             ",\"control\":" + (is_control(l.name) ? "true" : "false") + "}");
+    }
+    void loop() {
+        block_signals();
+        std::vector<char> buf(65536);
+        for (;;) {
+            pollfd p[2] = {{fd, POLLIN, 0}, {wake[0], POLLIN, 0}};
+            if (poll(p, 2, -1) < 0) { if (errno == EINTR) continue; break; }
+            if (p[1].revents) break;
+            for (;;) {
+                ssize_t n = recv(fd, buf.data(), buf.size(), MSG_DONTWAIT);
+                u64 t = mono_ns();
+                if (n < 0 && errno == ENOBUFS) {
+                    // Messages were dropped: take the current state from a dump instead.
+                    std::map<int, LinkIf> now;
+                    bool got = dump_links(now);
+                    std::lock_guard<std::mutex> lock(mu);
+                    overrun = true;
+                    if (got) {
+                        for (auto &kv : ifs) if (!now.count(kv.first)) record(kv.first, "", "absent", "", t);
+                        for (auto &kv : now) record(kv.first, kv.second.name, kv.second.state, kv.second.why, t);
+                    }
+                    continue;
+                }
+                if (n <= 0) break;
+                std::lock_guard<std::mutex> lock(mu);
+                parse_links(buf.data(), (size_t)n, [&](int index, unsigned flags, const std::string &name) {
+                    std::string state = "absent", why;
+                    if (flags != ~0u) link_state(flags, state, why);
+                    record(index, name, state, why, t);
+                });
+            }
+        }
+    }
+    void stop() {
+        if (th.joinable()) {
+            if (write(wake[1], "x", 1) < 0) {}
+            th.join();
+        }
+        for (int *f : {&fd, &wake[0], &wake[1]}) if (*f >= 0) { close(*f); *f = -1; }
+    }
+    // The state of every interface at t0 and its changes in [t0, t1], for one case file.
+    std::string case_json(u64 t0, u64 t1) {
+        std::lock_guard<std::mutex> lock(mu);
+        std::ostringstream o;
+        o << "{\"monitored\":" << (active ? "true" : "false") << ",\"overrun\":" << (overrun ? "true" : "false")
+          << ",\"from_ns\":" << t0 << ",\"to_ns\":" << t1 << ",\"interfaces\":[";
+        bool first = true;
+        for (auto &kv : ifs) {
+            const LinkIf &l = kv.second;
+            auto it = initial.find(kv.first);
+            std::string st = it == initial.end() ? "absent" : it->second.state, why = it == initial.end() ? "" : it->second.why;
+            std::ostringstream ev;
+            bool any = false;
+            for (auto &e : events) {
+                if (e.index != kv.first) continue;
+                if (e.t < t0) { st = e.state; why = e.why; continue; }
+                if (e.t > t1) break;
+                ev << (any ? "," : "") << '[' << e.t << ',' << q(e.state) << ',' << q(e.why) << ']';
+                any = true;
+            }
+            if (st == "absent" && !any) continue;
+            o << (first ? "" : ",") << "{\"name\":" << q(l.name) << ",\"physical\":" << (l.physical ? "true" : "false")
+              << ",\"control\":" << (is_control(l.name) ? "true" : "false") << ",\"at_start\":[" << q(st) << ',' << q(why)
+              << "],\"events\":[" << ev.str() << "]}";
+            first = false;
+        }
+        o << "]}";
+        return o.str();
+    }
+};
+static LinkWatch g_links;
+
+static std::string links_now_json() {
+    std::map<int, LinkIf> now;
+    std::string control = control_interface();
+    std::ostringstream o;
+    o << '[';
+    if (dump_links(now)) {
+        bool first = true;
+        for (auto &kv : now) {
+            const LinkIf &l = kv.second;
+            o << (first ? "" : ",") << "{\"name\":" << q(l.name) << ",\"state\":" << q(l.state) << ",\"why\":" << q(l.why)
+              << ",\"physical\":" << (l.physical ? "true" : "false") << ",\"control\":" << (!control.empty() && l.name == control ? "true" : "false") << '}';
+            first = false;
+        }
+    }
+    o << ']';
+    return o.str();
+}
+
 static std::string environment_json() {
     struct utsname u{};
     uname(&u);
@@ -842,6 +1063,7 @@ static std::string environment_json() {
     std::string mi = read_file("/proc/meminfo");
     auto p = mi.find("MemTotal:");
     o << (p == std::string::npos ? 0 : strtoull(mi.c_str() + p + 9, nullptr, 10));
+    o << ",\"net_links\":" << links_now_json();
     o << ",\"uid\":" << getuid() << "}";
     return o.str();
 }
@@ -918,6 +1140,7 @@ struct CaseResult {
     u64 warm_ticks = 0;
     bool deep_blocked = false;
     u64 start_ns = 0, measure_start = 0, measure_end = 0;
+    u64 case_begin = 0, case_end = 0;   // the whole case, loads and warm-up included (link events)
 };
 
 struct Runner {
@@ -1048,6 +1271,12 @@ struct Runner {
     }
 
     void run_case(const CaseSpec &cs, CaseResult &res) {
+        res.case_begin = mono_ns();
+        run_case_body(cs, res);
+        res.case_end = mono_ns();
+    }
+
+    void run_case_body(const CaseSpec &cs, CaseResult &res) {
         const std::vector<int> &cpus = plan.cpus;
         u64 period = cs.period_us * 1000;
         u64 ticks = plan.seconds * NS / period;
@@ -1344,7 +1573,7 @@ struct Runner {
         }
         o << "},\"telemetry\":[";
         for (size_t i = 0; i < res.telemetry.size(); i++) o << (i ? "," : "") << res.telemetry[i];
-        o << "]}";
+        o << "],\"links\":" << g_links.case_json(res.case_begin, res.case_end) << "}";
         return o.str();
     }
 
@@ -1409,6 +1638,7 @@ struct Runner {
             if (f) { fputs(pl.str().c_str(), f); fputc('\n', f); fclose(f); }
         }
         if (mlockall(MCL_CURRENT | MCL_FUTURE)) emit_log("warn", "mlockall failed: %s", strerror(errno));
+        g_links.start();
         emit("{\"type\":\"start\",\"run_id\":" + q(plan.run_id) + ",\"cases\":" + std::to_string(cases.size()) +
              ",\"case_seconds\":" + std::to_string(plan.seconds + plan.warmup_s + 2) + ",\"plan\":" + pl.str() + ",\"env\":" + env + "}");
         std::ostringstream summary;
@@ -1445,6 +1675,7 @@ struct Runner {
             fprintf(f, "{\"schema\":1,\"run_id\":%s,\"status\":%s,\"cases\":%s}\n", q(plan.run_id).c_str(), q(status).c_str(), summary.str().c_str());
             fclose(f);
         }
+        g_links.stop();
         emit("{\"type\":\"done\",\"status\":" + q(status) + ",\"run_id\":" + q(plan.run_id) + "}");
         if (g_events) fclose(g_events);
         return status == "finished" ? 0 : 130;

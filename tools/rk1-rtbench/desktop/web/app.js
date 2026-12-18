@@ -257,7 +257,8 @@
     if (live.chart) live.chart.destroy();
     Object.assign(live, { groups: {}, chart: null, secs: [], series: {}, mode: 'nd', cases: 0, done: 0, caseSec: 0, caseTotal: 1, started: null,
       lastLoad: null, lastTs: null, stats: {}, current: null, report: null, failed: false, partial: false, plan: null,
-      cells: {}, mx: {}, idleRef: {}, logLines: 0 });
+      cells: {}, mx: {}, idleRef: {}, logLines: 0, linksDown: {} });
+    $('link-indicator').hidden = true;
     clear($('log'));
     $('log-count').textContent = '';
     clear($('done-table').tHead);
@@ -561,6 +562,18 @@
       addDoneRow(c, ev);
       if (ev.error) log(`工况 ${ev.index}：${ev.error}`, ev.status === 'failed' ? 'error' : 'warn', ev.ts);
       updateProgress();
+    } else if (t === 'board_link') {
+      // Hardware ports only: which are down now, shown until they come back.
+      if (!ev.physical) return;
+      live.linksDown = live.linksDown || {};
+      if (ev.state === 'up') delete live.linksDown[ev.ifname];
+      else live.linksDown[ev.ifname] = ev.control;
+      const names = Object.keys(live.linksDown);
+      const ind = $('link-indicator');
+      ind.hidden = !names.length;
+      ind.lastChild.textContent = `网口 ${names.join('、')} 断开`;
+      ind.title = '断开期间的工况结果可能偏乐观，报告中会标出' +
+        (names.some((n) => live.linksDown[n]) ? '。电脑经此网口连接板子，板上测试继续运行' : '');
     } else if (t === 'board_log') {
       log('板上：' + ev.msg, ev.level === 'warn' ? 'warn' : ev.level === 'error' ? 'error' : '', ev.ts);
     } else if (t === 'board_done') {

@@ -1,6 +1,6 @@
 {
   "tool": "rk1-rtbench",
-  "tool_version": "1.4.0",
+  "tool_version": "1.5.0",
   "abi": 1,
   "modules": [
     {
@@ -25,9 +25,9 @@
   "gcc": "12.3.1",
   "sdk": "rk1-sdk-20261128-0245-linux-x86_64",
   "max_glibcxx": "GLIBCXX_3.4.26",
-  "built_utc": "2026-12-18T04:11:55Z",
+  "built_utc": "2026-12-18T07:49:56Z",
   "files": {
-    "rk1-rtbench": "b0b3f8a2fd4ab26f3d2eaf2052c368b58699c3bb80b9a4302b0855bd08ed52db",
+    "rk1-rtbench": "246c41170c35010d18a617414dd3dcdbe8f3e180689a7caf2bac5df5ff24559f",
     "rk1_rtbench-20261218-0335.ko": "94c60864ee2510a99123e1c737f3dbc0a345c029d60cc7c0e42b7791d8ac6f6b",
     "rk1_rtbench-20261208-0802.ko": "94c60864ee2510a99123e1c737f3dbc0a345c029d60cc7c0e42b7791d8ac6f6b",
     "rk1_rtbench-20261206-0954.ko": "90cda2ee80cdbda5a8fcdcb4e0fd6099ff61a3daf866d2d37cc7ebd327d338f9"
