@@ -1,0 +1,28 @@
+﻿id,cpu,relative_to_deadline_us,event
+d7x,7,-987,NET_RX entry
+d7x,7,-982,UDP switched out (R+) to rk1-rtbench
+d7x,7,0,deadline
+d7x,7,2,HRTIMER raise
+d7x,7,24914,UDP resumed
+d7x,7,24931,NET_RX exit
+d7x,7,24935,ksoftirqd wakeup
+d7x,7,24949,HRTIMER entry in ksoftirqd
+d7x,7,24951,sample expiry event
+d7x,7,24952.83,sample timestamp
+d7x,7,24954,HRTIMER exit
+d7z,7,-977,UDP switched out (R+) to drain
+d7z,7,0,deadline
+d7z,7,4,HRTIMER raise
+d7z,7,25779,UDP resumed
+d7z,7,25787,HRTIMER entry in UDP
+d7z,7,25789,sample expiry event
+d7z,7,25789.203,sample timestamp
+d7z,7,25795,HRTIMER exit
+dos60,5,-767,UDP switched out (R+) to rcu_preempt
+dos60,5,0,deadline
+dos60,5,3,HRTIMER raise
+dos60,5,16516,UDP resumed
+dos60,5,16537,HRTIMER entry in UDP
+dos60,5,16539,sample expiry event
+dos60,5,16539.392,sample timestamp
+dos60,5,16541,HRTIMER exit

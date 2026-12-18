@@ -19,6 +19,8 @@
 
 ### 实板测试
 
-[九场景结果](validation/20261217-v3/README.md) · [测试方法与 irtos-1.1 对照](docs/REALTIME.md)
+[V4 九场景、DDR 与软中断追踪](validation/20261218-v4/README.md)
 
-在本目录执行 `python3 scripts/check-rt.py` 可独立复算 216 万个正式样本和 GMAC1 掉链区间。
+[V3 九场景结果](validation/20261217-v3/README.md) · [测试方法与 irtos-1.1 对照](docs/REALTIME.md)
+
+在本目录执行 `python3 scripts/check-rt.py` 可独立复算 V3 的 216 万个正式样本和 GMAC1 掉链区间。
