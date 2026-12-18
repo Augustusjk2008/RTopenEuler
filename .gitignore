@@ -1,7 +1,5 @@
 # User data archived from the original workspace.
 /tmp/
-AGENTS.md
-CLAUDE.md
 
 # External source checkouts and generated kernel trees. Recreate these from
 # the URLs recorded in openEuler-RK3588-BUILD.md when needed.
