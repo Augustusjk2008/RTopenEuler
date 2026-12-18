@@ -1,0 +1,11 @@
+--- 20261218-1635
++++ 20261218-1928
+@@ -7612,7 +7612,7 @@
+ 	};
+ 
+ 	chosen {
+-		bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance";
++		bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance cgroup.memory=nokmem";
+ 		stdout-path = "serial2:1500000n8";
+ 	};
+ 

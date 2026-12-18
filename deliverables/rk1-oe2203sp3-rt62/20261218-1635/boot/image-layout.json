@@ -1,0 +1,52 @@
+{
+  "build_id": "20261218-1635",
+  "kernelrelease": "5.10.0-rk1-rt62",
+  "sector_bytes": 512,
+  "medium": "partition payloads; retain and separately qualify installed firmware",
+  "logical_bytes": 601882624,
+  "compressed_bytes": 72413380,
+  "gpt": {
+    "label": "gpt",
+    "id": "8F4D1030-16E4-5897-A4CE-1D995BEA09D0",
+    "unit": "sectors",
+    "firstlba": 34,
+    "lastlba": 1175518,
+    "sectorsize": 512,
+    "partitions": [
+      {
+        "start": 40960,
+        "size": 90112,
+        "type": "C12A7328-F81F-11D2-BA4B-00A0C93EC93B",
+        "uuid": "4C12E808-461E-54C9-ADCA-72369AFCB845",
+        "name": "boot",
+        "attrs": "LegacyBIOSBootable"
+      },
+      {
+        "start": 131072,
+        "size": 1042432,
+        "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4",
+        "uuid": "B33CEF19-A512-508D-AF3A-B2D1DB1D17BE",
+        "name": "rootfs"
+      }
+    ]
+  },
+  "capacity": {
+    "fat_data_clusters": 88694,
+    "fat_free_bytes": 18820608,
+    "rootfs_total_bytes": 533725184,
+    "rootfs_used_bytes": 357441536,
+    "rootfs_free_bytes": 176283648,
+    "rootfs_reserved_bytes": 0,
+    "rootfs_nonroot_available_bytes": 176283648
+  },
+  "fat_files_sha256": {
+    "Image": "dd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811",
+    "rk3588-evb7-openEuler.dtb": "a6550b4280210c38124187bc48e96add3d099d6fec2a1dd6316ded2eed8f4915",
+    "extlinux/extlinux.conf": "297076dc259fd7e5a195a9a3b13cb1b4ff2f762a1903443a7e501d530026981d"
+  },
+  "partition_sha256": {
+    "1": "eb144f918f1f54cf5daabd50508f7b98e3cb04fea2e2663bfd8330bc7f1c9f95",
+    "2": "c2c64680d6a5bd21a313d83c0f888df17358d8dc01dd7c876331d242ce68d332"
+  },
+  "image_sha256": "222c7453581fd33e227d49a1dc526ebc810ea483e4b748cf41ad2bab7e0789f3"
+}

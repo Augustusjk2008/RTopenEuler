@@ -1,0 +1,24 @@
+new      soft_prio= 0 idle/soft     A72: p99.9=722 us max=6943.3 us skipped=44 samples=79956
+new      soft_prio= 0 idle/timerfd  A72: p99.9=1010 us max=2927.2 us skipped=86 samples=79914
+new      soft_prio= 0 idle/rt       A72: p99.9=623 us max=3616 us skipped=40 samples=79960
+new      soft_prio= 0 mixed/soft    A72: p99.9=1223 us max=5777 us skipped=181 samples=79819
+new      soft_prio= 0 mixed/timerfd A72: p99.9=3506 us max=8976.2 us skipped=1201 samples=78799
+new      soft_prio= 0 mixed/rt      A72: p99.9=2943 us max=7886.6 us skipped=961 samples=79039
+new      soft_prio=80 idle/soft     A72: p99.9=547 us max=1612.3 us skipped=7 samples=79993
+new      soft_prio=80 idle/timerfd  A72: p99.9=837 us max=4782.8 us skipped=77 samples=79923
+new      soft_prio=80 idle/rt       A72: p99.9=426 us max=1526.7 us skipped=4 samples=79996
+new      soft_prio=80 mixed/soft    A72: p99.9=2921 us max=6194.7 us skipped=713 samples=79287
+new      soft_prio=80 mixed/timerfd A72: p99.9=3232 us max=8740.1 us skipped=1178 samples=78822
+new      soft_prio=80 mixed/rt      A72: p99.9=3247 us max=6737.5 us skipped=1668 samples=78332
+old      soft_prio= 0 idle/soft     A72: p99.9=662 us max=14449 us skipped=100 samples=79900
+old      soft_prio= 0 idle/timerfd  A72: p99.9=1179 us max=3657.9 us skipped=122 samples=79878
+old      soft_prio= 0 idle/rt       A72: p99.9=562 us max=2491.4 us skipped=25 samples=79975
+old      soft_prio= 0 mixed/soft    A72: p99.9=12287 us max=26497.1 us skipped=3140 samples=76860
+old      soft_prio= 0 mixed/timerfd A72: p99.9=12287 us max=40680.1 us skipped=24927 samples=55070
+old      soft_prio= 0 mixed/rt      A72: p99.9=2993 us max=6391 us skipped=984 samples=79016
+old      soft_prio=80 idle/soft     A72: p99.9=537 us max=2562.5 us skipped=14 samples=79986
+old      soft_prio=80 idle/timerfd  A72: p99.9=824 us max=4639 us skipped=87 samples=79913
+old      soft_prio=80 idle/rt       A72: p99.9=463 us max=2753.8 us skipped=8 samples=79992
+old      soft_prio=80 mixed/soft    A72: p99.9=12287 us max=20959.2 us skipped=3631 samples=76369
+old      soft_prio=80 mixed/timerfd A72: p99.9=12799 us max=21863 us skipped=25816 samples=54181
+old      soft_prio=80 mixed/rt      A72: p99.9=3561 us max=7289.5 us skipped=1472 samples=78528

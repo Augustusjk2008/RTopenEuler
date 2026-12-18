@@ -44,9 +44,12 @@ def main():
     out = Path(sys.argv[1]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     password = secrets.token_urlsafe(12) + "Aa3!"
+    # e2e_qemu.py OUT [IMAGE INITRD|- ROOTFS]; the default is the 20261207-1327 release (with initrd).
     kout = ROOT / "tmp/rk1-20261207-1327/kernel-build/out"
-    vm = RK1VM(kout / "arch/arm64/boot/Image", ROOT / "tmp/rk1-20261207-1327/rootfs/initrd.img",
-               ROOT / "tmp/rk1-20261207-1327/rootfs/rootfs.img", password, log=out / "serial.log")
+    image, initrd, rootfs = (sys.argv[2:5] if len(sys.argv) >= 5 else
+                             (kout / "arch/arm64/boot/Image", ROOT / "tmp/rk1-20261207-1327/rootfs/initrd.img",
+                              ROOT / "tmp/rk1-20261207-1327/rootfs/rootfs.img"))
+    vm = RK1VM(image, initrd, rootfs, password, log=out / "serial.log")
     t0 = time.time()
     vm.start()
     print(f"guest up in {time.time() - t0:.0f} s; SSH on 127.0.0.1:{vm.port}", flush=True)

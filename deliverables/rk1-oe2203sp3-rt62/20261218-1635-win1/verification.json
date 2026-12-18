@@ -1,0 +1,57 @@
+{
+  "build": "20261218-1635-win1",
+  "source_linux_release": "20261218-1635",
+  "source_linux_image_sha256": "222c7453581fd33e227d49a1dc526ebc810ea483e4b748cf41ad2bab7e0789f3",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 105955027,
+    "sha256": "dee4d2957d75c75472dd0f391e9299cf8ad5629dd079d63f1c3d4c27a0c13354"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "31cbcebe3da54c53c62725ad0e98c47074b4a36a756a10aa9938597541ce2303",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261218-1147-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt positions and names (so /data stays where it was)": true,
+    "U-Boot FIT components (ATF, OP-TEE, U-Boot, its FDT)": true,
+    "U-Boot boot command": true,
+    "rk3588-evb7-openEuler.dtb": true,
+    "extlinux.conf": true,
+    "changed": [
+      "boot.img: Image (timer softirqs in per-CPU ktimers threads, kernel patch 0010)",
+      "rootfs.img: rebuilt from the same package locks; adds rk1-cpuidle (script, /etc/rk1/cpuidle.conf, unit, sysinit link); build-date records",
+      "parameter.txt: partition GUIDs derived from the build id",
+      "README-Windows.txt: batch, deep-sleep check, change log"
+    ]
+  },
+  "physical_board": {
+    "20261218-1635-win1": "pending"
+  },
+  "qemu": "pass: qemu-userspace, qemu-rt-push, qemu-data-partition, qemu-debug-port, qemu-root-fsck (../20261218-1635/validation/qemu/)"
+}

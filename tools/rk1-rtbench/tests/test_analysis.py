@@ -91,6 +91,10 @@ class EndToEndAnalysis(unittest.TestCase):
         self.assertIn(rows["mixed"]["level"], ("moderate", "severe"))
         self.assertGreater(rows["mixed"]["ratio"], rows["cpu"]["ratio"])
 
+    def test_cases_name_the_timer_thread(self):
+        for c in self.data["cases"]:                                   # runner 1.3.0 data: no timer_thread
+            self.assertEqual(c["timer_thread"], "ksoftirqd" if c["boosted"] else "")
+
     def test_findings_and_kpis(self):
         titles = [f["title"] for f in self.data["findings"]]
         self.assertTrue(any("最坏延迟" in t for t in titles))
@@ -211,6 +215,35 @@ class NewFindings(unittest.TestCase):
         self.assertIn("已标记为深度睡眠唤醒", analysis._no_deep_finding(d, "rt", 1000, ["A55"], cell, {})["text"])
         d["meta"]["env"]["cpuidle"]["states"][1]["disabled"] = True
         self.assertIn("已被禁用", analysis._no_deep_finding(d, "rt", 1000, ["A55"], cell, {})["text"])
+
+    def test_softirq_text_follows_the_timer_thread(self):
+        d = self.base()
+        d["cells"].update({"soft|1000|A76|idle": _cell(10, 18), "soft|1000|A76|mixed": _cell(11775, 20163, 4136),
+                           "rt|1000|A76|mixed": _cell(19, 26)})
+        cell = lambda b, per, g, sc: d["cells"].get(f"{b}|{per}|{g}|{sc}")
+        args = ("rt", 1000, ["A76"], ["mixed"], cell, {"mixed": "综合压力"}, {"soft": "内核软定时器", "rt": "实时线程"})
+        old = analysis._softirq_path_findings(d, *args)[0]["text"]          # 1.3.0 data: no timer_thread
+        self.assertIn("ksoftirqd 的实时优先级帮不上忙", old)
+        self.assertIn("20261218-1635 起的内核用独立的 ktimers 线程", old)
+        d["meta"]["env"]["timer_thread"] = "ktimers"
+        new = analysis._softirq_path_findings(d, *args)[0]["text"]
+        self.assertIn("本内核由每个核的 ktimers 线程（SCHED_FIFO）处理", new)
+        self.assertNotIn("帮不上忙", new)
+
+    def test_deep_sleep_switched_off_on_some_cpus(self):
+        d = self.base()
+        d["meta"]["env"]["online"] = list(range(8))
+        d["meta"]["env"]["cpuidle"]["states"][1]["disabled_cpus"] = [4, 5, 6, 7]    # rk1-cpuidle default
+        d["cells"]["rt|1000|A55|idle"] = _cell(30, 42)
+        cell = lambda b, per, g, sc: d["cells"].get(f"{b}|{per}|{g}|{sc}")
+        t = analysis._no_deep_finding(d, "rt", 1000, ["A55"], cell, {"rt": "实时线程"})["text"]
+        self.assertIn("不超过深度睡眠状态 cpu-sleep 的最短驻留时间 1000 µs", t)  # still enabled on CPUs 0-3
+        self.assertIn("深度睡眠状态 cpu-sleep 在 CPU 4-7 上已关闭", t)
+        self.assertNotIn("已被禁用", t)
+        d["meta"]["env"]["cpuidle"]["states"][1]["disabled_cpus"] = list(range(8))
+        t = analysis._no_deep_finding(d, "rt", 1000, ["A55"], cell, {})["text"]
+        self.assertIn("已被禁用", t)
+        self.assertIn("在 CPU 0-7 上已关闭", t)
 
 
 class OldRunsAndReanalysis(unittest.TestCase):

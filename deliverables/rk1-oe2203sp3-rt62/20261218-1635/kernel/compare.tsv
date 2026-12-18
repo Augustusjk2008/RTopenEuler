@@ -1,0 +1,8 @@
+# Kernel outputs compared with 20261218-1147 (tmp/rk1-20261218-1147)
+Image	dd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811	changed
+config	f4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f	identical
+System.map	fd87a41251acdcb20f171b1ae0a4261cb9431664d0c81f2e219e092c3c3efa1b	changed
+Module.symvers	0fc85e85aa1ad9925cb6ca53f4a9966c0bd57ee75744d0a49c2d5a07efb37721	identical
+dtb	a6550b4280210c38124187bc48e96add3d099d6fec2a1dd6316ded2eed8f4915	identical
+modules	22 files	22 identical
+uname -v	SMP PREEMPT_RT 2026-12-18 03:35:00 UTC

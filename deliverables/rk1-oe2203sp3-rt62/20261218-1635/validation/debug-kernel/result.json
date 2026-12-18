@@ -1,0 +1,150 @@
+{
+ "kernel_image": "tmp/rk1-20261218-1635/kernel-debug-test/out/arch/arm64/boot/Image",
+ "root": {
+  "kernel_mount": "ro",
+  "fsck_root": "success/active",
+  "remount_fs": "success/active",
+  "options": "rw,noatime"
+ },
+ "before": {
+  "lockdep_chains": 109550,
+  "lockdep": "debug_locks:1",
+  "ktimers_threads": 4
+ },
+ "runner_exit": 0,
+ "cases": [
+  {
+   "type": "case_end",
+   "index": 1,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/001-idle-timerfd-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 119659,
+     "p99_us": 2520,
+     "p999_us": 3418,
+     "nd_p99_us": 2520,
+     "nd_p999_us": 3418,
+     "max_us": 11948.5,
+     "max_nodeep_us": 11948.5,
+     "deep": 0,
+     "skipped": 120337
+    }
+   }
+  },
+  {
+   "type": "case_end",
+   "index": 2,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/002-idle-rt-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 239969,
+     "p99_us": 531,
+     "p999_us": 708,
+     "nd_p99_us": 531,
+     "nd_p999_us": 708,
+     "max_us": 2661.7,
+     "max_nodeep_us": 2661.7,
+     "deep": 0,
+     "skipped": 31
+    }
+   }
+  },
+  {
+   "type": "case_end",
+   "index": 3,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/003-mixed-timerfd-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 118069,
+     "p99_us": 2672,
+     "p999_us": 3479,
+     "nd_p99_us": 2672,
+     "nd_p999_us": 3479,
+     "max_us": 5941.6,
+     "max_nodeep_us": 5941.6,
+     "deep": 0,
+     "skipped": 121930
+    }
+   }
+  },
+  {
+   "type": "case_end",
+   "index": 4,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/004-mixed-rt-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 239719,
+     "p99_us": 747,
+     "p999_us": 1007,
+     "nd_p99_us": 747,
+     "nd_p999_us": 1007,
+     "max_us": 3414.1,
+     "max_nodeep_us": 3414.1,
+     "deep": 0,
+     "skipped": 281
+    }
+   }
+  },
+  {
+   "type": "case_end",
+   "index": 5,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/005-burst-timerfd-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 117955,
+     "p99_us": 2715,
+     "p999_us": 3527,
+     "nd_p99_us": 2715,
+     "nd_p999_us": 3527,
+     "max_us": 17322.4,
+     "max_nodeep_us": 17322.4,
+     "deep": 0,
+     "skipped": 122042
+    }
+   }
+  },
+  {
+   "type": "case_end",
+   "index": 6,
+   "total": 6,
+   "status": "complete",
+   "error": "",
+   "file": "cases/006-burst-rt-1000us-r1.json",
+   "groups": {
+    "A72": {
+     "samples": 239696,
+     "p99_us": 771,
+     "p999_us": 1010,
+     "nd_p99_us": 771,
+     "nd_p999_us": 1010,
+     "max_us": 3885,
+     "max_nodeep_us": 3885,
+     "deep": 0,
+     "skipped": 304
+    }
+   }
+  }
+ ],
+ "after": {
+  "lockdep_chains": 129071,
+  "lockdep": "debug_locks:1",
+  "dmesg_reports": 0
+ },
+ "serial_reports": [],
+ "result": "pass"
+}

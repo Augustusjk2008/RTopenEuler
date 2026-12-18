@@ -74,7 +74,7 @@ def validate_plan(p):
                 warmup_s=ints(p.get("warmup_s", 2), 0, 600, "压力预热秒数"),
                 probe_warmup_ms=ints(p.get("probe_warmup_ms", 1000), 0, 60000, "测量预热毫秒数"),
                 priority=ints(p.get("priority", 80), 1, 99, "实时优先级"),
-                soft_priority=ints(p.get("soft_priority", 80), 0, 99, "ksoftirqd 优先级"),
+                soft_priority=ints(p.get("soft_priority", 80), 0, 99, "定时器软中断线程优先级"),
                 budget_us=ints(p.get("budget_us", 0), 0, 1000000000, "延迟门限"),
                 memory_mib=ints(p.get("memory_mib", 8), 1, 2048, "内存缓冲区"),
                 cpus=str(p.get("cpus", "all") or "all").strip(), load_cpus=str(p.get("load_cpus", "auto") or "auto").strip(),

@@ -61,6 +61,10 @@
   const typeGroups = dims.groups.filter((g) => kindOf(g) === 'type');
   const isoGroups = dims.groups.filter((g) => kindOf(g) === 'isolation');
   const allGroup = dims.all_group || (dims.groups.indexOf('all') >= 0 ? 'all' : dims.groups[0]);
+  function tthread() {   // per-CPU thread that runs the timer softirqs on the tested kernel
+    return ((D.meta && D.meta.env) || {}).timer_thread || 'ksoftirqd';
+  }
+
   function cpuList(cpus) {   // [0,1,2,3,5] -> "0-3,5"
     const s = Array.from(new Set(cpus || [])).sort((a, b) => a - b), out = [];
     for (let i = 0; i < s.length;) {
@@ -525,7 +529,7 @@
   function pathsCard() {
     const card = h('section', { class: 'card', 'aria-labelledby': 'h-path' },
       h('header', {}, h('div', {}, h('h2', { id: 'h-path', text: '测量路径对比' }),
-        h('p', { text: `同一工况下四条定时路径的 ${METRICS[S.metric]}（${gLabel(S.group)}，周期 ${S.period} µs）。硬中断路径只含中断与定时器硬件开销；内核软定时器与 timerfd 经 ksoftirqd（测试期间为实时线程）；实时线程路径是应用实际得到的唤醒延迟。` }))));
+        h('p', { text: `同一工况下四条定时路径的 ${METRICS[S.metric]}（${gLabel(S.group)}，周期 ${S.period} µs）。硬中断路径只含中断与定时器硬件开销；内核软定时器与 timerfd 经定时器软中断线程 ${tthread()}（测试期间为实时线程）；实时线程路径是应用实际得到的唤醒延迟。` }))));
     const rows = dims.scenarios;
     const vals = [];
     for (const sc of rows) for (const be of dims.backends) { const v = m(cell(be, S.period, S.group, sc), S.metric); if (v) vals.push(v); }
@@ -548,6 +552,7 @@
     const intro = idle.driver && idle.driver !== 'none'
       ? `CPU 空闲时由 ${idle.driver} 驱动、${idle.governor || ''} 策略选择睡眠深度。` + (deepStates.length
         ? `深度睡眠状态：${deepStates.map((s) => `${s.name}（退出延迟 ${s.latency_us} µs，最短驻留 ${s.residency_us} µs）`).join('、')}。`
+          + deepStates.filter((s) => (s.disabled_cpus || []).length).map((s) => `${s.name} 在 CPU ${cpuList(s.disabled_cpus)} 上已关闭。`).join('')
         : '没有退出延迟超过 10 µs 的状态。')
       : '该系统没有启用 cpuidle 驱动，CPU 空闲时只执行 WFI（浅睡眠）。';
     card.append(h('header', {}, h('div', {}, h('h2', { id: 'h-deep', text: '深度睡眠的影响' }),
@@ -790,13 +795,17 @@
           ['设备调频（devfreq）', env.devfreq ? (env.devfreq.map((d) => `${d.name} ${d.governor} ${mhz(d.cur_freq)} MHz`
             + ((d.available || '').trim().split(/\s+/).length > 1 ? `（可选 ${(d.available || '').trim().split(/\s+/).map(mhz).join('/')} MHz）` : '')).join('；') || '无') : null],
           ['睡眠管理', env.cpuidle ? `${env.cpuidle.driver || 'none'} / ${env.cpuidle.governor || ''}` : ''],
+          ['深度睡眠已关闭', (env.cpuidle && env.cpuidle.states || []).some((s) => 'disabled_cpus' in s)
+            ? (env.cpuidle.states.filter((s) => s.class === 'deep' && (s.disabled_cpus || []).length)
+              .map((s) => `${s.name}：CPU ${cpuList(s.disabled_cpus)}`).join('；') || '无') : null],
+          ['定时器软中断线程', env.timer_thread ? (env.timer_thread === 'ktimers' ? 'ktimers（每核一个，SCHED_FIFO 1）' : 'ksoftirqd（内核没有定时器线程）') : null],
           ['实时带宽限制', env.sched_rt_runtime_us ? `${env.sched_rt_runtime_us} / ${env.sched_rt_period_us} µs` : ''],
           ['时钟源', env.clocksource], ['内核命令行', env.cmdline],
           ['测试工具', `板端 ${env.tool_version || ''}，电脑端 ${D.meta.desktop_version || ''}`]])),
         h('div', {}, h('h3', { class: 'subhead', text: '测试计划' }), kv([
           ['工况', (plan.scenarios || []).map(sLabel).join('、')], ['测量路径', (plan.backends || []).map(bLabel).join('、')],
           ['周期', (plan.periods_us || []).map((x) => x + ' µs').join('、')], ['每个工况', `${plan.seconds} 秒；压力先预热 ${plan.warmup_s} 秒；测量开头 ${plan.warmup_ms != null ? plan.warmup_ms + ' ms' : plan.warmup_ticks + ' 个周期'} 单独记录、不计入统计`],
-          ['重复', `${plan.repeats} 轮`], ['实时优先级', `测量线程 SCHED_FIFO ${plan.priority}；软定时器路径 ksoftirqd 提升为 FIFO ${plan.soft_priority}`],
+          ['重复', `${plan.repeats} 轮`], ['实时优先级', `测量线程 SCHED_FIFO ${plan.priority}；软定时器路径 ${tthread()} 提升为 FIFO ${plan.soft_priority}`],
           ['测量核', cpuList(plan.cpus)], ['压力核', cpuList(plan.load_cpus)],
           ['内存压力缓冲', `${plan.memory_mib} MiB × 2 / 进程`], ['eMMC 压力', `${plan.io_kib} KiB 块，${plan.io_mib} MiB 范围，目录 ${plan.io_dir}`],
           ['门限', plan.budget_us ? plan.budget_us + ' µs' : '未设置']]))),
@@ -809,14 +818,14 @@
       h('div', { class: 'note' },
         h('p', { text: '到期延迟：定时器计划时刻到回调或线程实际开始执行之间的时间。所有测量核按同一绝对时间表运行；一次唤醒跨过多个周期时记一个样本与若干“错过周期”。' }),
         h('p', { text: '唤醒来源标记：内核模块在 cpu_idle 跟踪点记录每个核最近一次进入与退出睡眠的时刻和状态；计划时刻落在某次睡眠之内的样本，即标记为从该状态唤醒。' }),
-        h('p', { text: '压力进程以普通调度运行在压力核上；测量线程为 SCHED_FIFO 并锁定内存。软定时器与 timerfd 路径在测试期间把对应核的 ksoftirqd 提升为实时线程，结束后恢复。' })));
+        h('p', { text: '压力进程以普通调度运行在压力核上；测量线程为 SCHED_FIFO 并锁定内存。软定时器与 timerfd 路径在测试期间把对应核的定时器软中断线程（有定时器线程的内核为 ktimers，否则为 ksoftirqd）提升为实时线程，结束后恢复。' })));
     return card;
   }
 
   function casesCard() {
     const st = { complete: ['good', '完成'], interrupted: ['warning', '中断'], failed: ['critical', '失败'], skipped: ['neutral', '跳过'] };
     const rows = D.cases.map((c) => {
-      const note = [c.error, c.boosted ? `ksoftirqd 已提升 ${c.boosted} 个` : '', c.deep_blocked ? '已阻止深度睡眠' : ''].filter(Boolean).join('；');
+      const note = [c.error, c.boosted ? `${c.timer_thread || 'ksoftirqd'} 已提升 ${c.boosted} 个` : '', c.deep_blocked ? '已阻止深度睡眠' : ''].filter(Boolean).join('；');
       const [lvl, txt] = st[c.status] || ['neutral', c.status];
       return h('tr', {},
         h('td', { text: String(c.index) }), h('td', { text: sLabel(c.scenario) }), h('td', { text: bLabel(c.backend) }),

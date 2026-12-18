@@ -1,0 +1,26 @@
+{
+  "paths_compared": 13263,
+  "payload_uid_gid_mode_match": 13250,
+  "differences": [
+    "etc/pki/ca-trust/extracted/java/cacerts",
+    "etc/rk1/cpuidle.conf",
+    "etc/shadow",
+    "etc/shadow-",
+    "etc/systemd/system/rk1-cpuidle.service",
+    "etc/systemd/system/sysinit.target.wants",
+    "etc/systemd/system/sysinit.target.wants/rk1-cpuidle.service",
+    "usr/libexec/rk1-cpuidle",
+    "var/lib/dnf/history.sqlite",
+    "var/lib/dnf/history.sqlite-shm",
+    "var/lib/dnf/history.sqlite-wal",
+    "var/lib/rpm/Index.db",
+    "var/lib/rpm/Packages.db"
+  ],
+  "critical_differences": [
+    "etc/rk1/cpuidle.conf",
+    "etc/shadow",
+    "etc/systemd/system/rk1-cpuidle.service",
+    "etc/systemd/system/sysinit.target.wants",
+    "etc/systemd/system/sysinit.target.wants/rk1-cpuidle.service"
+  ]
+}
