@@ -1,10 +1,11 @@
-# GC41 RK1 · V3 基础实时系统
+# GC41 RK1 · V3 基线与 V4 增量
 
-本目录对应 2026-12-17 的单系统 V3。目标为 openEuler Embedded 24.03 LTS SP3，实板报告的系统版本为 24.03-LTS。SP3 发行清单仍待核对。构建基线以 [源码版本锁](yocto/sources.lock) 为准。
+默认构建入口沿用 2026-12-17 的单系统 V3。目标为 openEuler Embedded 24.03 LTS SP3，实板报告的系统版本为 24.03-LTS。SP3 发行清单仍待核对。构建基线以 [源码版本锁](yocto/sources.lock) 为准。
 
 | 要做的事 | 入口 |
 | --- | --- |
-| 在独立目录准备构建和封装 | [构建说明](docs/BUILD.md) |
+| 查看 V4 的频点、内核裁剪和新增依赖 | [V4 关键改动](docs/V4.md) · V4 独立构建待验证 |
+| 在独立目录准备 V3 构建和封装 | [构建说明](docs/BUILD.md) |
 | 修改设备树、驱动或实时配置 | [开发说明](docs/DEVELOP.md) |
 | 核对板级引脚与节点 | [自建主版 DTS](devicetree/working/rk3588-gc41-rk1-linux.dts) |
 | 检查单网口与首次登录策略 | [网络脚本](yocto/meta-rk3588-fc/recipes-connectivity/rk1-ssh/rk1-network) · [SSH 配置](yocto/meta-rk3588-fc/recipes-connectivity/rk1-ssh/sshd_config) |
