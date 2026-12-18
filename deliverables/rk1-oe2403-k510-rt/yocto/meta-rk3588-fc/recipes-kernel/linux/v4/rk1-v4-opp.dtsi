@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+// RK3588J V4. Keep existing SDK voltages, DSU coupling and thermal limits.
+&cluster0_opp_table {
+	/delete-node/ opp-j-1416000000;
+	/delete-node/ opp-j-1608000000;
+};
+
+&cluster1_opp_table {
+	/delete-node/ opp-j-1800000000;
+};
+
+&cluster2_opp_table {
+	/delete-node/ opp-j-1800000000;
+};
