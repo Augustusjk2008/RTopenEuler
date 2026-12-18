@@ -1,0 +1,102 @@
+{
+ "fstab_tested": "/dev/vda / ext4 defaults,noatime 0 1",
+ "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem",
+ "boot1": {
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "system": "running",
+  "failed_units": 0,
+  "guest_year": 1970,
+  "synced": "none",
+  "journal_replayed": false,
+  "fsck_root_log": [
+   "rootfs: clean, 10924/130304 files, 87268/130304 blocks"
+  ],
+  "pass": true
+ },
+ "boot2": {
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "system": "running",
+  "failed_units": 0,
+  "guest_year": 1970,
+  "synced": "synced-b730e143",
+  "journal_replayed": true,
+  "fsck_root_log": [
+   "rootfs: clean, 10951/130304 files, 88729/130304 blocks"
+  ],
+  "pass": true
+ },
+ "error_flag_set": {
+  "superblock": {
+   "Filesystem state": "clean with errors",
+   "Last mount time": "Thu Jan  1 12:00:06 1970",
+   "Last write time": "Fri Dec 18 19:35:20 2026"
+  },
+  "pass": true
+ },
+ "boot3": {
+  "outcome": "exit",
+  "full_check_logged": true,
+  "reboot_logged": true,
+  "emergency_mode": false,
+  "superblock_after": {
+   "Filesystem state": "clean",
+   "Last mount time": "Thu Jan  1 12:00:06 1970",
+   "Last write time": "Thu Jan  1 12:00:04 1970"
+  },
+  "pass": true
+ },
+ "boot4": {
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "system": "running",
+  "failed_units": 0,
+  "guest_year": 1970,
+  "synced": "synced-b730e143",
+  "journal_replayed": false,
+  "fsck_root_log": [
+   "rootfs: clean, 10951/130304 files, 88740/130304 blocks"
+  ],
+  "pass": true
+ },
+ "clock_behind_set": {
+  "superblock": {
+   "Filesystem state": "clean",
+   "Last mount time": "Tue Jan  1 13:00:00 2030",
+   "Last write time": "Tue Jan  1 13:00:00 2030"
+  },
+  "pass": true
+ },
+ "boot5": {
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "system": "running",
+  "failed_units": 0,
+  "guest_year": 1970,
+  "synced": "synced-b730e143",
+  "journal_replayed": false,
+  "fsck_root_log": [
+   "rootfs: clean, 10951/130304 files, 88741/130304 blocks"
+  ],
+  "pass": true
+ },
+ "kernel_faults": [],
+ "result": "pass"
+}

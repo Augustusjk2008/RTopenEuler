@@ -1,0 +1,15 @@
+{
+ "compared_with": "20261218-1635",
+ "rootfs_partition_sha256": {
+  "20261218-1635": "c2c64680d6a5bd21a313d83c0f888df17358d8dc01dd7c876331d242ce68d332",
+  "20261218-1928": "c2c64680d6a5bd21a313d83c0f888df17358d8dc01dd7c876331d242ce68d332"
+ },
+ "rootfs_identical": true,
+ "source": "tmp/rk1-20261218-1635/rootfs/rootfs.img copied unchanged",
+ "gpt_bounds_identical": true,
+ "same_boot_files": {
+  "Image": true,
+  "rk3588-evb7-openEuler.dtb": false,
+  "extlinux/extlinux.conf": false
+ }
+}

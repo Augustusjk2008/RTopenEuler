@@ -1,0 +1,14 @@
+{
+ "label": "with-nokmem",
+ "kernel_image": "tmp/rk1-20261218-1635/kernel-debug-test/out/arch/arm64/boot/Image",
+ "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 cgroup.memory=nokmem",
+ "rounds": 400,
+ "hierarchy": "v1",
+ "kmem": "0",
+ "dmesg_reports_before_shutdown": 0,
+ "lockdep": "debug_locks:1",
+ "clean_poweroff": true,
+ "lockdep_reports": [],
+ "memcg_cycle": false,
+ "other_faults": []
+}

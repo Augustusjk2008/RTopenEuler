@@ -1,0 +1,212 @@
+{
+ "cases": [
+  {
+   "case": "shipped default",
+   "exit": 0,
+   "no_deep_sleep": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) off"
+   ]
+  },
+  {
+   "case": "all",
+   "exit": 0,
+   "no_deep_sleep": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) off"
+   ]
+  },
+  {
+   "case": "none restores",
+   "exit": 0,
+   "no_deep_sleep": [],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) on"
+   ]
+  },
+  {
+   "case": "numbers and range",
+   "exit": 0,
+   "no_deep_sleep": [
+    0,
+    4,
+    5,
+    6,
+    7
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) off"
+   ]
+  },
+  {
+   "case": "type and number",
+   "exit": 0,
+   "no_deep_sleep": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) off",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) on"
+   ]
+  },
+  {
+   "case": "leading zero",
+   "exit": 0,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) on",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) on"
+   ]
+  },
+  {
+   "case": "missing CPU keeps state",
+   "exit": 1,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "NO_DEEP_SLEEP_CPUS: CPU 8 has no cpuidle states"
+   ]
+  },
+  {
+   "case": "bad word keeps state",
+   "exit": 1,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "NO_DEEP_SLEEP_CPUS: 'big' is not a CPU, range, a55, a76, all or none"
+   ]
+  },
+  {
+   "case": "reversed range keeps state",
+   "exit": 1,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "NO_DEEP_SLEEP_CPUS: '7-4' is not a CPU, range, a55, a76, all or none"
+   ]
+  },
+  {
+   "case": "bad threshold keeps state",
+   "exit": 1,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "DEEP_LATENCY_US must be a number of microseconds: x"
+   ]
+  },
+  {
+   "case": "high threshold touches nothing",
+   "exit": 0,
+   "no_deep_sleep": [
+    5
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): no deep idle state",
+    "cpu1 (Cortex-A55): no deep idle state",
+    "cpu2 (Cortex-A55): no deep idle state",
+    "cpu3 (Cortex-A55): no deep idle state",
+    "cpu4 (Cortex-A76): no deep idle state",
+    "cpu5 (Cortex-A76): no deep idle state",
+    "cpu6 (Cortex-A76): no deep idle state",
+    "cpu7 (Cortex-A76): no deep idle state"
+   ]
+  },
+  {
+   "case": "shipped default again",
+   "exit": 0,
+   "no_deep_sleep": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "pass": true,
+   "output": [
+    "cpu0 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu1 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu2 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu3 (Cortex-A55): cpu-sleep (exit 220 us) on",
+    "cpu4 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu5 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu6 (Cortex-A76): cpu-sleep (exit 220 us) off",
+    "cpu7 (Cortex-A76): cpu-sleep (exit 220 us) off"
+   ]
+  }
+ ],
+ "result": "pass"
+}

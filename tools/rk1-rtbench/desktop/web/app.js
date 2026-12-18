@@ -58,9 +58,9 @@
   ];
   const BACK = [
     ['hard', '硬中断', '内核 hrtimer 硬中断回调：中断与定时器硬件路径'],
-    ['soft', '内核软定时器', '内核软 hrtimer；ksoftirqd 在测试期间提升为实时线程'],
+    ['soft', '内核软定时器', '内核软 hrtimer；定时器软中断线程（ktimers 或 ksoftirqd）在测试期间提升为实时线程'],
     ['rt', '实时线程', 'SCHED_FIFO 线程用 clock_nanosleep 唤醒（应用推荐写法）'],
-    ['timerfd', 'timerfd', 'SCHED_FIFO 线程读 timerfd；ksoftirqd 同样提升'],
+    ['timerfd', 'timerfd', 'SCHED_FIFO 线程读 timerfd；定时器软中断线程同样提升'],
   ];
   const PERIODS = [250, 500, 1000, 2000];
   const PRESETS = {

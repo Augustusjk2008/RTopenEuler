@@ -24,9 +24,9 @@ SCENARIOS = {
 }
 BACKENDS = {
     "hard": ("硬中断定时器", "内核 hrtimer 在硬中断上下文回调，反映中断与定时器硬件路径"),
-    "soft": ("内核软定时器", "内核软 hrtimer 由 ksoftirqd 执行；测试期间 ksoftirqd 提升为 SCHED_FIFO 实时线程"),
+    "soft": ("内核软定时器", "内核软 hrtimer 由定时器软中断线程执行（有定时器线程的内核为 ktimers，否则为 ksoftirqd）；测试期间该线程提升为 SCHED_FIFO 实时线程"),
     "rt": ("实时线程", "SCHED_FIFO 用户线程以 clock_nanosleep 绝对时间唤醒，即实时应用的推荐写法"),
-    "timerfd": ("实时线程 · timerfd", "SCHED_FIFO 用户线程读 timerfd；到期由 ksoftirqd 处理，测试期间同样提升为实时线程"),
+    "timerfd": ("实时线程 · timerfd", "SCHED_FIFO 用户线程读 timerfd；到期由定时器软中断线程处理，测试期间同样提升为实时线程"),
 }
 CLASS_LABELS = {"busy": "CPU 忙", "shallow": "浅睡眠唤醒", "deep": "深度睡眠唤醒", "unknown": "未标记"}
 LOAD_LABELS = {"cpu": "计算", "memory": "内存复制", "sched": "线程交接", "udp": "UDP 报文", "disk": "eMMC 事务"}
@@ -442,6 +442,7 @@ def analyze(run_dir, meta_extra=None):
 
     case_list = [dict(index=c["index"], scenario=c["scenario"], backend=c["backend"], period=c["period_us"], repeat=c["repeat"],
                       status=c["status"], error=c.get("error", ""), boosted=c.get("ksoftirqd_boosted", 0),
+                      timer_thread=c.get("timer_thread") or ("ksoftirqd" if c.get("ksoftirqd_boosted") else ""),
                       deep_blocked=c.get("deep_idle_blocked", False), warmup_ms=c.get("warmup_ms"),
                       warmup_ticks=c.get("warmup_ticks"), warmup_max=warm(c, "warmup_max_ns"),
                       warmup_max_nd=warm(c, "warmup_max_nodeep_ns"))
@@ -605,6 +606,7 @@ def findings(data):
                     shares.append(f"{sname.get(sc)} {sum(x['deep_share'] * x['samples'] for x in xs) / max(1, sum(x['samples'] for x in xs)) * 100:.1f}%")
             if shares:
                 text += "有压力时 CPU 很少空闲，深度睡眠唤醒占比降到：" + "、".join(shares) + "。"
+            text += _deep_disabled_text(data)
             if strong:
                 text += "实时程序运行期间应阻止深度睡眠（见“深度睡眠的影响”一节）。"
             out.append(dict(level="warn" if strong else "info", title=f"深度睡眠 · {bname.get(be)}", text=text))
@@ -703,6 +705,16 @@ def findings(data):
     return out
 
 
+def _deep_disabled_text(data):
+    """Deep idle states that are switched off on some CPUs (rk1-cpuidle or cpuidle sysfs), as one sentence."""
+    states = (data["meta"]["env"].get("cpuidle") or {}).get("states") or []
+    parts = [f"{s.get('name', '?')} 在 CPU {cpu_list_text(s['disabled_cpus'])} 上已关闭"
+             for s in states if s.get("class") == "deep" and s.get("disabled_cpus")]
+    if not parts:
+        return ""
+    return "深度睡眠状态 " + "、".join(parts) + "（RK1 镜像的 /etc/rk1/cpuidle.conf），这些核不会从深度睡眠唤醒。"
+
+
 def _without_spike(c):
     """Group maximum with an isolated spike replaced by the next-worst sample."""
     return c["spike"]["next"] if c.get("spike") else c["nd_max"]
@@ -712,12 +724,16 @@ def _no_deep_finding(data, be, per, groups, cell, bname):
     title = f"深度睡眠 · {bname.get(be)}"
     states = (data["meta"]["env"].get("cpuidle") or {}).get("states") or []
     deep = [s for s in states if s.get("class") == "deep"]
-    enabled = [s for s in deep if not s.get("disabled")]
+    online = set(data["meta"]["env"].get("online") or [])
+    # Per-CPU switch (1.4.0): a state counts as off only where it is off on every online CPU.
+    enabled = [s for s in deep if not (set(s["disabled_cpus"]) >= online if "disabled_cpus" in s and online
+                                       else s.get("disabled"))]
+    off = _deep_disabled_text(data)
     if not deep:
         return dict(level="good", title=title, text="该平台没有深度睡眠状态，测量期间也没有从深度睡眠唤醒的样本。")
     if not enabled:
         names = "、".join(s.get("name", "?") for s in deep)
-        return dict(level="good", title=title, text=f"深度睡眠状态（{names}）已被禁用，测量期间没有从深度睡眠唤醒的样本。")
+        return dict(level="good", title=title, text=f"深度睡眠状态（{names}）已被禁用，测量期间没有从深度睡眠唤醒的样本。{off}")
     names = "、".join(s.get("name", "?") for s in enabled)
     res = min(s.get("residency_us") or 0 for s in enabled)
     lat = max(s.get("latency_us") or 0 for s in enabled)
@@ -726,6 +742,7 @@ def _no_deep_finding(data, be, per, groups, cell, bname):
                 f"CPU 两次唤醒之间只会进入浅睡眠。因此本次“空载 · 禁止深度睡眠”与“空载”结果相同，“深度睡眠的影响”一节没有可比较的样本。")
     else:
         text = f"测量期间没有从深度睡眠唤醒的样本（深度睡眠状态 {names}，退出延迟 {lat} µs，最短驻留 {res} µs）。"
+    text += off
     slow = []
     for g in groups:
         c = cell(be, per, g, "idle")
@@ -774,10 +791,16 @@ def _softirq_path_findings(data, be, per, groups, stress, cell, sname, bname):
         more = [f"{g2} 核 · {sname.get(sc2)} {fmt_us(c2['nd_p999'])}" for g2, sc2, c2 in rows[1:4] if c2["nd_p999"] >= max(200, 0.1 * c["nd_p999"])]
         if more:
             text += "。P99.9 偏高的还有：" + "、".join(more)
-        text += ("。软定时器、timerfd、POSIX 定时器与 setitimer 都在软中断中到期。PREEMPT_RT 上软中断由 ksoftirqd 或关闭过软中断的普通任务执行；"
-                 "普通任务在关闭软中断的区段内被抢占时，挂起的定时器软中断要等它重新运行，ksoftirqd 的实时优先级帮不上忙，同一核上的普通任务越多等得越久，"
-                 "这很可能就是原因。实时程序应在 SCHED_FIFO 线程中用 clock_nanosleep 定时（即“实时线程”路径），不要依赖 timerfd、POSIX 定时器或信号定时；"
-                 "驱动中的周期任务应使用硬中断上下文的 hrtimer。")
+        if data["meta"]["env"].get("timer_thread") == "ktimers":
+            text += ("。软定时器、timerfd、POSIX 定时器与 setitimer 都在定时器软中断中到期，本内核由每个核的 ktimers 线程（SCHED_FIFO）处理："
+                     "它在中断退出时被唤醒，遇到关闭了软中断的普通任务时通过优先级继承让该任务先运行完那一段，不再等调度器轮到它。"
+                     "仍然偏高时，查看同一核上优先级高于 ktimers 的实时任务和中断线程（测试期间 ktimers 的优先级见“测试环境与方法”）。"
+                     "实时程序仍以在 SCHED_FIFO 线程中用 clock_nanosleep 定时（即“实时线程”路径）最为稳妥；驱动中的周期任务应使用硬中断上下文的 hrtimer。")
+        else:
+            text += ("。软定时器、timerfd、POSIX 定时器与 setitimer 都在软中断中到期。PREEMPT_RT 上软中断由 ksoftirqd 或关闭过软中断的普通任务执行；"
+                     "普通任务在关闭软中断的区段内被抢占时，挂起的定时器软中断要等它重新运行，ksoftirqd 的实时优先级帮不上忙，同一核上的普通任务越多等得越久，"
+                     "这很可能就是原因。实时程序应在 SCHED_FIFO 线程中用 clock_nanosleep 定时（即“实时线程”路径），不要依赖 timerfd、POSIX 定时器或信号定时；"
+                     "驱动中的周期任务应使用硬中断上下文的 hrtimer。RK1 镜像自 20261218-1635 起的内核用独立的 ktimers 线程处理定时器软中断，不再有这种等待。")
         out.append(dict(level="bad" if severe else "warn", title=f"{bname.get(b)}在压力下的表现", text=text))
     return out
 

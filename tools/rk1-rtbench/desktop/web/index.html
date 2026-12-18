@@ -78,7 +78,7 @@
             <label class="field">压力预热（秒）<input id="warmup" type="number" min="0" max="600" value="2"></label>
             <label class="field">内存缓冲（MiB）<input id="memory" type="number" min="1" max="2048" value="8"></label>
             <label class="field">测量线程优先级<input id="priority" type="number" min="1" max="99" value="80"></label>
-            <label class="field">ksoftirqd 优先级<input id="soft-priority" type="number" min="0" max="99" value="80"></label>
+            <label class="field">定时器软中断线程优先级<input id="soft-priority" type="number" min="0" max="99" value="80"></label>
             <label class="field span2">标签（报告标题）<input id="label" maxlength="120" placeholder="例如：RK1 #03 · 无散热片 · 室温 25 °C"></label>
           </div>
           <p class="muted small adv-note">核的写法：<b>all</b> 为全部在线核，包括用 isolcpus= 隔离的核；<b>auto</b> 为未隔离的核（板上没有隔离核时就是全部核）；也可写编号，如 1-3,5。

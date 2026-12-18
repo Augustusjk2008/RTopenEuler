@@ -1,0 +1,18 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+@@ -11,7 +11,14 @@
+  */
+ &chosen {
+ 	stdout-path = "serial2:1500000n8";
+-	bootargs = "console=ttyS2,1500000n8 rw root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait";
++	/*
++	 * No initrd: the kernel mounts the root file system read-only, then systemd
++	 * checks it (systemd-fsck-root) and remounts it read-write as /etc/fstab says.
++	 * The performance governor applies as soon as cpufreq starts, not only when
++	 * rk1-cpufreq.service runs late in boot. The operating points are RK3588J
++	 * normal mode, so the frequencies are the ones that service sets anyway.
++	 */
++	bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance";
+ };
+ 
+ &fiq_debugger {

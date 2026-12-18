@@ -6,9 +6,10 @@
 //
 // Timer paths (backends):
 //   hard     kernel hrtimer callback in hard interrupt context (rk1_rtbench.ko)
-//   soft     kernel soft hrtimer; its softirq thread (ksoftirqd) is raised to SCHED_FIFO
+//   soft     kernel soft hrtimer; the thread that runs timer softirqs is raised to SCHED_FIFO:
+//            ktimers/N on kernels with the PREEMPT_RT timer thread, ksoftirqd/N otherwise
 //   rt       user real-time thread (SCHED_FIFO) woken by clock_nanosleep(TIMER_ABSTIME)
-//   timerfd  user real-time thread woken by timerfd; ksoftirqd raised as for soft
+//   timerfd  user real-time thread woken by timerfd; the timer softirq thread raised as for soft
 // Every sample is tagged with the idle state its CPU left to serve the deadline:
 // busy, shallow (WFI) or deep (power-down), using the module's idle-tracking page.
 #include <algorithm>
@@ -51,7 +52,7 @@
 #include <vector>
 #include "rtbench_abi.h"
 
-#define TOOL_VERSION "1.3.0"
+#define TOOL_VERSION "1.4.0"
 static const char *DEVICE = "/dev/rk1-rtbench";
 
 using u64 = uint64_t;
@@ -482,15 +483,25 @@ static void prefault_stack() {
     memset((char *)buf, 0, sizeof buf);
 }
 
+// Per-CPU thread that runs the timer softirqs (soft hrtimers, timer_list, timerfd, POSIX timers):
+// "ktimers" on PREEMPT_RT kernels with the timer thread (RK1 from 20261218-1635), else "ksoftirqd".
+static std::string timer_thread_name() {
+    for (auto &d : list_dir("/proc")) {
+        if (d.find_first_not_of("0123456789") != std::string::npos) continue;
+        if (read_file("/proc/" + d + "/comm").rfind("ktimers/", 0) == 0) return "ktimers";
+    }
+    return "ksoftirqd";
+}
 struct KsoftBoost { int pid, cpu, policy, prio; };
-static std::vector<KsoftBoost> boost_ksoftirqd(const std::vector<int> &cpus, int prio) {
+static std::vector<KsoftBoost> boost_ksoftirqd(const std::vector<int> &cpus, int prio, const std::string &name) {
     std::vector<KsoftBoost> done;
     std::set<int> want(cpus.begin(), cpus.end());
+    std::string prefix = name + "/";
     for (auto &d : list_dir("/proc")) {
         if (d.find_first_not_of("0123456789") != std::string::npos) continue;
         std::string comm = read_file("/proc/" + d + "/comm");
-        if (comm.rfind("ksoftirqd/", 0) != 0) continue;
-        int cpu = atoi(comm.c_str() + 10), pid = atoi(d.c_str());
+        if (comm.rfind(prefix, 0) != 0) continue;
+        int cpu = atoi(comm.c_str() + prefix.size()), pid = atoi(d.c_str());
         if (!want.count(cpu)) continue;
         struct sched_param sp{};
         int pol = sched_getscheduler(pid);
@@ -752,6 +763,17 @@ static std::vector<std::string> cpufreq_policies() {
     return v;
 }
 
+// CPUs on which an idle state is disabled (/sys/.../cpuN/cpuidle/stateK/disable), e.g. by rk1-cpuidle.
+static std::vector<int> idle_disabled_cpus(const std::vector<int> &online, int index) {
+    std::vector<int> v;
+    for (int c : online) {
+        u64 dis = 0;
+        if (read_u64("/sys/devices/system/cpu/cpu" + std::to_string(c) + "/cpuidle/state" + std::to_string(index) + "/disable", dis) && dis)
+            v.push_back(c);
+    }
+    return v;
+}
+
 // ---------------------------------------------------------------- environment report
 static std::string environment_json() {
     struct utsname u{};
@@ -774,6 +796,7 @@ static std::string environment_json() {
       << ",\"nohz_full\":" << q(read_file("/sys/devices/system/cpu/nohz_full"))
       << ",\"affinity\":" << arr(affinity_cpus())
       << ",\"irq_default_affinity\":" << q(read_file("/proc/irq/default_smp_affinity"))
+      << ",\"timer_thread\":" << q(timer_thread_name())
       << ",\"online\":" << arr(online) << ",\"cpus\":[";
     for (size_t i = 0; i < cpus.size(); i++)
         o << (i ? "," : "") << "{\"cpu\":" << cpus[i].cpu << ",\"part\":" << q(cpus[i].part) << ",\"group\":" << q(cpus[i].group) << "}";
@@ -791,6 +814,7 @@ static std::string environment_json() {
         auto &s = it.states[i];
         o << (i ? "," : "") << "{\"index\":" << s.index << ",\"name\":" << q(s.name) << ",\"desc\":" << q(s.desc)
           << ",\"latency_us\":" << s.latency_us << ",\"residency_us\":" << s.residency_us << ",\"disabled\":" << (s.disabled ? "true" : "false")
+          << ",\"disabled_cpus\":" << arr(idle_disabled_cpus(online, s.index))
           << ",\"class\":" << q(it.active() ? (s.latency_us >= it.deep_latency_us ? "deep" : "shallow") : "shallow") << "}";
     }
     o << "]},\"devfreq\":[";
@@ -890,6 +914,7 @@ struct CaseResult {
     std::vector<std::string> telemetry;
     std::vector<KsoftBoost> boosted;
     size_t boosted_count = 0;
+    std::string timer_thread;
     u64 warm_ticks = 0;
     bool deep_blocked = false;
     u64 start_ns = 0, measure_start = 0, measure_end = 0;
@@ -1075,9 +1100,11 @@ struct Runner {
             else emit_log("warn", "cannot block deep idle: /dev/cpu_dma_latency unavailable");
         }
         if ((cs.backend == "soft" || cs.backend == "timerfd") && plan.soft_priority > 0) {
-            res.boosted = boost_ksoftirqd(cpus, plan.soft_priority);
+            res.timer_thread = timer_thread_name();
+            res.boosted = boost_ksoftirqd(cpus, plan.soft_priority, res.timer_thread);
             res.boosted_count = res.boosted.size();
-            if (res.boosted.size() != cpus.size()) emit_log("warn", "raised %zu of %zu ksoftirqd threads to FIFO %d", res.boosted.size(), cpus.size(), plan.soft_priority);
+            if (res.boosted.size() != cpus.size())
+                emit_log("warn", "raised %zu of %zu %s threads to FIFO %d", res.boosted.size(), cpus.size(), res.timer_thread.c_str(), plan.soft_priority);
         }
         // Load warm-up
         u64 warm_end = mono_ns() + plan.warmup_s * NS;
@@ -1270,7 +1297,8 @@ struct Runner {
           << ",\"period_us\":" << cs.period_us << ",\"repeat\":" << cs.repeat << ",\"seconds\":" << plan.seconds
           << ",\"warmup_ticks\":" << res.warm_ticks << ",\"warmup_ms\":" << plan.warmup_ms << ",\"status\":" << q(res.status) << ",\"error\":" << q(res.error)
           << ",\"priority\":" << plan.priority << ",\"soft_priority\":" << ((cs.backend == "soft" || cs.backend == "timerfd") ? plan.soft_priority : 0)
-          << ",\"ksoftirqd_boosted\":" << res.boosted_count << ",\"deep_idle_blocked\":" << (res.deep_blocked ? "true" : "false")
+          << ",\"ksoftirqd_boosted\":" << res.boosted_count << ",\"timer_thread\":" << q(res.timer_thread)
+          << ",\"deep_idle_blocked\":" << (res.deep_blocked ? "true" : "false")
           << ",\"budget_us\":" << plan.budget_us << ",\"start_mono_ns\":" << res.start_ns << ",\"measure_start_ns\":" << res.measure_start
           << ",\"measure_end_ns\":" << res.measure_end << ",\"cpus\":" << arr(plan.cpus) << ",\"load_cpus\":" << arr(plan.load_cpus)
           << ",\"loads\":{";

@@ -1,0 +1,552 @@
+{
+ "plan": "--scenarios idle,mixed --backends soft,timerfd,rt --periods-us 1000 --seconds 20 --warmup-s 2 --io-dir /root/io",
+ "machine": "QEMU virt, 4 x Cortex-A72 (TCG), 2 GiB",
+ "kernels": {
+  "new": {
+   "kernel_image": "tmp/rk1-20261218-1635/kernel-out/arch/arm64/boot/Image",
+   "runs": {
+    "0": {
+     "runner_exit": 0,
+     "cases": [
+      {
+       "type": "case_end",
+       "index": 1,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/001-idle-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79956,
+         "p99_us": 497,
+         "p999_us": 722,
+         "nd_p99_us": 497,
+         "nd_p999_us": 722,
+         "max_us": 6943.3,
+         "max_nodeep_us": 6943.3,
+         "deep": 0,
+         "skipped": 44
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 2,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/002-idle-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79914,
+         "p99_us": 584,
+         "p999_us": 1010,
+         "nd_p99_us": 584,
+         "nd_p999_us": 1010,
+         "max_us": 2927.2,
+         "max_nodeep_us": 2927.2,
+         "deep": 0,
+         "skipped": 86
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 3,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/003-idle-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79960,
+         "p99_us": 375,
+         "p999_us": 623,
+         "nd_p99_us": 375,
+         "nd_p999_us": 623,
+         "max_us": 3616,
+         "max_nodeep_us": 3616,
+         "deep": 0,
+         "skipped": 40
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 4,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/004-mixed-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79819,
+         "p99_us": 527,
+         "p999_us": 1223,
+         "nd_p99_us": 527,
+         "nd_p999_us": 1223,
+         "max_us": 5777,
+         "max_nodeep_us": 5777,
+         "deep": 0,
+         "skipped": 181
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 5,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/005-mixed-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 78799,
+         "p99_us": 937,
+         "p999_us": 3506,
+         "nd_p99_us": 937,
+         "nd_p999_us": 3506,
+         "max_us": 8976.2,
+         "max_nodeep_us": 8976.2,
+         "deep": 0,
+         "skipped": 1201
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 6,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/006-mixed-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79039,
+         "p99_us": 798,
+         "p999_us": 2943,
+         "nd_p99_us": 798,
+         "nd_p999_us": 2943,
+         "max_us": 7886.6,
+         "max_nodeep_us": 7886.6,
+         "deep": 0,
+         "skipped": 961
+        }
+       }
+      }
+     ]
+    },
+    "80": {
+     "runner_exit": 0,
+     "cases": [
+      {
+       "type": "case_end",
+       "index": 1,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/001-idle-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79993,
+         "p99_us": 402,
+         "p999_us": 547,
+         "nd_p99_us": 402,
+         "nd_p999_us": 547,
+         "max_us": 1612.3,
+         "max_nodeep_us": 1612.3,
+         "deep": 0,
+         "skipped": 7
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 2,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/002-idle-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79923,
+         "p99_us": 497,
+         "p999_us": 837,
+         "nd_p99_us": 497,
+         "nd_p999_us": 837,
+         "max_us": 4782.8,
+         "max_nodeep_us": 4782.8,
+         "deep": 0,
+         "skipped": 77
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 3,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/003-idle-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79996,
+         "p99_us": 359,
+         "p999_us": 426,
+         "nd_p99_us": 359,
+         "nd_p999_us": 426,
+         "max_us": 1526.7,
+         "max_nodeep_us": 1526.7,
+         "deep": 0,
+         "skipped": 4
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 4,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/004-mixed-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79287,
+         "p99_us": 624,
+         "p999_us": 2921,
+         "nd_p99_us": 624,
+         "nd_p999_us": 2921,
+         "max_us": 6194.7,
+         "max_nodeep_us": 6194.7,
+         "deep": 0,
+         "skipped": 713
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 5,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/005-mixed-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 78822,
+         "p99_us": 961,
+         "p999_us": 3232,
+         "nd_p99_us": 961,
+         "nd_p999_us": 3232,
+         "max_us": 8740.1,
+         "max_nodeep_us": 8740.1,
+         "deep": 0,
+         "skipped": 1178
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 6,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/006-mixed-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 78332,
+         "p99_us": 1359,
+         "p999_us": 3247,
+         "nd_p99_us": 1359,
+         "nd_p999_us": 3247,
+         "max_us": 6737.5,
+         "max_nodeep_us": 6737.5,
+         "deep": 0,
+         "skipped": 1668
+        }
+       }
+      }
+     ]
+    }
+   },
+   "uname_v": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+   "timer_threads": [
+    "ksoftirqd/0      TS      -",
+    "ktimers/0        FF      1"
+   ],
+   "kernel_faults": []
+  },
+  "old": {
+   "kernel_image": "tmp/rk1-20261218-1147/kernel-out/arch/arm64/boot/Image",
+   "runs": {
+    "0": {
+     "runner_exit": 0,
+     "cases": [
+      {
+       "type": "case_end",
+       "index": 1,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/001-idle-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79900,
+         "p99_us": 443,
+         "p999_us": 662,
+         "nd_p99_us": 443,
+         "nd_p999_us": 662,
+         "max_us": 14449,
+         "max_nodeep_us": 14449,
+         "deep": 0,
+         "skipped": 100
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 2,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/002-idle-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79878,
+         "p99_us": 583,
+         "p999_us": 1179,
+         "nd_p99_us": 583,
+         "nd_p999_us": 1179,
+         "max_us": 3657.9,
+         "max_nodeep_us": 3657.9,
+         "deep": 0,
+         "skipped": 122
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 3,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/003-idle-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79975,
+         "p99_us": 394,
+         "p999_us": 562,
+         "nd_p99_us": 394,
+         "nd_p999_us": 562,
+         "max_us": 2491.4,
+         "max_nodeep_us": 2491.4,
+         "deep": 0,
+         "skipped": 25
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 4,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/004-mixed-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 76860,
+         "p99_us": 660,
+         "p999_us": 12287,
+         "nd_p99_us": 660,
+         "nd_p999_us": 12287,
+         "max_us": 26497.1,
+         "max_nodeep_us": 26497.1,
+         "deep": 0,
+         "skipped": 3140
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 5,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/005-mixed-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 55070,
+         "p99_us": 11263,
+         "p999_us": 12287,
+         "nd_p99_us": 11263,
+         "nd_p999_us": 12287,
+         "max_us": 40680.1,
+         "max_nodeep_us": 40680.1,
+         "deep": 0,
+         "skipped": 24927
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 6,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/006-mixed-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79016,
+         "p99_us": 711,
+         "p999_us": 2993,
+         "nd_p99_us": 711,
+         "nd_p999_us": 2993,
+         "max_us": 6391,
+         "max_nodeep_us": 6391,
+         "deep": 0,
+         "skipped": 984
+        }
+       }
+      }
+     ]
+    },
+    "80": {
+     "runner_exit": 0,
+     "cases": [
+      {
+       "type": "case_end",
+       "index": 1,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/001-idle-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79986,
+         "p99_us": 396,
+         "p999_us": 537,
+         "nd_p99_us": 396,
+         "nd_p999_us": 537,
+         "max_us": 2562.5,
+         "max_nodeep_us": 2562.5,
+         "deep": 0,
+         "skipped": 14
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 2,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/002-idle-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79913,
+         "p99_us": 497,
+         "p999_us": 824,
+         "nd_p99_us": 497,
+         "nd_p999_us": 824,
+         "max_us": 4639,
+         "max_nodeep_us": 4639,
+         "deep": 0,
+         "skipped": 87
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 3,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/003-idle-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 79992,
+         "p99_us": 368,
+         "p999_us": 463,
+         "nd_p99_us": 368,
+         "nd_p999_us": 463,
+         "max_us": 2753.8,
+         "max_nodeep_us": 2753.8,
+         "deep": 0,
+         "skipped": 8
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 4,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/004-mixed-soft-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 76369,
+         "p99_us": 876,
+         "p999_us": 12287,
+         "nd_p99_us": 876,
+         "nd_p999_us": 12287,
+         "max_us": 20959.2,
+         "max_nodeep_us": 20959.2,
+         "deep": 0,
+         "skipped": 3631
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 5,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/005-mixed-timerfd-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 54181,
+         "p99_us": 11263,
+         "p999_us": 12799,
+         "nd_p99_us": 11263,
+         "nd_p999_us": 12799,
+         "max_us": 21863,
+         "max_nodeep_us": 21863,
+         "deep": 0,
+         "skipped": 25816
+        }
+       }
+      },
+      {
+       "type": "case_end",
+       "index": 6,
+       "total": 6,
+       "status": "complete",
+       "error": "",
+       "file": "cases/006-mixed-rt-1000us-r1.json",
+       "groups": {
+        "A72": {
+         "samples": 78528,
+         "p99_us": 1196,
+         "p999_us": 3561,
+         "nd_p99_us": 1196,
+         "nd_p999_us": 3561,
+         "max_us": 7289.5,
+         "max_nodeep_us": 7289.5,
+         "deep": 0,
+         "skipped": 1472
+        }
+       }
+      }
+     ]
+    }
+   },
+   "uname_v": "#1 SMP PREEMPT_RT 2026-12-08 08:02:00 UTC",
+   "timer_threads": [
+    "ksoftirqd/0      TS      -"
+   ],
+   "kernel_faults": []
+  }
+ },
+ "errors": {}
+}
