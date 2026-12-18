@@ -1,0 +1,17 @@
+--- a/kernel/sched/topology.c
++++ b/kernel/sched/topology.c
+@@ -506,7 +506,13 @@
+ #ifdef HAVE_RT_PUSH_IPI
+ 	rd->rto_cpu = -1;
+ 	raw_spin_lock_init(&rd->rto_lock);
+-	init_irq_work(&rd->rto_push_work, rto_push_irq_work_func);
++	/*
++	 * PREEMPT_RT runs irq_work that is not marked HARD in the irq_work
++	 * thread with interrupts enabled; the push logic must run in hardirq
++	 * context (double_lock_balance() BUGs otherwise). As in 5.10-rt17 and
++	 * the later openEuler rt62 patch.
++	 */
++	rd->rto_push_work = IRQ_WORK_INIT_HARD(rto_push_irq_work_func);
+ #endif
+ 
+ 	init_dl_bw(&rd->dl_bw);

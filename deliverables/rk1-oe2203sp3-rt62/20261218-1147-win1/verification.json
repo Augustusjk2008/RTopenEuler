@@ -1,0 +1,56 @@
+{
+  "build": "20261218-1147-win1",
+  "source_linux_release": "20261218-1147",
+  "source_linux_image_sha256": "f30bbfead9d2b0f63972d2efa2a02cb058d3aee8c6083901a19ecf5eb4458e9b",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 105949622,
+    "sha256": "65ea2aaccc825a8f3eb066a515d59c276955cd42490f7d868cc36500d5cca153"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "44e7204e8dfefdf5732c8a8f183decd9faff228032c85ac29e56c3562ce9b689",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261208-2102-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt positions and names (so /data stays where it was)": true,
+    "U-Boot FIT components (ATF, OP-TEE, U-Boot, its FDT)": true,
+    "U-Boot boot command": true,
+    "rootfs.img": true,
+    "Image": true,
+    "changed": [
+      "boot.img: initrd.img removed; extlinux.conf without the initrd line, append with ro and cpufreq.default_governor=performance; rk3588-evb7-openEuler.dtb (/chosen bootargs, the same string)",
+      "parameter.txt: partition GUIDs derived from the build id",
+      "README-Windows.txt: batch, boot without an initrd, change log"
+    ]
+  },
+  "physical_board": {
+    "20261218-1147-win1": "pending"
+  },
+  "qemu": "pass: qemu-userspace, qemu-rt-push, qemu-data-partition, qemu-debug-port, qemu-root-fsck (../20261218-1147/validation/qemu/; no initrd, root read-only, then checked and remounted read-write)"
+}

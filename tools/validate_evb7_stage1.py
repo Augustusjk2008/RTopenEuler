@@ -176,7 +176,16 @@ def check_boot(boot_dir):
             current[key] = words[1:]
     require(entries and (default is None or default in entries), "missing extlinux boot label")
     selected = entries[default or next(iter(entries))]
-    for key, filename in (("kernel", "Image"), ("initrd", "initrd.img"), ("fdt", DTB.name)):
+    files = (("kernel", "Image"), ("fdt", DTB.name))
+    if "initrd" in selected:
+        files += (("initrd", "initrd.img"),)
+    else:
+        # Without an initrd the kernel mounts the root file system itself, read-only, so that
+        # systemd-fsck-root checks it before systemd-remount-fs makes it writable.
+        require(not (boot_dir / "initrd.img").exists(), "initrd.img is staged but not booted")
+        append = selected.get("append") or []
+        require(append.count("ro") == 1 and "rw" not in append, "no initrd: the kernel must mount root read-only")
+    for key, filename in files:
         require(selected.get(key) == ["/" + filename] and (boot_dir / filename).stat().st_size > 0, f"bad {key} entry")
     require((boot_dir / DTB.name).read_bytes() == DTB.read_bytes(), "staged DTB is stale")
     require(selected.get("append") == prop("/chosen", "bootargs").split(), "extlinux differs from compiled /chosen")
