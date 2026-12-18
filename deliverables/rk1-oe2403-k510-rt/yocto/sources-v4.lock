@@ -1,0 +1,15 @@
+# RK1 V4 additions to yocto/sources.lock. Keep the V3 layer and kernel revisions.
+# Source records use the same revision and repository fields as sources.lock.
+source rk1-rtbench 309e43a8c348340830511716fd5a871ca3e95337 https://github.com/Augustusjk2008/RTopenEuler.git
+source libsocketcan 077def398ad303043d73339112968e5112d8d7c8 https://git.pengutronix.de/git/tools/libsocketcan.git
+tree libsocketcan 6b82432a779caa30e030680259bc4182de3ff42c
+# sha256 <flat filename> <digest> <source URL or path in rk1-rtbench>
+# The first six files were staged under ${TOPDIR}/v4-sources/ in the V4 build.
+sha256 can-utils-2021.08.0.tar.gz c9b8f29515ad34af7f78450ec55c983abc5393e86b1f128a92ac0dfd141baaf7 https://codeload.github.com/linux-can/can-utils/tar.gz/refs/tags/v2021.08.0
+sha256 i2c-tools-4.3.tar.xz 1f899e43603184fac32f34d72498fc737952dbc9c97a8dd9467fadfdf4600cf9 https://www.kernel.org/pub/software/utils/i2c-tools/i2c-tools-4.3.tar.xz
+sha256 rtbench.cpp 55d6f550d2c3ef441e045a425fd0726d8a6646180cadd7382e7592aaff27046a tools/rk1-rtbench/board/rtbench.cpp
+sha256 rtbench_abi.h b3b5d65a555f4d2a4577491595ea8c2b962b8bf1e6f56ea43acf164b07592c29 tools/rk1-rtbench/board/rtbench_abi.h
+sha256 rk1_rtbench.c fdb464622c4107965189bb6e598267ec95d1ea0d6615227f21f3dbc05737a388 tools/rk1-rtbench/board/kmod/rk1_rtbench.c
+sha256 Makefile 392ea885b2e5b3b6d1cb670b8f10e543d2337cd1e2dbb52d05ac9112ba09157a tools/rk1-rtbench/board/kmod/Makefile
+# Fetched by meta-oe. spidev-test uses the kernel source locked in sources.lock.
+sha256 libgpiod-1.6.3.tar.xz 841be9d788f00bab08ef22c4be5c39866f0e46cb100a3ae49ed816ac9c5dddc7 https://www.kernel.org/pub/software/libs/libgpiod/libgpiod-1.6.3.tar.xz
