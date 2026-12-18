@@ -427,6 +427,94 @@ class DdrAndKernelConfig(unittest.TestCase):
         self.assertEqual(analysis.cpu_list_text([]), "")
 
 
+class NetworkLinks(unittest.TestCase):
+    """Link records of runner 1.5.0: down time inside each measurement window and the finding."""
+
+    S = 1_000_000_000
+
+    def run_with_links(self, root, links_for):
+        run = fake_run.main(Path(root) / "run", seconds=4, scenarios=["idle", "cpu", "mixed"], backends=["rt"])
+        for f in sorted((run / "cases").glob("*.json")):
+            c = json.loads(f.read_text())
+            base = 100 * self.S * c["index"]
+            c.update(start_mono_ns=base + 2 * self.S, measure_start_ns=base + 3 * self.S, measure_end_ns=base + 7 * self.S)
+            ifs = links_for(c["scenario"], base)
+            if ifs is not None:
+                c["links"] = dict(monitored=True, overrun=False, from_ns=base, to_ns=base + 8 * self.S, interfaces=ifs)
+            f.write_text(json.dumps(c))
+        return run
+
+    @staticmethod
+    def port(name, at_start, events=(), physical=True, control=False):
+        return dict(name=name, physical=physical, control=control, at_start=[at_start, "" if at_start == "up" else "carrier"],
+                    events=[list(e) for e in events])
+
+    def test_down_time_inside_the_window(self):
+        d = analysis._down_in
+        S = self.S
+        self.assertEqual(d(["up", ""], [], 10 * S, 20 * S), (0.0, 0))
+        self.assertEqual(d(["up", ""], [(12 * S, "down", "carrier"), (14.5 * S, "up", "")], 10 * S, 20 * S), (2.5, 2))
+        # down before the window and up inside it; a change after the window does not count
+        self.assertEqual(d(["up", ""], [(8 * S, "down", "carrier"), (11 * S, "up", ""), (25 * S, "down", "admin")], 10 * S, 20 * S), (1.0, 1))
+        # down for the whole window
+        self.assertEqual(d(["down", "carrier"], [], 10 * S, 20 * S), (10.0, 0))
+
+    def test_flap_during_a_measurement_is_flagged(self):
+        def links(sc, base):
+            eth1 = self.port("eth1", "up", [(base + 4 * self.S, "down", "carrier"), (base + 6.5 * self.S, "up", "")] if sc == "cpu" else (),
+                             control=True)
+            eth0 = self.port("eth0", "down")       # no cable for the whole run: not a finding
+            veth = self.port("docker0", "up", [(base + 4 * self.S, "down", "admin")], physical=False)
+            # eth2 changes only during the warm-up of the mixed case
+            eth2 = self.port("eth2", "up", [(base + 2.5 * self.S, "down", "carrier"), (base + 2.8 * self.S, "up", "")] if sc == "mixed" else ())
+            return [eth0, eth1, eth2, veth]
+        with tempfile.TemporaryDirectory() as tmp:
+            data = analyze(self.run_with_links(tmp, links))
+        lk = data["links"]
+        ports = {i["name"]: i for i in lk["interfaces"]}
+        self.assertTrue(ports["eth1"]["control"] and ports["eth1"]["ever_up"])
+        self.assertFalse(ports["eth0"]["ever_up"])
+        cpu = next(c for c in data["cases"] if c["scenario"] == "cpu")
+        self.assertEqual(cpu["link_down"], {"eth1": 2.5})
+        mixed = next(c for c in data["cases"] if c["scenario"] == "mixed")
+        self.assertEqual(mixed["link_down"], {})
+        rows = {r["name"]: r for r in lk["cases"][str(cpu["index"])]}
+        self.assertEqual(rows["eth1"]["events"], [[1.0, "down", "carrier"], [3.5, "up", ""]])
+        f = [x for x in data["findings"] if x["title"] == "测试期间网口断开"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["level"], "warn")
+        self.assertIn("eth1（电脑经此网口连接板子）在 1 个工况的测量期间断开", f[0]["text"])
+        self.assertIn("2.5 秒", f[0]["text"])
+        self.assertIn("SSH 流量同样中断", f[0]["text"])
+        for name in ("eth0", "docker0", "eth2"):
+            self.assertNotIn(name, f[0]["text"])
+        with tempfile.TemporaryDirectory() as tmp2:
+            page = build_report(data, Path(tmp2) / "report.html").read_text(encoding="utf-8")
+        self.assertIn("测试期间网口断开", page)
+
+    def test_stable_links(self):
+        def links(sc, base):
+            eth2 = self.port("eth2", "up", [(base + 2.5 * self.S, "down", "carrier"), (base + 2.8 * self.S, "up", "")] if sc == "mixed" else ())
+            return [self.port("eth1", "up", control=True), self.port("eth0", "down"), eth2]
+        with tempfile.TemporaryDirectory() as tmp:
+            data = analyze(self.run_with_links(tmp, links))
+        f = [x for x in data["findings"] if x["title"] == "网口链路"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["level"], "good")
+        self.assertIn("eth1、eth2 的链路一直保持连接", f[0]["text"])
+        self.assertIn("eth2 只在工况之间", f[0]["text"])
+        self.assertFalse(any(x["title"] == "测试期间网口断开" for x in data["findings"]))
+
+    def test_runs_without_link_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = analyze(self.run_with_links(tmp, lambda sc, base: None))
+        self.assertIsNone(data["links"])
+        self.assertFalse(any(x["title"] in ("网口链路", "测试期间网口断开") for x in data["findings"]))
+        self.assertTrue(all(c["link_down"] == {} for c in data["cases"]))
+        with tempfile.TemporaryDirectory() as tmp2:
+            build_report(data, Path(tmp2) / "report.html")
+
+
 class DesktopJob(unittest.TestCase):
     """Plan validation and kernel config reading (needs paramiko, as the desktop does)."""
 
@@ -513,6 +601,22 @@ class DesktopJob(unittest.TestCase):
             return j._follow(), chans
         finally:
             job.time = real
+
+    def test_link_events_reach_the_page_and_the_log(self):
+        job = self.job
+        j = job.Job.__new__(job.Job)
+        j.bus, j.log_file, j.id = job.EventBus(), None, "t"
+        j._board_event(dict(type="link", t=12.5, ifname="eth1", state="down", why="carrier", physical=True, control=True))
+        j._board_event(dict(type="link", t=13.0, ifname="docker0", state="down", why="admin", physical=False, control=False))
+        j._board_event(dict(type="link", t=15.0, ifname="eth1", state="up", why="", physical=True, control=True))
+        types_ = [e["type"] for e in j.bus.events]
+        self.assertEqual(types_.count("board_link"), 3)
+        logs = [e for e in j.bus.events if e["type"] == "log"]
+        self.assertEqual(len(logs), 2)
+        self.assertEqual(logs[0]["level"], "warn")
+        self.assertIn("板上网口 eth1 链路断开：对端无链路", logs[0]["msg"])
+        self.assertIn("电脑经此网口连接板子", logs[0]["msg"])
+        self.assertIn("链路恢复", logs[1]["msg"])
 
     def test_follow_reads_the_last_events_after_the_runner_exits(self):
         import socket

@@ -2,6 +2,11 @@
 """End-to-end: RK1 image in QEMU + the desktop server, driven over HTTP exactly as the web page does.
 
 usage: e2e_qemu.py OUT_DIR   (needs the venv with paramiko; takes ~6 minutes under emulation)
+
+During the first run the QEMU monitor takes a card's link down for a few seconds inside a
+measurement, as a cable fault would: eth0 during "CPU 计算 · 实时线程" and eth1, the debug port
+that carries the SSH connection, during "eMMC 读写 · 实时线程". The runner must record both
+(1.5.0) and the report must name the affected cases.
 """
 import json
 import re
@@ -98,8 +103,26 @@ def main():
                             return
         th = threading.Thread(target=follow, daemon=True)
         th.start()
+        # Link faults: (scenario, backend) -> QEMU netdev. The measurement starts about 3.5 s after
+        # case_start (load warm-up 1 s, probe lead 1.4 s, probe warm-up 1 s) and lasts 4 s.
+        faults = {("cpu", "rt"): "other", ("disk", "rt"): "dbg"}
+        pulled = []
+
+        def pull(netdev):
+            time.sleep(4.0)
+            vm.set_link(netdev, False)
+            pulled.append((netdev, "off", time.time()))
+            time.sleep(2.0)
+            vm.set_link(netdev, True)
+            pulled.append((netdev, "on", time.time()))
+        started_faults = set()
         shot_taken = False
-        while not done.wait(5):
+        while not done.wait(0.5):
+            for e in list(events):
+                key = (e.get("scenario"), e.get("backend"))
+                if e["type"] == "board_case_start" and key in faults and key not in started_faults:
+                    started_faults.add(key)
+                    threading.Thread(target=pull, args=(faults[key],), daemon=True).start()
             if not shot_taken and sum(1 for e in events if e["type"] == "board_case_end") >= 3:
                 shot(base, str(out / "app-running.png"), live=True)
                 shot_taken = True
@@ -117,9 +140,24 @@ def main():
                       cases_ended=sum(1 for e in events if e["type"] == "board_case_end"),
                       ticks=sum(1 for e in events if e["type"] == "board_tick"),
                       failed_cases=[(e["index"], e["error"]) for e in events if e["type"] == "board_case_end" and e["status"] != "complete"])
+        links = [e for e in events if e["type"] == "board_link"]
+        result["link_events"] = [(e["ifname"], e["state"], e.get("why"), e.get("control")) for e in links]
+        result["links_pulled"] = [(n, st) for n, st, _ in pulled]
         if rep:
             html = http(base + rep[0]["url"].lstrip("/")).decode()
             result["report_bytes"] = len(html)
+            m = re.search(r'<script[^>]*id="rtb-data"[^>]*>(.*?)</script>', html, re.S)
+            data = json.loads(m.group(1)) if m else {}
+            down = {f"{c['scenario']}|{c['backend']}": c.get("link_down") for c in data.get("cases", []) if c.get("link_down")}
+            finding = [f for f in data.get("findings", []) if f["title"] == "测试期间网口断开"]
+            result["report_link_down"] = down
+            result["report_link_finding"] = finding[0]["text"] if finding else None
+            ports = {i["name"]: i for i in (data.get("links") or {}).get("interfaces", [])}
+            result["links_ok"] = bool(
+                set(down) == {"cpu|rt", "disk|rt"} and down["cpu|rt"].get("eth0", 0) > 0 and down["disk|rt"].get("eth1", 0) > 0
+                and ports.get("eth1", {}).get("control") and not ports.get("eth0", {}).get("control")
+                and finding and "eth1（电脑经此网口连接板子）" in finding[0]["text"]
+                and ("eth0", "down", "carrier", False) in result["link_events"] and ("eth1", "down", "carrier", True) in result["link_events"])
             csv = http(base + f"reports/{rep[0]['run']}/summary.csv").decode("utf-8-sig")
             result["csv_rows"] = len(csv.splitlines()) - 1
             z = http(base + f"reports/{rep[0]['run']}/raw.zip")
@@ -169,6 +207,7 @@ def main():
     result["ok"] = bool(result.get("probe_ok") and result.get("bad_password_rejected") and result.get("csrf_rejected")
                         and result.get("state") == "done" and result.get("report") and not result["kernel_faults"]
                         and not result.get("failed_cases") and result.get("streamed") and result.get("stop_ok", True)
+                        and result.get("links_ok")
                         and all(result.get("hostkey", {}).values()))
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
     print(json.dumps(result, ensure_ascii=False, indent=1))

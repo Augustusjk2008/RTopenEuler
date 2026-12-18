@@ -1,0 +1,56 @@
+{
+  "build": "20261218-2036-win1",
+  "source_linux_release": "20261218-2036",
+  "source_linux_image_sha256": "05fb5f75ce6c85d52ec03f61a67d03da7aabd2bfe7bf634a0d62de07d82058c7",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 105955589,
+    "sha256": "e0aef17abe211503ed8260b72492a2214c5a2f4c69332ee62b1671af90ec0930"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "6dfa009e652f4b9fb9dd833054e71f9f0f68b304a2ca4bcccf3349b187c97375",
+    "format": "RKFW containing RKAF and eMMC loader",
+    "chip": "RK3588 (board carries RK3588J)"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261218-1928-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt positions and names (so /data stays where it was)": true,
+    "files in boot.img (Image, DTB, extlinux.conf)": true,
+    "changed": [
+      "rootfs.img: root file system of this batch (debug-port profile matched by the GMAC1 path)",
+      "boot.img: same files; FAT timestamps follow the build id (SOURCE_DATE_EPOCH)",
+      "parameter.txt: partition GUIDs derived from the build id",
+      "README-Windows.txt: batch, debug-port text, change log"
+    ],
+    "U-Boot FIT components (ATF, OP-TEE, U-Boot, its FDT)": true,
+    "U-Boot boot command": true
+  },
+  "physical_board": {
+    "20261218-2036-win1": "pending"
+  },
+  "qemu": "pass: qemu-userspace, qemu-rt-push, qemu-data-partition, qemu-debug-port (two boots), qemu-root-fsck (../20261218-2036/validation/qemu/)"
+}

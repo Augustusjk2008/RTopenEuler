@@ -38,7 +38,9 @@ while (( $# )); do
     [[ -n $uts && -n $release ]]
     stamp=$(sed -n 's/.* \([0-9]\{4\}\)-\([0-9][0-9]\)-\([0-9][0-9]\) \([0-9][0-9]\):\([0-9][0-9]\):[0-9][0-9] .*/\1\2\3-\4\5/p' <<<"$uts")
     [[ -n $stamp ]] || stamp=$(printf %s "$uts" | sha256sum | cut -c1-8)
-    name=rk1_rtbench-$stamp.ko
+    # Kernels built with tuning options (rebuild.sh RK1_TUNING) have "#1+o2+jump-label ..." in uname -v.
+    tuning=$(sed -n 's/^#[0-9]*+\([a-z0-9+-]*\) .*/\1/p' <<<"$uts" | tr + -)
+    name=rk1_rtbench-$stamp${tuning:+-$tuning}.ko
     ! grep -q "^$name	" "$kernels" || { echo "two kernels give the module name $name" >&2; exit 1; }
     rm -rf "$work/kmod" && cp -r "$here/kmod" "$work/kmod"
     make -s -C "$ksrc" O="$kout" M="$work/kmod" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" modules

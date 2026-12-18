@@ -1,0 +1,30 @@
+{
+ "compared_with": "20261218-1928",
+ "kernel": "Image, .config, System.map, Module.symvers, DTB and the 22 modules identical (kernel/compare.tsv)",
+ "same_boot_files": {
+  "Image": true,
+  "rk3588-evb7-openEuler.dtb": true,
+  "extlinux/extlinux.conf": true
+ },
+ "gpt_bounds_identical": true,
+ "partition_guids": "derived from the build id, so they differ",
+ "rootfs": {
+  "rebuilt": "verify, userspace and finalize phases of this batch",
+  "compared_with": "tmp/rk1-20261218-1635/rootfs/rootfs.img (the root file system of 20261218-1635 and 20261218-1928)",
+  "method": "both images dumped with debugfs rdump as root in the builder container, then configs/rk1/compare-rootfs.py",
+  "paths_compared": 13263,
+  "payload_uid_gid_mode_match": 13256,
+  "differences": [
+   "etc/NetworkManager/system-connections/debug-eth1.nmconnection",
+   "etc/pki/ca-trust/extracted/java/cacerts",
+   "var/lib/dnf/history.sqlite",
+   "var/lib/dnf/history.sqlite-shm",
+   "var/lib/dnf/history.sqlite-wal",
+   "var/lib/rpm/Index.db",
+   "var/lib/rpm/Packages.db"
+  ],
+  "critical_differences": [],
+  "expected": "only the debug-port profile; the others are the package database, dnf history and the Java CA store, which differ on every rebuild (same list as 20261218-1635 against 20261208-2102)"
+ },
+ "modules_record_identical": true
+}
