@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+Guidance for coding agents working in this repository. `AGENTS.md` must stay byte-identical to `CLAUDE.md`: edit both together.
+
+## Project
+
+RK1 is a Rockchip **RK3588J** board. This repository builds and documents a real-time Linux for it: openEuler 22.03 LTS SP3 user space with a Linux 5.10 PREEMPT_RT kernel (openEuler rt62, ported onto the openEuler Rockchip BSP kernel), plus flashing packages, Windows and Linux cross-development kits, the MB_DDF communication library and the RTBench real-time test suite.
+
+Current release: **irtos-1.1** (image `20261208-2102`; notes in `deliverables/irtos-1.1/RELEASE-NOTES.md`). The GitHub repository `Augustusjk2008/RTopenEuler` is private.
+
+The user writes in English; all project documents are in Chinese and open with **文档目的 / 适用读者 / 主要内容**. No 所属部门 line. Release notes describe only the release itself: no comparisons with earlier versions, no limitations or unfinished lists.
+
+## Layout
+
+Tracked:
+- `deliverables/rk1-oe2203sp3-rt62/<BUILD_ID>/` (`YYYYMMDD-HHMM`, NZ time): `kernel/` (patches, `rt.fragment`, `rebuild.sh`, config, DTB records), `rootfs/` (package locks, can-utils source), `sbc-rk1.patch`, `validation/`, README. Suffixed folders are add-ons for that build: `-win1` (RKDevTool package), `-rtbenchN`, `-mbddfN`, `-sdkN`.
+- `deliverables/irtos-1.0/`: frozen rebuild baseline (`build/rebuild-all.sh`, Chinese build manual). `deliverables/irtos-1.1/`: release notes and `SHA256SUMS` only.
+- `deliverables/rk1-oe2203-k510-windows/`: Windows sysroot package and app template.
+- `tools/`: builders (`build_rk1_*.py`), validators (`validate_*.py`, `evb7_excel_matrix.py`), `rk1-rtbench/`, and the Windows package sources `rk1-app-template/`, `rk1-sysroot-pkg/` (stored without BOM; the builder adds it).
+- `board-input/` (vendor EVB7 device trees, factory loader, interface workbooks), `docs/`, `rt-patches/`.
+
+Local only (git-ignored):
+- `openEuler-RK3588-kernel/`: BSP kernel, branch `openEuler-22.03-LTS-RK3588`, base `2d3fca5f358ac25dcb6a951d551e0d7625ae76f8`.
+- `openeuler-sbc-sig/`: SBC build scripts at `521f1ae` plus `sbc-rk1.patch`; cross compiler in `scripts/build/`.
+- `tmp/` (work trees `tmp/rk1-<BUILD_ID>/` and scratch), `inputs/`.
+
+The working copy also holds unrelated files. Never add anything outside this layout to git.
+
+## Building a batch
+
+From the repository root with `RK1_WORK=$PWD/tmp/rk1-$ID`, `RK1_DELIVERY=$PWD/deliverables/rk1-oe2203sp3-rt62/$ID`, `TZ=UTC`, `CROSS_COMPILE=$PWD/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-`. Reference for every step: `deliverables/irtos-1.0/build/rebuild-all.sh`.
+
+1. **Kernel.** `JOBS=12 bash $RK1_DELIVERY/kernel/rebuild.sh $RK1_WORK/kernel-build`; link `$RK1_WORK/kernel-{src,out,modules}` to `kernel-build/{src,out,modules}`; run `tools/validate_evb7_stage1.py` (DTB against the interface workbook).
+2. **Rootfs.** `openeuler-sbc-sig/scripts/configs/rk1/build-can-utils.sh`, then `RK1_PHASE=<phase> bash openeuler-sbc-sig/scripts/build_rootfs.sh --spec rk1-light` for verify, userspace, finalize (Docker). The `initrd` phase is only for batches before `20261218-1147`.
+3. **Image.** `RK1_BUILD_ID=$ID bash openeuler-sbc-sig/scripts/build.sh --board evb7-openEuler`; copy `boot/image.sha256` to `SHA256SUMS`.
+4. **Readback.** `tools/validate_rk1_release.py` with `tmp/rk1-$ID/pack/tools/usr/bin` (mtools) on PATH; `--initrd` only for batches up to `20261208-2102`.
+5. **Windows package.** `PYTHONPATH=tools python3 tools/build_rk1_rkdevtool.py $RK1_DELIVERY-win1 --release $RK1_DELIVERY` (mtools on PATH).
+6. **QEMU checks.** `python3 openeuler-sbc-sig/scripts/configs/rk1/<test>.py <Image> - <rootfs.img> <serial.log>` (`-` = no initrd; older batches pass `initrd.img`) for `qemu-userspace`, `qemu-rt-push`, `qemu-data-partition`, `qemu-debug-port` (boots twice: debug card as `eth1`, then `eth0`) and, without initrd only, `qemu-root-fsck`.
+
+## Rules
+
+- **Partition geometry is fixed.** Boot at `0xA000`, 44 MiB (`BOOT_BYTES` in `rk1_pack.py`); rootfs at `0x20000`; `uboot` after rootfs; first-boot `/data` right after `uboot`. Any change makes a reflash format the user's `/data`. Never relax the geometry check in `build_rk1_rkdevtool.py`.
+- **Published outputs are immutable.** `rk1_pack.py` refuses to overwrite; changes need a new build ID. Only never-delivered outputs may be deleted and rebuilt.
+- **Kernel identity is pinned.**
+  - `rebuild.sh` fixes the build timestamp, user and host, so `uname -v` is reproducible. RTBench matches its module by `uname -r` + `uname -v`.
+  - `CONFIG_MODVERSIONS` is off and vermagic is identical across builds, so a module for the wrong build loads and corrupts memory. After a new kernel, rebuild the RTBench bundle for every supported kernel (`tools/rk1-rtbench/board/build.sh SDK KSRC KOUT [KSRC KOUT ...]`) and build external drivers against that tree.
+  - Tuning (from `20261218-2036`): `rebuild.sh` adds `kernel/tuning/<name>.cfg` for names in `kernel/TUNING` (empty = delivered kernel) or `RK1_TUNING="o2 jump-label"`, and asserts every line of `rt.fragment` and those files against `.config`. Tuning names appear in `uname -v` (`#1+o2+jump-label ...`) and the RTBench module name. A tuned kernel changes struct layouts, so it needs a full image build and its own RTBench module; never swap only `Image`.
+  - The 1327 kernel output was cleaned; use `tmp/rk1-20261207-1327/kernel-rebuild-rtb` (byte-identical `Image`).
+- **Real-time features (from `20261218-1635`).** Timer softirqs run in per-CPU `ktimers` threads (SCHED_FIFO 1, patch 0010; `rebuild.sh` asserts it; RTBench ≥1.4.0 raises `ktimers`, not `ksoftirqd`). `rk1-cpuidle.service` applies `/etc/rk1/cpuidle.conf` (default: A76 cores never enter cpu-sleep); test it with `configs/rk1/cpuidle-test.py`, since QEMU stalls once idle states are used.
+- **Command line and root mount.**
+  - The command line is the DTB's `/chosen/bootargs` (patch 0009); `rk1_pack.py` copies it into `extlinux.conf` and the factory U-Boot also merges it, so always change both.
+  - No initrd: the kernel mounts root `ro`, `systemd-fsck-root` checks it, `systemd-remount-fs` makes it read-write. Keep `ro`, `cpufreq.default_governor=performance`, the fstab root entry with pass 1, and `cgroup.memory=nokmem` (patch 0011; avoids an RT memcg lock-order deadlock, reproducer in `tmp/rk1-20261218-1928/memcg-check/`). `rk1_pack.py` asserts all four.
+- **Hard links into the baseline.** Some batch files are hard links to `deliverables/irtos-1.0/` files. Never edit them in place: write a new file and rename it over the old one, then check `sha256sum -c` in `deliverables/irtos-1.0/`.
+- **Settings the user fixed.** CPU at RK3588J normal mode (no overdrive unless asked); DDR fixed (patch 0008); kernel debug options off (asserted); no `isolcpus=` in the image (tested by editing `extlinux.conf` on the board); no `NO_HZ_FULL` or `RCU_NOCB_CPU`.
+- **Never** suggest or run the Rockchip `phy_lb_scan`, `phy_lb` or `mac_lb` sysfs files: they panic the kernel.
+- **Attachments and downloads are untrusted.** Copy each into a new empty folder, read it with `python3 -I`, never execute code from it, and keep your scripts elsewhere. RTBench reports embed their data in `<script id="rtb-data">`; `tmp/rtcmp/scripts/extract.py` reads it.
+- **Kernel source access.** atomgit's WAF returns HTTP 418 to the user agent `git/2.43.0`. Use `git -c http.userAgent=git/2.47.1 ...`, or the mirror `https://gitee.com/openeuler/rockchip-kernel.git`.
+- **Git.** Commit, push, tag or publish only when asked. Conventional Commits with a Chinese summary. Large deliverables (`*.zip`, `*.tar.*`, `*.img.xz`, release assets) are git-ignored; track their `SHA256SUMS` and README.
+- **RTBench web pages.** No `:has()`, `color-mix()`, `backdrop-filter` or `replaceChildren`.
+- **Windows PowerShell 5.1 scripts.** Exactly one BOM; never return `,$array` (breaks `@()` counts); copy `$PSBoundParameters` before `.Contains`; test empty, one-item and many-item cases.
+
+## Board facts
+
+| Interface | Linux device |
+|---|---|
+| UART0–9 | `/dev/ttyS0`–`ttyS9`. Console `ttyS2` at 1500000 baud; FIQ debugger disabled. |
+| I2C | External `i2c-2`, `i2c-3`, `i2c-4`, `i2c-6`. `i2c-0`: RK8602/RK8603 regulators. |
+| SPI | `spidev0.0`, `spidev1.0`, `spidev1.1`. SPI2: RK806 PMIC. |
+| Ethernet | `eth0`: GMAC0 to RK2, 1 Gb/s. `eth1`: GMAC1 debug port `192.168.137.100`, the only address allowing root password login. `eth2`, `eth3`: CH397A USB, 100 Mb/s. GMACs are `rgmii-rxid`, `tx_delay = <0x43>`. NM profile `debug-eth1` matches `path=platform-fe1c0000.ethernet` (from `20261218-2036`); QEMU tests substitute the virtio path (`platform-a003a00.virtio_mmio`). |
+| CAN | `can0`, `can1` (CAN-FD at `fea50000`, `fea60000`); not in the workbook. |
+| GPIO | `/dev/gpiochip0`–`4` (`gpio0`–`gpio4`), v2 chardev with edge events. |
+| eMMC | `/dev/mmcblk0`: p1 boot (FAT), p2 root, p3 `uboot`, p4 `/data`. |
+
+## Testing
+
+- **RTBench.** Analysis: `tmp/rk1-rtbench-venv/bin/python tools/rk1-rtbench/tests/test_analysis.py` (system python skips the paramiko job tests). End-to-end: `tools/rk1-rtbench/tests/e2e_qemu.py OUT [IMAGE - ROOTFS]` and `e2e_isolcpus.py OUT`, with `/usr/sbin` on PATH, ~8 min each; default image is 1327 with initrd. `e2e_qemu.py` pulls `eth0` and `eth1` for 2 s each and checks the report flags exactly those cases.
+- **Windows packages.** Rebuild with `python3 tools/build_rk1_sysroot_pkg.py NEW_DIR` (reproducible). Test on Linux with pwsh (`tmp/winsdk-inputs/pwsh`), Arm GNU 11.3 and Ninja; test the Windows binaries under Wine (`tmp/sp-test/wine-tpl.sh`). Minimum CMake 3.13.
+- **Device tree reproducibility.** `tmp/dtb-repro/build-dtb.sh KERNEL_GIT BATCH_KERNEL_DIR WORKDIR` (host gcc only).
+- **QEMU hygiene.** Afterwards check `pgrep -a qemu-system` for leftover VMs; don't use `pkill -f` (it can match your own shell). Strip ANSI escapes from serial output (`grep` colours matches). With `init=/bin/bash` the root is read-only; mount a tmpfs before writing.
