@@ -1,0 +1,13 @@
+[Unit]
+Description=Configure the RK1 GMAC1 debug port by device tree identity
+After=systemd-udev-trigger.service network-pre.target
+Before=network.target
+Wants=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/rk1-network start
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

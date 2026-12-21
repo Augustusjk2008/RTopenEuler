@@ -1,0 +1,7 @@
+# Added to sources.lock and the V4 can-utils, i2c-tools, libgpiod and libsocketcan pins.
+# Directory under the extra read-only source mount, revision and upstream.
+source systemd 5b7479879d98638372c8f537c18c13f0079d7b20 https://gitee.com/src-openeuler/systemd.git
+source kbd 27bb3ad1859e08d2b18d8d0611713ee71e3894e6 https://gitee.com/src-openeuler/kbd.git
+source python3-jinja2 c721c961aa99ad95b80f8b4aaf47fa2afe6ae526 https://gitee.com/src-openeuler/python-jinja2.git
+source python3-markupsafe 52c229d76b3cdf88cec7ff767251a17b43372508 https://gitee.com/src-openeuler/python-markupsafe.git
+rtbench 1.5.0 2a5d6b56f28f2fe8c9205b77eae8da0156cf470e https://github.com/Augustusjk2008/RTopenEuler.git

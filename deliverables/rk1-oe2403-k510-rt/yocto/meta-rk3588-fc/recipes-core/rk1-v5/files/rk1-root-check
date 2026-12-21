@@ -1,0 +1,10 @@
+#!/bin/sh
+# The final system image has no initramfs. A missing checker must stop remount.
+set -eu
+case " $(cat /proc/cmdline) " in
+    *" fsck.mode=skip "*) echo 'Root fsck disabled by boot arguments' >&2; exit 1 ;;
+esac
+findmnt -nr -M / -t ext4 -O ro >/dev/null
+command -v fsck >/dev/null
+command -v fsck.ext4 >/dev/null
+command -v e2fsck >/dev/null
