@@ -1,0 +1,16 @@
+[Unit]
+Description=Verify RK1 data or restore its GPT entry after an upgrade
+DefaultDependencies=no
+Requires=systemd-remount-fs.service
+After=systemd-remount-fs.service systemd-udev-trigger.service
+Before=data.mount local-fs.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/rk1-data --restore
+TimeoutStartSec=120
+
+[Install]
+WantedBy=local-fs.target
