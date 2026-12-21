@@ -1,0 +1,14 @@
+# MB_DDF run-time configuration. DDSCore::initialize() reads /etc/mb_ddf/dds.ini;
+# without that file the built-in defaults below are used.
+# Every process that shares one segment must use the same shared_memory_mib.
+[dds]
+# Size of the shared-memory segment (/dev/shm/MB_DDF_V2_SHM), in MiB. Default 128.
+shared_memory_mib = 128
+# Ring buffer size for each newly registered topic, in KiB. Default 1024.
+default_topic_ring_kib = 1024
+
+[gateway]
+# Domain gateway settings, used only by applications that start a DomainGateway.
+# domain_id = 1
+# topic_scan_period_ms = 100
+# default_ttl = 16

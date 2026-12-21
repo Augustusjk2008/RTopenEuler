@@ -1,0 +1,10 @@
+# MB_DDF package configuration. Use:
+#   find_package(MB_DDF 1 CONFIG REQUIRED)
+#   target_link_libraries(app PRIVATE MB_DDF::MB_DDF)
+# When cross-compiling with the RK1 SDK toolchain file, point CMake at this
+# directory with -DMB_DDF_DIR=<bundle>/lib/cmake/MB_DDF.
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+include("${CMAKE_CURRENT_LIST_DIR}/MB_DDFTargets.cmake")
+check_required_components(MB_DDF)

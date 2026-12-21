@@ -4,9 +4,7 @@
 
 **适用读者**　开发 RK1 应用的 C/C++ 工程师，以及维护工具版本和离线安装包的构建人员。
 
-**所属部门（项目分工）**　根文件系统组提供与板上系统匹配的库和开发文件，系统集成与验收组核对产物。驱动模块的内核版本由内核与实时移植组维护。
-
-**主要内容**　安装 SDK、编译和检查示例、使用 CMake，以及按原材料重做同一版本。适用目标是 `20261128-0245` 的 openEuler 22.03 LTS SP3 AArch64 轻量系统，包括由它派生的 Windows 烧写包 `win1`。
+**主要内容**　安装 SDK、编译和检查示例、使用 CMake、编译内核驱动，以及按原材料重做同一版本。适用目标是 `20261128-0245` 的 openEuler 22.03 LTS SP3 AArch64 轻量系统，以及由它派生、C/C++ 运行库相同的各批系统和 Windows 烧写包 `win1`。
 
 ## 1. 在哪里解压
 
@@ -86,15 +84,20 @@ python3 tools/build_rk1_sdk.py --offline --rpm-cache "$inputs/rpms" \
 
 ## 如果要编译内核驱动
 
-应用看到的 `linux/*.h` 只提供用户接口。编译外部驱动 `.ko` 时，另用本批 `5.10.0-rk1-rt62` 已配置、已编译的内核源码和输出目录，包括 `.config`、生成的头文件和 `Module.symvers`。这个版本的内核构建脚本会按空格拆分部分路径。编驱动时，将 SDK、内核和模块目录都放在不含空格的路径下，以免出现找不到 `stdarg.h` 的错误。在已加载 SDK 环境的终端，从仓库根目录执行。`MODULE_DIR` 填写含有外部模块 Makefile 的绝对路径。
+应用看到的 `linux/*.h` 只提供用户接口。编译外部驱动（`.ko`）要用与板上内核完全对应的驱动模块编译包：每个内核一个包，含已配置的内核头文件、`.config`、`Module.symvers`、模块链接脚本和静态链接的 `fixdep`、`modpost`，不需要内核源码树，也不必重新编译内核。编译包放在交付目录的 `<批次>-modkit1` 中（`20261222-0355-modkit1` 含目前三个内核的包），该目录的 `README.md` 按 `uname -v` 列出每个包对应的系统批次。
+
+所有 RK1 内核的 `uname -r` 都是 `5.10.0-rk1-rt62`，模块版本标识（vermagic）也相同，内核不会拒绝为另一个内核编译的模块；而不同内核的数据结构布局可能不同，装错会破坏内存。所以先在板上运行 `uname -v`，选 `uname -v` 完全相同的包，装载前再核对一次。
+
+在已加载 SDK 环境的终端中，以 `20261218-1635` 及以后各批所用的内核为例：
 
 ```bash
-KWORK="$PWD/tmp/rk1-20261128-0245"
-make -C "$KWORK/kernel-src" O="$KWORK/kernel-out" M="$MODULE_DIR" \
-  ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" modules
+tar -xJf rk1-module-kit-5.10.0-rk1-rt62-20261218-0335.tar.xz
+rk1-module-kit-5.10.0-rk1-rt62-20261218-0335/build-module.sh "$MODULE_DIR"
 ```
 
-如果这两个临时目录已经清理，交付目录 `kernel/rebuild.sh` 可从项目根目录重建一份匹配的内核，在新目录下得到 `src/` 和 `out/`。构建模块时将命令里的两个内核路径换成它们。用 `modinfo -F vermagic 文件名.ko` 核对模块版本。
+`MODULE_DIR` 是含有 `Kbuild` 或 `Makefile`（`obj-m := 模块名.o`）的驱动目录。`build-module.sh` 先核对 SDK 的编译器与内核所用的是否相同，再执行 `make -C <编译包>/kernel M="$MODULE_DIR" ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" modules`，产物写在驱动目录中，编译包只被读取。内核的构建脚本会按空格拆分部分路径，编译包和驱动目录都要放在不含空格的路径下。包内的 `example/rk1_hello` 是最小示例。
+
+新内核的编译包由批次构建脚本 `tools/build_rk1_batch.sh` 的 `modkit` 步骤生成，也可以用 `tools/build_rk1_modkit.py 输出目录 KSRC KOUT …` 从内核构建树单独生成。
 
 ## 这版怎样验证
 
@@ -104,3 +107,4 @@ make -C "$KWORK/kernel-src" O="$KWORK/kernel-out" M="$MODULE_DIR" \
 
 - 2026-11-28　首次整理 RK1 用户态交叉开发 SDK，固定 SP3 的 C/C++ 与图像库版本，补充成品用法、离线重建方法及外部模块所需材料。
 - 2026-11-30　发布 `20261128-0245-sdk2`。`sdk1` 的 `libgcc_s.so` 是指向 `libgcc_s.so.1` 的软链接，链接共享库时找不到 `libgcc.a` 里的原子操作辅助函数：带 `-z defs` 时直接报错，否则程序链接该库时报 “hidden symbol `__aarch64_ldadd8_acq_rel` … is referenced by DSO”。`sdk2` 改回工具链原有的链接脚本，构建脚本增加共享库检查，编译可执行程序的结果不变。已解开的 `sdk1` 可在加载环境后执行 `printf '/* GNU ld script\n   Use the shared library, but some functions are only in\n   the static library.  */\nGROUP ( libgcc_s.so.1 -lgcc )\n' > "$RK1_SYSROOT/usr/lib64/libgcc_s.so.new" && mv "$RK1_SYSROOT/usr/lib64/libgcc_s.so.new" "$RK1_SYSROOT/usr/lib64/libgcc_s.so"`，效果相同。
+- 2026-12-22　编译内核驱动改用每个内核一个的驱动模块编译包（`<批次>-modkit1`），不再需要内核构建目录；去掉文首的部门分工。

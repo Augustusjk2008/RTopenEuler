@@ -1,0 +1,17 @@
+{
+ "uname_v": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+ "insmod": [
+  0,
+  ""
+ ],
+ "lsmod": "rk1_hello 16384 0 - Live 0xffffffc008d20000 (O)",
+ "dmesg": "[   23.031812] rk1_hello: loading out-of-tree module taints kernel.\n[   23.038737] rk1_hello: loaded into 5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+ "rmmod": [
+  0,
+  ""
+ ],
+ "dmesg_after": "[   23.656481] rk1_hello: unloaded",
+ "tar": "tar (GNU tar) 1.34",
+ "kernel_faults": [],
+ "pass": true
+}

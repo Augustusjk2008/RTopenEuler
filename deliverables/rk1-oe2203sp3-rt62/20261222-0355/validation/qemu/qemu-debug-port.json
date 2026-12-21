@@ -1,0 +1,88 @@
+{
+ "debug_card_eth1": {
+  "debug_card_path": "platform-a003a00.virtio_mmio",
+  "debug_card_expected_name": "eth1",
+  "fstab_tested": "/dev/vda / ext4 defaults,noatime 0 1",
+  "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime",
+   "pass": true
+  },
+  "network": {
+   "debug_card": "eth1",
+   "debug_card_id_path": "platform-a003a00.virtio_mmio",
+   "debug_ipv4": "192.168.137.100/24",
+   "default_gw_on_debug_card": "192.168.137.1",
+   "other_card": "eth0",
+   "other_card_ipv4": "10.0.2.15/24",
+   "dns": "223.5.5.5,223.6.6.6",
+   "active": "debug-eth1:eth1,Wired connection 1:eth0",
+   "pass": true
+  },
+  "ssh": {
+   "password_via_debug_port": {
+    "login": true,
+    "detail": "RK1-SSH-OK",
+    "pass": true
+   },
+   "password_via_other_port": {
+    "login": false,
+    "detail": "root@127.0.0.1: Permission denied (publickey,gssapi-keyex,gssapi-with-mic).",
+    "pass": true
+   },
+   "key_via_other_port": {
+    "login": true,
+    "detail": "RK1-SSH-OK",
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "debug_card_eth0": {
+  "debug_card_path": "platform-a003800.virtio_mmio",
+  "debug_card_expected_name": "eth0",
+  "fstab_tested": "/dev/vda / ext4 defaults,noatime 0 1",
+  "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime",
+   "pass": true
+  },
+  "network": {
+   "debug_card": "eth0",
+   "debug_card_id_path": "platform-a003800.virtio_mmio",
+   "debug_ipv4": "192.168.137.100/24",
+   "default_gw_on_debug_card": "192.168.137.1",
+   "other_card": "eth1",
+   "other_card_ipv4": "10.0.2.15/24",
+   "dns": "223.5.5.5,223.6.6.6",
+   "active": "debug-eth1:eth0,Wired connection 1:eth1",
+   "pass": true
+  },
+  "ssh": {
+   "password_via_debug_port": {
+    "login": true,
+    "detail": "RK1-SSH-OK",
+    "pass": true
+   },
+   "password_via_other_port": {
+    "login": false,
+    "detail": "root@127.0.0.1: Permission denied (publickey,gssapi-keyex,gssapi-with-mic).",
+    "pass": true
+   },
+   "key_via_other_port": {
+    "login": true,
+    "detail": "RK1-SSH-OK",
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "kernel_faults": [],
+ "result": "pass"
+}

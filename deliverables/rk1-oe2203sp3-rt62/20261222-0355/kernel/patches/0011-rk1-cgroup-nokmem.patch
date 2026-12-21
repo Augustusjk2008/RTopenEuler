@@ -1,0 +1,19 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+@@ -17,8 +17,15 @@
+ 	 * The performance governor applies as soon as cpufreq starts, not only when
+ 	 * rk1-cpufreq.service runs late in boot. The operating points are RK3588J
+ 	 * normal mode, so the frequencies are the ones that service sets anyway.
++	 *
++	 * cgroup.memory=nokmem: no per-cgroup accounting of kernel memory. On this
++	 * PREEMPT_RT kernel obj_cgroup_release() takes css_set_lock and then the
++	 * per-CPU memcg_stock lock, while refill_obj_stock() takes them in the
++	 * opposite order; both are sleeping locks on RT, so two tasks on one CPU
++	 * can deadlock (lockdep: circular dependency at service stop/shutdown).
++	 * Without kernel memory accounting neither path runs.
+ 	 */
+-	bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance";
++	bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance cgroup.memory=nokmem";
+ };
+ 
+ &fiq_debugger {

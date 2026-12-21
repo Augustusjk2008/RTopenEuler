@@ -1,0 +1,63 @@
+[
+  {
+    "file": "rk1-module-kit-5.10.0-rk1-rt62-20261218-0335.tar.xz",
+    "kit": "rk1-module-kit-5.10.0-rk1-rt62-20261218-0335",
+    "sha256": "48c2038350be20483edf14852d44fb00086dc84e8083fb8eb6bba68d1ad89915",
+    "bytes": 7680412,
+    "kernel_release": "5.10.0-rk1-rt62",
+    "uts_version": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+    "build_time_utc": "2026-12-18 03:35:00",
+    "tuning": null,
+    "image_sha256": "dd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811",
+    "config_sha256": "f4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f",
+    "module_symvers_sha256": "0fc85e85aa1ad9925cb6ca53f4a9966c0bd57ee75744d0a49c2d5a07efb37721",
+    "compiler": "aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508",
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "batches": [
+      "20261218-1635",
+      "20261218-1928",
+      "20261218-2036",
+      "20261222-0355"
+    ]
+  },
+  {
+    "file": "rk1-module-kit-5.10.0-rk1-rt62-20261208-0802.tar.xz",
+    "kit": "rk1-module-kit-5.10.0-rk1-rt62-20261208-0802",
+    "sha256": "333251b82e42fde2c39e5f567053b9ab58146097b4802a73c78fbbd265c83fac",
+    "bytes": 7680600,
+    "kernel_release": "5.10.0-rk1-rt62",
+    "uts_version": "#1 SMP PREEMPT_RT 2026-12-08 08:02:00 UTC",
+    "build_time_utc": "2026-12-08 08:02:00",
+    "tuning": null,
+    "image_sha256": "997f4ba7d484fe9e43354cce0506d056b9ba6c30c5e564f707013f8dc7c47d50",
+    "config_sha256": "f4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f",
+    "module_symvers_sha256": "0fc85e85aa1ad9925cb6ca53f4a9966c0bd57ee75744d0a49c2d5a07efb37721",
+    "compiler": "aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508",
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "batches": [
+      "20261208-2102",
+      "20261218-1147"
+    ]
+  },
+  {
+    "file": "rk1-module-kit-5.10.0-rk1-rt62-20261206-0954.tar.xz",
+    "kit": "rk1-module-kit-5.10.0-rk1-rt62-20261206-0954",
+    "sha256": "d1fb03708b6dbee8da258151cd0a1cff21db3e2f68fb0bfd2ba95596889fe7de",
+    "bytes": 7680848,
+    "kernel_release": "5.10.0-rk1-rt62",
+    "uts_version": "#1 SMP PREEMPT_RT 2026-12-06 09:54:00 UTC",
+    "build_time_utc": "2026-12-06 09:54:00",
+    "tuning": null,
+    "image_sha256": "c6ecd43b53365e3af76ad7016ec9b2134cf1020a9bb0ec9b5aa22e2f5190a884",
+    "config_sha256": "bbeca31d1d25af6d10a22967751d583316ce5c372b88c646009f0409e6e5d0f3",
+    "module_symvers_sha256": "03df095034cb29595b5c769324e49f9afaea391679a36a9c2570367c64800586",
+    "compiler": "aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508",
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "batches": [
+      "20261206-2344",
+      "20261207-0118",
+      "20261207-0250",
+      "20261207-1327"
+    ]
+  }
+]
