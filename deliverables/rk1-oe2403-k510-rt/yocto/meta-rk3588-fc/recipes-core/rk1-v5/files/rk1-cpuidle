@@ -1,0 +1,87 @@
+#!/bin/bash
+# Apply the RK1 deep-sleep policy from /etc/rk1/cpuidle.conf (rk1-cpuidle.service):
+# idle states whose exit latency is above DEEP_LATENCY_US are disabled on the
+# CPUs in NO_DEEP_SLEEP_CPUS and enabled on all other CPUs. Clusters are told
+# apart by CPU type, not by number. RK1_SYSFS and RK1_CPUIDLE_CONF are for tests.
+set -u
+NO_DEEP_SLEEP_CPUS=a76
+DEEP_LATENCY_US=10
+conf=${RK1_CPUIDLE_CONF:-/etc/rk1/cpuidle.conf}
+cpus=${RK1_SYSFS:-/sys}/devices/system/cpu
+if [[ -r $conf ]]; then
+    # shellcheck source=/dev/null
+    . "$conf"
+fi
+if [[ ! $DEEP_LATENCY_US =~ ^[0-9]+$ ]]; then
+    echo "DEEP_LATENCY_US must be a number of microseconds: $DEEP_LATENCY_US" >&2
+    exit 1
+fi
+
+kind() {
+    local midr
+    midr=$(cat "$cpus/cpu$1/regs/identification/midr_el1" 2>/dev/null || echo 0)
+    case $(( (midr >> 4) & 0xfff )) in
+        $((0xd05))) echo Cortex-A55 ;;
+        $((0xd0b))) echo Cortex-A76 ;;
+        *) echo unknown ;;
+    esac
+}
+
+all=()
+for dir in "$cpus"/cpu[0-9]*; do
+    [[ -d $dir/cpuidle ]] && all+=("${dir##*/cpu}")
+done
+if (( ${#all[@]} == 0 )); then
+    echo "No CPU has cpuidle states: nothing to do" >&2
+    exit 1
+fi
+
+# Resolve the list before touching anything: a mistake leaves the kernel defaults.
+declare -A pick=()
+for word in ${NO_DEEP_SLEEP_CPUS//,/ }; do
+    case $word in
+        none) ;;
+        all) for c in "${all[@]}"; do pick[$c]=1; done ;;
+        a55|a76)
+            for c in "${all[@]}"; do
+                [[ $(kind "$c") == Cortex-${word^^} ]] && pick[$c]=1
+            done ;;
+        *)
+            if [[ $word =~ ^([0-9]+)-([0-9]+)$ ]] && (( 10#${BASH_REMATCH[1]} <= 10#${BASH_REMATCH[2]} )); then
+                for ((c = 10#${BASH_REMATCH[1]}; c <= 10#${BASH_REMATCH[2]}; c++)); do pick[$c]=1; done
+            elif [[ $word =~ ^[0-9]+$ ]]; then
+                pick[$((10#$word))]=1
+            else
+                echo "NO_DEEP_SLEEP_CPUS: '$word' is not a CPU, range, a55, a76, all or none" >&2
+                exit 1
+            fi ;;
+    esac
+done
+for c in "${!pick[@]}"; do
+    if [[ ! -d $cpus/cpu$c/cpuidle ]]; then
+        echo "NO_DEEP_SLEEP_CPUS: CPU $c has no cpuidle states" >&2
+        exit 1
+    fi
+done
+
+status=0
+for c in "${all[@]}"; do
+    want=0
+    [[ -n ${pick[$c]:-} ]] && want=1
+    report=()
+    for state in "$cpus/cpu$c/cpuidle"/state[0-9]*; do
+        latency=$(cat "$state/latency")
+        (( latency > DEEP_LATENCY_US )) || continue
+        if [[ $(cat "$state/disable") != "$want" ]]; then
+            echo "$want" > "$state/disable" || status=1
+        fi
+        name=$(cat "$state/name")
+        if [[ $(cat "$state/disable") == 1 ]]; then
+            report+=("$name (exit ${latency} us) off")
+        else
+            report+=("$name (exit ${latency} us) on")
+        fi
+    done
+    printf 'cpu%s (%s): %s\n' "$c" "$(kind "$c")" "${report[*]:-no deep idle state}"
+done
+exit "$status"
