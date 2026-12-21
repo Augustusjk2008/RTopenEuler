@@ -1,0 +1,15 @@
+[Unit]
+Description=Apply the RK1 CPU idle policy
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/sys/devices/system/cpu/cpu0/cpuidle
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/rk1-cpuidle
+
+[Install]
+WantedBy=sysinit.target
