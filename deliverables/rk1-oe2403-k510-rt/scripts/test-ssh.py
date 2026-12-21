@@ -67,8 +67,8 @@ def vm(kernel, disk, reverse):
     return sp.Popen(args, stdin=sp.DEVNULL)
 
 
-def wait_for_server(proc, known):
-    deadline = time.monotonic() + 120
+def wait_for_server(proc, known, timeout=120):
+    deadline = time.monotonic() + timeout
     while proc.poll() is None and time.monotonic() < deadline:
         time.sleep(2)
         scan = sp.run(["ssh-keyscan", "-4", "-T", "4", "-p", "2222", "-t", "ed25519", "127.0.0.1"],
@@ -84,7 +84,7 @@ def wait_for_server(proc, known):
     raise RuntimeError("guest SSH unavailable")
 
 
-def ssh(known, password, action, new=None):
+def ssh(known, password, action, new=None, *, orderly_reboot=False):
     args = ["-F", "/dev/null", "-tt", "-p", "2222", "-oIdentityAgent=none",
             "-oPubkeyAuthentication=no", "-oPreferredAuthentications=password",
             "-oNumberOfPasswordPrompts=1", "-oStrictHostKeyChecking=yes",
@@ -113,8 +113,7 @@ policy root 192.168.7.2 | grep -qx 'passwordauthentication no'
 policy nobody 192.168.137.100 | grep -qx 'passwordauthentication no'
 echo RK1_GUEST_CHECK_OK
 sync
-/sbin/reboot -f
-"""]
+""" + ("systemctl reboot" if orderly_reboot else "/sbin/reboot -f")]
     child = pexpect.spawn("ssh", args, encoding="utf-8", timeout=45, echo=False)
     try:
         child.expect("(?i)password:")
