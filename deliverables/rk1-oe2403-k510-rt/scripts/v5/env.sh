@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Source from the V5 entry points. Always keep V4 build and credentials private.
 set -euo pipefail
 umask 077

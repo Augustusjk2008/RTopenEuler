@@ -1,8 +1,20 @@
 #!/usr/bin/env bash
 # Only regular files in a new output directory. Never write a block device.
-source "$(dirname "$0")/common.sh"
+if [[ ${1:-} == --v5 ]]; then
+    source "$(dirname "$0")/v5/env.sh"
+    profile=v5
+    layout=rk1-base-v5
+    boot_flags="ro cgroup.memory=nokmem net.ifnames=0"
+    lockfile=$work/build.lock
+else
+    source "$(dirname "$0")/common.sh"
+    profile=v3
+    layout=rk1-base-v3-ssh
+    boot_flags=rw
+    lockfile=$build/rk1.lock
+fi
 export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
-exec 9>"$build/rk1.lock"
+exec 9>"$lockfile"
 flock -n 9 || fail "Build is busy"
 kernel=$target/linux-openeuler-rt/5.10-r0/build
 tools=$native
@@ -14,7 +26,7 @@ for f in "$mkboot" "$wic" "$tools"/{afptool,rkImageMaker,boot_merger} \
     [[ -f $f && -s $f ]] || fail "Missing input from build.sh all: $f"
 done
 mkdir -p "$work/output"
-dest=$(mktemp -d "$work/output/rk1-v3.XXXXXXXX")
+dest=$(mktemp -d "$work/output/rk1-$profile.XXXXXXXX")
 echo "Bundle $dest"
 input=$dest/input
 mkdir "$input"
@@ -40,13 +52,19 @@ e2fsck -fn "$input/rootfs.ext4"
 cp --reflink=never --sparse=never "$input/rootfs.ext4" "$media/rootfs.img"
 e2fsck -fy "$media/rootfs.img"
 resize2fs "$media/rootfs.img" 512M
+if [[ $profile == v5 ]]; then
+    # Even a privileged application must not write to the bare mountpoint.
+    flags=$(debugfs -R 'stat /data' "$media/rootfs.img" | awk '/Flags:/ {print $NF}')
+    [[ $flags =~ ^0x[[:xdigit:]]+$ ]] || fail 'Missing /data mountpoint'
+    debugfs -w -R "set_inode_field /data flags $((flags | 16))" "$media/rootfs.img"
+fi
 e2fsck -fn "$media/rootfs.img"
 dumpe2fs -h "$media/rootfs.img" > "$meta/ext4.txt"
 awk '/^Block count:/ {n=$3} /^Block size:/ {s=$3} /^Free blocks:/ {f=$3}
      END {if (n*s != 536870912 || f*s < 134217728) exit 1}' "$meta/ext4.txt"
-uuid=$(awk '$2=="/" {print $NF}' "$board/boot/rk1-base-v3-ssh.wks")
+uuid=$(awk '$2=="/" {print $NF}' "$board/boot/$layout.wks")
 [[ $uuid =~ ^[[:xdigit:]-]{36}$ ]]
-args="console=ttyS2,1500000n8 root=PARTUUID=$uuid rootfstype=ext4 rootwait rw"
+args="console=ttyS2,1500000n8 root=PARTUUID=$uuid rootfstype=ext4 rootwait $boot_flags"
 printf '%s\n' "$args" > "$meta/bootargs.txt"
 python3 -B "$mkboot" --kernel "$input/Image" --second "$input/resource.img" \
     --cmdline "$args" -o "$media/boot.img"
@@ -59,9 +77,9 @@ HOSTTOOLS_DIR="/usr/bin"
 TARGET_SYS="aarch64-openeuler-linux"
 RECIPE_SYSROOT_NATIVE="/"
 EOF
-BUILDDIR="$tmp" python3 -B "$wic" create "$board/boot/rk1-base-v3-ssh.wks" -e rk1 -v "$tmp" -n / \
+BUILDDIR="$tmp" python3 -B "$wic" create "$board/boot/$layout.wks" -e rk1 -v "$tmp" -n / \
     -o "$tmp" -w "$tmp/work" --no-fstab-update
-mv "$tmp"/rk1-base-v3-ssh*.direct "$images/rk1-base.wic"
+mv "$tmp"/"$layout"*.direct "$images/rk1-base.wic"
 sgdisk -v "$images/rk1-base.wic"
 sgdisk -p "$images/rk1-base.wic"
 cd "$media"
@@ -76,4 +94,11 @@ test "$(dd if=loader.bin bs=1 skip=21 count=4 status=none | rev)" = 3588
 "$tools/afptool" -pack ./ ../images/update.raw.img
 "$tools/rkImageMaker" -RK3588 loader.bin ../images/update.raw.img ../images/update.img -os_type:androidos
 mv ../images/update.raw.img "$tmp/"
-"$here/verify.sh" "$dest"
+if [[ $profile == v5 ]]; then
+    "$scripts/verify.sh" "$dest"
+    python3 "$scripts/bundle.py" "$dest" "$kernel"
+    (cd "$dest" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)
+    echo "Verified V5 bundle $dest"
+else
+    "$here/verify.sh" "$dest"
+fi
