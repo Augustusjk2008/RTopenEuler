@@ -12,6 +12,7 @@ import tempfile
 
 os.environ["LC_ALL"] = "C"
 UUID = "40146fd8-f904-5abf-8955-472edaa09738"
+FLAGS = "rw"
 LAYOUT = [("uboot", 16384, 16384), ("boot", 32768, 131072), ("rootfs", 163840, 1048576)]
 
 
@@ -46,7 +47,7 @@ def check_boot(bundle):
     boot = (bundle / "rockdev/boot.img").read_bytes()
     original = (base / "original-boot.img").read_bytes()
     args = (bundle / "metadata/bootargs.txt").read_text().strip()
-    check(args == f"console=ttyS2,1500000n8 root=PARTUUID={UUID} rootfstype=ext4 rootwait rw",
+    check(args == f"console=ttyS2,1500000n8 root=PARTUUID={UUID} rootfstype=ext4 rootwait {FLAGS}",
           "kernel arguments")
     check(boot[:8] == b"ANDROID!" and boot[:64] == original[:64] and
           boot[576:] == original[576:] and not any(original[64:576]) and
@@ -102,6 +103,9 @@ def check_loader(media, tools, tmp):
 
 def check_wic(wic, media):
     check("No problems found" in run("sgdisk", "-v", wic), "GPT")
+    if FLAGS != "rw":
+        check(wic.stat().st_size <= 1310720 * 512, "WIC extends into /data")
+        check(max(start + size for _, start, size in LAYOUT) < 1310720, "RK layout overlaps /data")
     table = json.loads(run("sfdisk", "--json", wic))["partitiontable"]
     parts = table["partitions"]
     check(table["label"] == "gpt" and table["sectorsize"] == 512 and
@@ -162,4 +166,9 @@ def main(bundle, tools):
 
 
 if __name__ == "__main__":
+    if sys.argv[3:] == ["--v5"]:
+        UUID = "3708741d-9c5e-5128-a6ca-2422d04819b7"
+        FLAGS = "ro cgroup.memory=nokmem net.ifnames=0"
+    elif sys.argv[3:]:
+        raise SystemExit("unknown verification profile")
     main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
