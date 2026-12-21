@@ -1,0 +1,343 @@
+{
+  "report": "rk1-rtbench-20261221-145348.html",
+  "sha256": "fe29f342add4e69021cde263faa9b094adcd3bf1504290a1603739e358a5d357",
+  "version": "v4",
+  "run_id": "20261221-145348",
+  "kernel_release": "5.10.0-openeuler-rk1-v4",
+  "kernel_version": "#1 SMP PREEMPT_RT Fri Jun 12 08:46:15 UTC 2026",
+  "desktop": "1.5.0-V4",
+  "timer_thread": "ksoftirqd",
+  "cases": 27,
+  "seconds": 30,
+  "samples": 6473863,
+  "skipped": 6137,
+  "data_mounted": false,
+  "eth0_changes": 0,
+  "eth0_down_seconds": 0.0,
+  "cells_us": {
+    "A55.hard.burst": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 8,
+      "max": 19.0
+    },
+    "A76.hard.burst": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 5,
+      "max": 9.7
+    },
+    "A55.rt.burst": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 34,
+      "max": 47.7
+    },
+    "A76.rt.burst": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 16,
+      "max": 27.2
+    },
+    "A55.soft.burst": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 39,
+      "max": 69.9
+    },
+    "A76.soft.burst": {
+      "samples": 118050,
+      "skipped": 1950,
+      "p999": 10239,
+      "max": 19633.7
+    },
+    "A55.hard.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 3,
+      "max": 3.4
+    },
+    "A76.hard.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 2,
+      "max": 2.7
+    },
+    "A55.rt.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 14,
+      "max": 24.6
+    },
+    "A76.rt.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 6,
+      "max": 15.3
+    },
+    "A55.soft.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 15,
+      "max": 28.8
+    },
+    "A76.soft.cpu": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 8,
+      "max": 12.5
+    },
+    "A55.hard.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 9,
+      "max": 15.4
+    },
+    "A76.hard.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 3,
+      "max": 6.1
+    },
+    "A55.rt.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 27,
+      "max": 31.7
+    },
+    "A76.rt.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 6,
+      "max": 14.9
+    },
+    "A55.soft.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 42,
+      "max": 59.7
+    },
+    "A76.soft.disk": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 9,
+      "max": 29.9
+    },
+    "A55.hard.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 5,
+      "max": 9.9
+    },
+    "A76.hard.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 4,
+      "max": 5.0
+    },
+    "A55.rt.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 15,
+      "max": 26.3
+    },
+    "A76.rt.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 6,
+      "max": 17.0
+    },
+    "A55.soft.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 18,
+      "max": 46.9
+    },
+    "A76.soft.idle": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 9,
+      "max": 15.4
+    },
+    "A55.hard.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 5,
+      "max": 9.4
+    },
+    "A76.hard.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 3,
+      "max": 5.5
+    },
+    "A55.rt.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 15,
+      "max": 25.5
+    },
+    "A76.rt.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 6,
+      "max": 11.7
+    },
+    "A55.soft.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 21,
+      "max": 52.1
+    },
+    "A76.soft.idle-nodeep": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 8,
+      "max": 13.4
+    },
+    "A55.hard.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 10,
+      "max": 68.9
+    },
+    "A76.hard.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 6,
+      "max": 11.9
+    },
+    "A55.rt.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 67,
+      "max": 92.3
+    },
+    "A76.rt.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 20,
+      "max": 47.1
+    },
+    "A55.soft.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 74,
+      "max": 211.0
+    },
+    "A76.soft.memory": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 25,
+      "max": 42.7
+    },
+    "A55.hard.mixed": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 10,
+      "max": 41.6
+    },
+    "A76.hard.mixed": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 4,
+      "max": 7.1
+    },
+    "A55.rt.mixed": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 39,
+      "max": 47.8
+    },
+    "A76.rt.mixed": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 17,
+      "max": 19.4
+    },
+    "A55.soft.mixed": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 48,
+      "max": 413.8
+    },
+    "A76.soft.mixed": {
+      "samples": 115813,
+      "skipped": 4187,
+      "p999": 11775,
+      "max": 25717.5
+    },
+    "A55.hard.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 5,
+      "max": 5.3
+    },
+    "A76.hard.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 2,
+      "max": 2.8
+    },
+    "A55.rt.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 17,
+      "max": 19.3
+    },
+    "A76.rt.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 7,
+      "max": 15.1
+    },
+    "A55.soft.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 21,
+      "max": 34.1
+    },
+    "A76.soft.sched": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 8,
+      "max": 14.7
+    },
+    "A55.hard.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 3,
+      "max": 3.3
+    },
+    "A76.hard.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 2,
+      "max": 3.2
+    },
+    "A55.rt.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 21,
+      "max": 32.3
+    },
+    "A76.rt.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 7,
+      "max": 14.9
+    },
+    "A55.soft.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 30,
+      "max": 63.3
+    },
+    "A76.soft.udp": {
+      "samples": 120000,
+      "skipped": 0,
+      "p999": 9,
+      "max": 17.3
+    }
+  }
+}

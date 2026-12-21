@@ -1,9 +1,12 @@
-# GC41 RK1 · V3 基线与 V4 增量
+# GC41 RK1 · V3 基线、V4 与 V5
+
+**V5 交接**请先阅读[构建与实板验收](docs/V5.md)及[验证记录](validation/20261221-v5/README.md)。从 V4 升级前必须把原根分区上的 `/data` 备份到板外。V5 的独立数据卷在新介质上需手动初始化。
 
 默认构建入口沿用 2026-12-17 的单系统 V3。目标为 openEuler Embedded 24.03 LTS SP3，实板报告的系统版本为 24.03-LTS。SP3 发行清单仍待核对。构建基线以 [源码版本锁](yocto/sources.lock) 为准。
 
 | 要做的事 | 入口 |
 | --- | --- |
+| 构建 V5，检查系统启动、数据保留和标准测试 | [V5 构建与验收](docs/V5.md) · [板端检查](scripts/v5/board-check.sh) · [标准报告核验](scripts/v5/check-report.py) |
 | 查看 V4 的频点、内核裁剪和新增依赖 | [V4 关键改动](docs/V4.md) · V4 独立构建待验证 |
 | 在独立目录准备 V3 构建和封装 | [构建说明](docs/BUILD.md) |
 | 修改设备树、驱动或实时配置 | [开发说明](docs/DEVELOP.md) |
