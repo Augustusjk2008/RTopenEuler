@@ -1,0 +1,76 @@
+QEMU first
+PASS first boot created Ed25519 host key
+PASS no remote command before password change
+PASS forced current/new/retype prompts, then interactive shell
+PASS old temporary password rejected
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    9.084898] rk3588-fc rk1-fsck[438]: RK1 fsck root exit 0
+[   11.708989] rk3588-fc rk1-data[685]: rk1-data: no recoverable data signature. For a new blank disk use rk1-data-init --initialize-blank
+touch: cannot touch '/data/must-fail': Operation not permitted
+rk1-data: checking the complete data range for zero bytes
+rk1-data: verified /dev/vda4 at sector 1310720
+Dec 21 13:02:08 rk3588-fc rk1-fsck[997]: RK1 fsck data exit 0
+/data /dev/vda4 ext4 rw,nosuid,nodev,relatime
+0 loaded units listed.
+/data/v5-test: OK
+PASS new root password, expiry cleared, sshd -t / -T, GMAC1 eth0 /24, GMAC0 down
+QEMU reboot
+PASS Ed25519 host key retained
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    6.887541] rk3588-fc rk1-fsck[441]: RK1 fsck root exit 0
+[   15.438799] rk3588-fc rk1-data[688]: rk1-data: verified /dev/vda4 at sector 1310720
+Dec 21 13:03:06 rk3588-fc rk1-fsck[758]: RK1 fsck data exit 0
+/data /dev/vda4 ext4 rw,nosuid,nodev,relatime
+0 loaded units listed.
+/data/v5-test: OK
+QEMU unclean
+PASS Ed25519 host key retained
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    6.205793] rk3588-fc rk1-fsck[439]: RK1 fsck root exit 0
+[   13.688408] rk3588-fc rk1-data[688]: rk1-data: verified /dev/vda4 at sector 1310720
+Dec 21 13:03:59 rk3588-fc rk1-fsck[757]: RK1 fsck data exit 0
+/data /dev/vda4 ext4 rw,nosuid,nodev,relatime
+0 loaded units listed.
+/data/v5-test: OK
+PASS new root password, expiry cleared, sshd -t / -T, GMAC1 eth0 /24, GMAC0 down
+QEMU reflash
+PASS first boot created Ed25519 host key
+PASS forced current/new/retype prompts, then interactive shell
+PASS old temporary password rejected
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    6.112005] rk3588-fc rk1-fsck[439]: RK1 fsck root exit 0
+[   32.804320] rk3588-fc rk1-data[686]: rk1-data: verified /dev/vda4 at sector 1310720
+Dec 21 13:05:10 rk3588-fc rk1-fsck[800]: RK1 fsck data exit 0
+/data /dev/vda4 ext4 rw,nosuid,nodev,relatime
+0 loaded units listed.
+/data/v5-test: OK
+PASS new root password, expiry cleared, sshd -t / -T, GMAC1 eth0 /24, GMAC0 down
+QEMU data-error
+PASS first boot created Ed25519 host key
+PASS forced current/new/retype prompts, then interactive shell
+PASS old temporary password rejected
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    4.812985] rk3588-fc rk1-fsck[668]: RK1 fsck root exit 0
+[   26.259323] rk3588-fc rk1-data[687]: rk1-data: verified /dev/vda4 at sector 1310720
+Dec 21 13:06:06 rk3588-fc rk1-fsck[796]: RK1 fsck data exit 8
+touch: cannot touch '/data/must-fail': Operation not permitted
+PASS new root password, expiry cleared, sshd -t / -T, GMAC1 eth0 /24, GMAC0 down
+QEMU foreign
+PASS first boot created Ed25519 host key
+PASS forced current/new/retype prompts, then interactive shell
+PASS old temporary password rejected
+/ /dev/vda3 ext4 rw,relatime,errors=remount-ro
+[    5.014663] rk3588-fc rk1-fsck[667]: RK1 fsck root exit 0
+[    6.372455] rk3588-fc rk1-data[687]: rk1-data: no recoverable data signature. For a new blank disk use rk1-data-init --initialize-blank
+touch: cannot touch '/data/must-fail': Operation not permitted
+rk1-data: checking the complete data range for zero bytes
+rk1-data: data area contains nonzero bytes or could not be read
+PASS new root password, expiry cleared, sshd -t / -T, GMAC1 eth0 /24, GMAC0 down
+QEMU operational-error
+PASS operational-error emergency recovery
+QEMU reboot-required
+PASS root fsck requested reboot
+QEMU missing-checker
+PASS missing-checker emergency recovery
+PASS QEMU V5 userspace, simulated reflash and recovery. No board timing measurements.
+PASS packaged files unchanged
