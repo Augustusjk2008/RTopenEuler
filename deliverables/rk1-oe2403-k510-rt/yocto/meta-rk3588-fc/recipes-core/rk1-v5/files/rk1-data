@@ -79,7 +79,14 @@ if (( count == 3 )); then
 fi
 [[ $(blkid -p -o value -s TYPE "$part") == ext4 &&
    $(blkid -p -o value -s LABEL "$part") == data ]] || fail 'invalid ext4 data volume'
-[[ $(readlink -e "/dev/disk/by-partuuid/$data_id") == "$part" ]] || fail 'ambiguous data device'
+# A cold boot can expose the partition before udev creates its by-partuuid link.
+# Wait for this disk only. Never accept a link that names another device.
+link=/dev/disk/by-partuuid/$data_id
+for ((attempt=0; attempt<30; attempt++)); do
+    [[ -e $link ]] && break
+    sleep 1
+done
+[[ $(readlink -e "$link") == "$part" ]] || fail 'missing or ambiguous data device'
 log "verified $part at sector $start"
 if [[ $1 == --restore ]]; then
     systemctl --no-block start data.mount

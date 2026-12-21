@@ -1,0 +1,38 @@
+#!/bin/sh
+# For V5's ext4 volumes, fail closed on operational errors as well as
+# uncorrected metadata. systemd 253's generic helper ignores exit code 8.
+set -eu
+test -x /sbin/fsck
+test -x /sbin/fsck.ext4
+test -x /sbin/e2fsck
+force=
+for opt in $(cat /proc/cmdline); do
+    case "$opt" in
+        fsck.mode=skip|fastboot) echo 'RK1 requires filesystem checks' >&2; exit 1 ;;
+        fsck.mode=force|forcefsck) force=-f ;;
+    esac
+done
+case "$1" in
+    root)
+        findmnt -nr -M / -t ext4 -O ro >/dev/null
+        dev=/dev/$(basename "$(readlink -e "/sys/dev/block/$(findmnt -nr -M / -o MAJ:MIN)")")
+        ;;
+    data)
+        dev=$(readlink -e /dev/disk/by-partuuid/58156ea8-1351-5719-b97d-04837aed7899)
+        if findmnt -nr -S "$dev" >/dev/null; then echo 'Data is already mounted' >&2; exit 1; fi
+        ;;
+    *) exit 2 ;;
+esac
+test -b "$dev"
+echo "RK1 checking $dev ($1)"
+rc=0
+/sbin/fsck -T -t ext4 -a $force "$dev" || rc=$?
+echo "RK1 fsck $1 exit $rc"
+case "$rc" in
+    0|1) exit 0 ;;
+    2|3)
+        if [ "$1" = root ]; then
+            systemctl --no-block --job-mode=replace-irreversibly start reboot.target
+        fi ;;
+esac
+exit 1

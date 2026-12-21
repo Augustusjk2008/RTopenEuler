@@ -52,7 +52,8 @@ python rk1_v5_rootfs() {
         "PARTUUID=" + root_id + " / ext4 defaults,rw,errors=remount-ro 0 1",
         "PARTUUID=" + data_id + " /data ext4 noauto,nofail,nodev,nosuid,x-systemd.device-timeout=30s 0 2",
     ]) + "\n")
-    dropin("systemd-fsck-root.service", "[Service]\nExecStartPre=/usr/libexec/rk1-root-check\n"
+    dropin("systemd-fsck-root.service", "[Service]\nExecStartPre=/usr/libexec/rk1-clock\n"
+           "ExecStart=\nExecStart=/usr/libexec/rk1-fsck root\n"
            "ExecStartPost=/bin/touch /run/rk1-root-checked\n")
     dropin("systemd-remount-fs.service", "[Unit]\nRequires=systemd-fsck-root.service\n"
            "After=systemd-fsck-root.service\nOnFailure=emergency.target\n"
@@ -60,10 +61,11 @@ python rk1_v5_rootfs() {
     guard = "[Unit]\nRequires=rk1-data.service\nAfter=rk1-data.service\n"
     dropin("data.mount", guard + "Wants=rk1-data-ready.service\n")
     device = ("dev-disk-by\\x2dpartuuid-" + data_id.replace("-", "\\x2d"))
-    dropin("systemd-fsck@" + device + ".service", guard)
+    dropin("systemd-fsck@" + device + ".service", guard +
+           "[Service]\nExecStart=\nExecStart=/usr/libexec/rk1-fsck data\n")
 
     libexec.mkdir(parents=True, exist_ok=True)
-    for name in ("rk1-cpuidle", "rk1-root-check", "rk1-data", "rk1-data-ready", "rk1-network", "rk1-data-init"):
+    for name in ("rk1-clock", "rk1-cpuidle", "rk1-fsck", "rk1-data", "rk1-data-ready", "rk1-network", "rk1-data-init"):
         src = (net if name == "rk1-network" else files) / name
         dst = (root / "usr/sbin" if name == "rk1-data-init" else libexec) / name
         shutil.copyfile(src, dst)
@@ -80,7 +82,11 @@ python rk1_v5_rootfs() {
     dropin("sshd.socket", "[Socket]\nListenStream=\nListenStream=192.168.137.100:22\nFreeBind=yes\n")
     write(etc / "ssh/sshd_config", (net / "sshd_config").read_text())
     write(etc / "network/interfaces", "auto lo\niface lo inet loopback\n")
-    for unit in ("systemd-networkd.service", "systemd-networkd.socket", "systemd-networkd-wait-online.service",
+    # The RK1 kernel has the NFS client only. Do not start NFS exports or
+    # the optional IPv6 node information responder on the debug port.
+    # Mask units here because Yocto reapplies package presets after this hook.
+    for unit in ("nfs-server.service", "nfs-mountd.service", "ninfod.service",
+                 "systemd-networkd.service", "systemd-networkd.socket", "systemd-networkd-wait-online.service",
                  "dhcpcd.service", "dhcpd.service", "dhcpd6.service", "dhcp-server.service",
                  "dhcp-relay.service", "networking.service", "connman.service"):
         link(units / unit, "/dev/null")
