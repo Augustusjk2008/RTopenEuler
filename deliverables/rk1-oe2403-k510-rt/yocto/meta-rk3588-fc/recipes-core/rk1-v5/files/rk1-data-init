@@ -4,5 +4,5 @@ set -euo pipefail
 [[ $# == 1 && $1 == --initialize-blank ]] || { echo "Usage: rk1-data-init --initialize-blank" >&2; exit 2; }
 /usr/libexec/rk1-data --initialize-blank
 systemctl restart rk1-data.service
-systemctl start data.mount
+systemctl start rk1-data-ready.service
 /usr/libexec/rk1-data-ready

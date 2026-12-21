@@ -1,0 +1,12 @@
+#!/bin/sh
+# On day zero PAM cannot record a positive last-change date. Leave any
+# initialized clock alone. openEuler 24.03 disables systemd's epoch fallback.
+set -eu
+if [ "$(date -u +%s)" -lt 86400 ]; then
+    /sbin/hwclock --hctosys --utc || :
+    if [ "$(date -u +%s)" -lt 86400 ]; then
+        # TIME_EPOCH of the pinned systemd 253 build, until time sync.
+        echo 'RK1 clock unset, using systemd source epoch until synchronized' >&2
+        date -u -s @1781253975
+    fi
+fi
