@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify the writable RK1 data volume
+Requires=data.mount
+After=data.mount
+BindsTo=data.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/rk1-data-ready
+RemainAfterExit=yes

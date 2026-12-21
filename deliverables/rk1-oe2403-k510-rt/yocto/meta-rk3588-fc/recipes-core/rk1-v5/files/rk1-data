@@ -1,0 +1,86 @@
+#!/bin/bash
+# The three flashable partitions end at 592 MiB. Keep the same data LBA
+# even when a short Wic rewrite leaves its secondary GPT just beyond root.
+set -euo pipefail
+export LC_ALL=C
+root_id=3708741d-9c5e-5128-a6ca-2422d04819b7
+data_id=58156ea8-1351-5719-b97d-04837aed7899
+start=1310720
+log() { echo "rk1-data: $*" >&2; }
+fail() { log "$*"; exit 1; }
+[[ $# == 1 && ($1 == --restore || $1 == --initialize-blank) ]] || exit 2
+exec 9>/run/rk1-data.lock
+flock -n 9 || fail 'another data operation is active'
+root=$(readlink -e "/sys/dev/block/$(findmnt -nr -M / -o MAJ:MIN)")
+[[ -r $root/partition && $(<"$root/partition") == 3 ]] || fail 'expected root on partition 3'
+name=$(basename "$(dirname "$root")")
+[[ $name =~ ^mmcblk[0-9]+$ ]] || fail 'expected an MMC root disk'
+disk=/dev/$name
+prefix=/dev/${name}p
+part=${prefix}4
+[[ -b "$disk" && $(blockdev --getss "$disk") == 512 ]] || fail 'not a 512-byte sector disk'
+sectors=$(blockdev --getsz "$disk")
+size=$((sectors - start - 33))
+(( size >= 2097152 )) || fail 'at least 1 GiB required for data'
+bytes=$((size * 512))
+# Match partition numbers, names and ranges as well as the kernel view.
+check_table() {
+    local dump line i
+    local starts=(0 16384 32768 163840 "$start")
+    local sizes=(0 16384 131072 1048576 "$size")
+    local names=(- uboot boot rootfs data)
+    dump=$(sfdisk --dump "$disk") || fail 'cannot read GPT'
+    grep -qx 'label: gpt' <<<"$dump" || fail 'not GPT'
+    count=$(grep -c ' : start=' <<<"$dump")
+    (( count == 3 || count == 4 )) || fail 'unexpected number of partitions'
+    for ((i=1; i<=count; i++)); do
+        line=$(awk -v dev="$prefix$i" '$1==dev {gsub(/ /,""); print}' <<<"$dump")
+        [[ $line == "$prefix$i:start=${starts[i]},size=${sizes[i]},"* &&
+           $line == *",name=\"${names[i]}\"" ]] || fail "unexpected partition $i"
+        if (( i == 3 )); then
+            [[ ${line,,} == *",uuid=$root_id,"* ]] || fail 'wrong root PARTUUID'
+        elif (( i == 4 )); then
+            [[ ${line,,} == *",uuid=$data_id,"* ]] || fail 'wrong data PARTUUID'
+        fi
+        local sys=/sys/class/block/${prefix##*/}$i
+        [[ $(<"$sys/start") == "${starts[i]}" && $(<"$sys/size") == "${sizes[i]}" ]] ||
+            fail "kernel partition $i disagrees with GPT"
+    done
+}
+check_table
+if [[ $1 == --initialize-blank ]]; then
+    (( count == 3 )) || fail 'initialization requires an unpartitioned tail'
+    log 'checking the complete data range for zero bytes'
+    cmp -s -n "$bytes" -i "$((start * 512)):0" "$disk" /dev/zero ||
+        fail 'data area contains nonzero bytes or could not be read'
+else
+    # Never infer a blank device from a failed or ambiguous signature probe.
+    if (( count == 3 )); then
+        sig=$(blkid -p -O "$((start * 512))" -S "$bytes" -o export "$disk") ||
+            fail 'no recoverable data signature. For a new blank disk use rk1-data-init --initialize-blank'
+        grep -qx TYPE=ext4 <<<"$sig" && grep -qx LABEL=data <<<"$sig" ||
+            fail 'unexpected file system at the data offset'
+    fi
+fi
+if (( count == 3 )); then
+    [[ ! -e $part ]] || fail 'unexpected partition device'
+    printf 'start=%s, size=%s, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=%s, name="data"\n' \
+        "$start" "$size" "$data_id" |
+        sfdisk --append --no-reread --no-tell-kernel --wipe never --wipe-partitions never "$disk"
+    partx --add --nr 4 "$disk"
+    udevadm settle --timeout=30
+    check_table
+    (( count == 4 )) && [[ -b $part ]] || fail 'partition did not appear'
+    if [[ $1 == --initialize-blank ]]; then
+        mkfs.ext4 -q -L data -m 1 -E nodiscard "$part"
+        udevadm trigger --action=change "$part"
+        udevadm settle --timeout=30
+    fi
+fi
+[[ $(blkid -p -o value -s TYPE "$part") == ext4 &&
+   $(blkid -p -o value -s LABEL "$part") == data ]] || fail 'invalid ext4 data volume'
+[[ $(readlink -e "/dev/disk/by-partuuid/$data_id") == "$part" ]] || fail 'ambiguous data device'
+log "verified $part at sector $start"
+if [[ $1 == --restore ]]; then
+    systemctl --no-block start data.mount
+fi

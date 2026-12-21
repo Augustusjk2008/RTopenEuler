@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fail closed when /data is just the mount point on root, foreign, or read-only.
+set -eu
+part=/dev/disk/by-partuuid/58156ea8-1351-5719-b97d-04837aed7899
+test -b "$part"
+test "$(findmnt -nr -M /data -o MAJ:MIN)" = "$(lsblk -dnro MAJ:MIN "$part")"
+test "$(findmnt -nr -M /data -o FSTYPE)" = ext4
+test "$(blkid -p -s LABEL -o value "$part")" = data
+findmnt -nr -M /data -O rw >/dev/null
+test "$(findmnt -nr -M /data -o FSROOT)" = /

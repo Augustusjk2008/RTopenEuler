@@ -1,0 +1,6 @@
+# Do not add a data payload. Reserve LBA 1310720 onwards on the target.
+bootloader --ptable gpt
+part --source rawcopy --sourceparams="file=idblock.img" --align 32 --no-table
+part --source rawcopy --sourceparams="file=uboot.img" --part-name uboot --align 8192 --fixed-size 8M
+part --source rawcopy --sourceparams="file=boot.img" --part-name boot --align 8192 --fixed-size 64M
+part / --source rawcopy --sourceparams="file=rootfs.img" --fstype ext4 --part-name rootfs --align 8192 --fixed-size 512M --uuid 3708741d-9c5e-5128-a6ca-2422d04819b7
