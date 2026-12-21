@@ -85,7 +85,7 @@ python rk1_v5_rootfs() {
     # The RK1 kernel has the NFS client only. Do not start NFS exports or
     # the optional IPv6 node information responder on the debug port.
     # Mask units here because Yocto reapplies package presets after this hook.
-    for unit in ("nfs-server.service", "nfs-mountd.service", "ninfod.service",
+    for unit in ("nfs-server.service", "nfs-mountd.service", "proc-fs-nfsd.mount", "ninfod.service",
                  "systemd-networkd.service", "systemd-networkd.socket", "systemd-networkd-wait-online.service",
                  "dhcpcd.service", "dhcpd.service", "dhcpd6.service", "dhcp-server.service",
                  "dhcp-relay.service", "networking.service", "connman.service"):

@@ -47,6 +47,19 @@ check_table() {
             fail "kernel partition $i disagrees with GPT"
     done
 }
+wait_data_partition() {
+    # udev may still be processing unrelated devices at boot. Wait for this
+    # partition only, then check the link's target before allowing any writes.
+    local attempt link=/dev/disk/by-partuuid/$data_id
+    for ((attempt=0; attempt<60; attempt++)); do
+        if [[ -b $part && -b $link ]]; then
+            [[ $(readlink -e "$link") == "$part" ]] || fail 'ambiguous data device'
+            return 0
+        fi
+        sleep 1
+    done
+    fail 'timed out waiting for data PARTUUID'
+}
 check_table
 if [[ $1 == --initialize-blank ]]; then
     (( count == 3 )) || fail 'initialization requires an unpartitioned tail'
@@ -68,25 +81,17 @@ if (( count == 3 )); then
         "$start" "$size" "$data_id" |
         sfdisk --append --no-reread --no-tell-kernel --wipe never --wipe-partitions never "$disk"
     partx --add --nr 4 "$disk"
-    udevadm settle --timeout=30
+    wait_data_partition
     check_table
     (( count == 4 )) && [[ -b $part ]] || fail 'partition did not appear'
     if [[ $1 == --initialize-blank ]]; then
         mkfs.ext4 -q -L data -m 1 -E nodiscard "$part"
-        udevadm trigger --action=change "$part"
-        udevadm settle --timeout=30
+        udevadm trigger --settle --action=change "$part"
     fi
 fi
+wait_data_partition
 [[ $(blkid -p -o value -s TYPE "$part") == ext4 &&
    $(blkid -p -o value -s LABEL "$part") == data ]] || fail 'invalid ext4 data volume'
-# A cold boot can expose the partition before udev creates its by-partuuid link.
-# Wait for this disk only. Never accept a link that names another device.
-link=/dev/disk/by-partuuid/$data_id
-for ((attempt=0; attempt<30; attempt++)); do
-    [[ -e $link ]] && break
-    sleep 1
-done
-[[ $(readlink -e "$link") == "$part" ]] || fail 'missing or ambiguous data device'
 log "verified $part at sector $start"
 if [[ $1 == --restore ]]; then
     systemctl --no-block start data.mount
