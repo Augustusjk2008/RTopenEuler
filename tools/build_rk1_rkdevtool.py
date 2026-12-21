@@ -216,8 +216,9 @@ def build(work, release, output):
         fs.append(extract_partition(raw, part, path))
         require(sha(path) == layout["partition_sha256"][str(n)], f"Linux partition p{n} bytes differ")
         regions[label] = (part.start, part.end - part.start + 1)
-    # Boot geometry is fixed by rk1_pack.py; the root partition size follows the rootfs build.
-    require(regions["boot"] == (0xA000, 0x16000) and regions["rootfs"][0] == 0x20000,
+    # Geometry is fixed by rk1_pack.py (BOOT_BYTES, ROOT_BYTES): uboot follows the root partition and
+    # /data follows uboot, so any other size or start would make a reflash format /data.
+    require(regions["boot"] == (0xA000, 0x16000) and regions["rootfs"] == (0x20000, 0xFE800),
             "unexpected Linux geometry")
     require([m["TYPE"] for m in fs] == ["vfat", "ext4"], "wrong Linux filesystem types")
     root = inputs / "rootfs.img"

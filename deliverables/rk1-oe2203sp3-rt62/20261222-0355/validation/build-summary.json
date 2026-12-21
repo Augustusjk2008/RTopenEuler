@@ -1,0 +1,106 @@
+{
+ "batch": "20261222-0355",
+ "built_from": "20261218-2036",
+ "finished_utc": "2026-12-21T15:11:25Z",
+ "kernel": {
+  "release": "5.10.0-rk1-rt62",
+  "uts_version": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "compare": [
+   "Image\tdd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811\tidentical",
+   "config\tf4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f\tidentical",
+   "dtb\t787e1a869490e297050ced8e68c919b438d6313aad374cfaf4e8330e98c16c91\tidentical",
+   "System.map\tfd87a41251acdcb20f171b1ae0a4261cb9431664d0c81f2e219e092c3c3efa1b\tidentical",
+   "Module.symvers\t0fc85e85aa1ad9925cb6ca53f4a9966c0bd57ee75744d0a49c2d5a07efb37721\tidentical",
+   "modules\t22 files\t22 identical",
+   "uname -v\t#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC"
+  ]
+ },
+ "disk": {
+  "file": "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz",
+  "sha256": "a92225f6d25c33132f1d84611ce9bce433b956aed35876a550df78db39c3b0d1",
+  "bytes": 72762576,
+  "partition_sha256": {
+   "1": "a86d09ef9ab044e3098fdb503d6c58d406a39b9c19da1f941f088a25d4cf20ed",
+   "2": "cbcb98aa05ad15ad0fe7d269324de807d17282ae700a637fd99943d37cb505ef"
+  },
+  "capacity": {
+   "fat_data_clusters": 88694,
+   "fat_free_bytes": 18820608,
+   "rootfs_total_bytes": 533725184,
+   "rootfs_used_bytes": 358686720,
+   "rootfs_free_bytes": 175038464,
+   "rootfs_reserved_bytes": 0,
+   "rootfs_nonroot_available_bytes": 175038464
+  }
+ },
+ "packages": 172,
+ "locks_vs_base": [
+  "light.lock.tsv\t+tar-2:1.34-5.oe2203sp3.aarch64"
+ ],
+ "windows": {
+  "update_img_sha256": "a7033f0dc2020b5870787a4cebbbb866d5df5acfe1a52c46fad3c2c4f8e2304c",
+  "zip_sha256": "33bc61f1965faa38d4a5ba1e4fe8bd2f082248fc3796216567d3f630fd0b8a49"
+ },
+ "qemu": {
+  "qemu-userspace": "pass",
+  "qemu-rt-push": "pass",
+  "qemu-data-partition": "pass",
+  "qemu-debug-port": "pass",
+  "qemu-root-fsck": "pass"
+ },
+ "compare": {
+  "compared_with": "20261218-2036",
+  "kernel": [
+   "# Kernel outputs compared with 20261218-2036 (its kernel tree)",
+   "Image\tdd6bd19d32de4af6af75c4d3e59b9b2abf4d02cfdbdcba752c1a2823ff18e811\tidentical",
+   "config\tf4e48f97e6846f56ac8ca688319b790cdd08723de71880d5342b15231380691f\tidentical",
+   "dtb\t787e1a869490e297050ced8e68c919b438d6313aad374cfaf4e8330e98c16c91\tidentical",
+   "System.map\tfd87a41251acdcb20f171b1ae0a4261cb9431664d0c81f2e219e092c3c3efa1b\tidentical",
+   "Module.symvers\t0fc85e85aa1ad9925cb6ca53f4a9966c0bd57ee75744d0a49c2d5a07efb37721\tidentical",
+   "modules\t22 files\t22 identical",
+   "uname -v\t#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC"
+  ],
+  "same_boot_files": {
+   "Image": true,
+   "rk3588-evb7-openEuler.dtb": true,
+   "extlinux/extlinux.conf": true
+  },
+  "gpt_bounds_identical": true,
+  "rootfs": {
+   "compared_with": "20261218-2036/rootfs/light.final.img.xz",
+   "method": "both images dumped with debugfs rdump as root in the builder container, then configs/rk1/compare-rootfs.py",
+   "paths_compared": 13274,
+   "payload_uid_gid_mode_match": 13255,
+   "differences": [
+    "etc/ima/digest_lists.tlv/0-metadata_list-compact_tlv-tar-1.34-5.oe2203sp3.aarch64",
+    "etc/ima/digest_lists/0-metadata_list-compact-tar-1.34-5.oe2203sp3.aarch64",
+    "etc/pki/ca-trust/extracted/java/cacerts",
+    "etc/shadow",
+    "etc/shadow-",
+    "usr/bin/gtar",
+    "usr/bin/tar",
+    "usr/share/doc/tar",
+    "usr/share/doc/tar/AUTHORS",
+    "usr/share/doc/tar/COPYING",
+    "usr/share/doc/tar/ChangeLog",
+    "usr/share/doc/tar/NEWS",
+    "usr/share/doc/tar/README",
+    "usr/share/doc/tar/THANKS",
+    "var/lib/dnf/history.sqlite",
+    "var/lib/dnf/history.sqlite-shm",
+    "var/lib/dnf/history.sqlite-wal",
+    "var/lib/rpm/Index.db",
+    "var/lib/rpm/Packages.db"
+   ],
+   "critical_differences": [
+    "etc/shadow",
+    "usr/bin/gtar",
+    "usr/bin/tar"
+   ]
+  }
+ },
+ "modkit": {
+  "uts_version": "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC",
+  "kit": "20261222-0355-modkit1/rk1-module-kit-5.10.0-rk1-rt62-20261218-0335.tar.xz"
+ }
+}

@@ -1,0 +1,49 @@
+{
+  "build": "20261222-0355-win1",
+  "source_linux_release": "20261222-0355",
+  "source_linux_image_sha256": "a92225f6d25c33132f1d84611ce9bce433b956aed35876a550df78db39c3b0d1",
+  "zip": {
+    "name": "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip",
+    "bytes": 106401955,
+    "sha256": "33bc61f1965faa38d4a5ba1e4fe8bd2f082248fc3796216567d3f630fd0b8a49"
+  },
+  "update.img": {
+    "bytes": 585007690,
+    "sha256": "a7033f0dc2020b5870787a4cebbbb866d5df5acfe1a52c46fad3c2c4f8e2304c"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "readback": "build_rk1_rkdevtool.py unpacked the RKFW and RKAF again; loader and all six members match their inputs",
+  "same_as_20261218-2036-win1": {
+    "MiniLoaderAll.bin": true,
+    "uboot.img": true,
+    "package-file": true,
+    "gpt positions and names (so /data stays where it was)": true,
+    "files in boot.img (Image, DTB, extlinux.conf)": true,
+    "U-Boot FIT components (ATF, OP-TEE, U-Boot, its FDT)": true,
+    "U-Boot boot command": true,
+    "changed members": [
+      "boot.img",
+      "parameter.txt",
+      "rootfs.img"
+    ]
+  }
+}

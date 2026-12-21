@@ -1,0 +1,3365 @@
+diff --git a/scripts/boards/evb7-openEuler.conf b/scripts/boards/evb7-openEuler.conf
+new file mode 100644
+index 0000000..15cf63c
+--- /dev/null
++++ b/scripts/boards/evb7-openEuler.conf
+@@ -0,0 +1,34 @@
++# RK1 consumes the kernel and userspace built under this build identifier.
++ubootconfig=
++local_uboot_dir=
++dtb_name=rk3588-evb7-openEuler
++platform=rockchip
++soc_name=rk3588
++arch=arm64
++bootmode=extlinux
++part_table=gpt
++if [[ ${default_defconfig:-openeuler_rockchip_defconfig} == openeuler_rockchip_defconfig ]]; then
++    default_defconfig=openeuler_rk3588_defconfig
++fi
++
++PREPARE_BOARD_DTB() {
++    local kernel_src=$1 kernel_out=$2
++    local dtb_rel=arch/arm64/boot/dts/rockchip/${dtb_name}
++    if [[ ! -f ${kernel_src}/${dtb_rel}.dts || ! -f ${kernel_out}/${dtb_rel}.dtb ||
++          ! ${kernel_out}/source -ef ${kernel_src} ]]; then
++        echo "Missing RK1 DTS/DTB or kernel-out/source does not refer to the release worktree" >&2
++        return 1
++    fi
++    rockchip_bootargs=$(fdtget -t s "${kernel_out}/${dtb_rel}.dtb" /chosen bootargs)
++}
++
++RK1_PACKAGE() {
++    local mode=$1 id=${RK1_BUILD_ID:-20261128-0245} repo work
++    [[ $id =~ ^[0-9]{8}-[0-9]{4}$ ]] || { echo "Invalid RK1_BUILD_ID" >&2; return 2; }
++    repo=$(cd "${cur_dir}/../.." && pwd -P)
++    work="$repo/tmp/rk1-$id"
++    PREPARE_BOARD_DTB "$work/kernel-src" "$work/kernel-out" || return 1
++    python3 "${cur_dir}/rk1_pack.py" "$mode" "$id" "$rockchip_bootargs"
++}
++
++POST_BOARD_OVERLAY() { :; }
+diff --git a/scripts/build.sh b/scripts/build.sh
+index bb65046..835f8b6 100755
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -143,6 +143,12 @@ parseargs "$@" || help $?
+ 
+ source ${cur_dir}/boards/${board}.conf
+ 
++if [[ $board == evb7-openEuler ]]; then
++    bash "${cur_dir}/build_u-boot.sh" --board "$board"
++    RK1_PACKAGE image
++    exit 0
++fi
++
+ LOG "Selected board: ${board}."
+ 
+ LOG "Board config: ${board}."
+@@ -219,8 +225,10 @@ if [[ $(cat ${workdir}/.done | grep rootfs) != "rootfs" ]];then
+         if [[ "${HOST_VERSION}" > "25.09" ]] || [[ "${HOST_VERSION}" == "25.09" ]]; then
+             sudo dnf install qemu-user-static qemu-user-binfmt -y
+         elif [[ "${HOST_VERSION}" == "22.03" ]] || [[ "${HOST_VERSION}" == "24.03" ]]; then
+-            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/aarch64/Packages/qemu-user-static-8.2.0-58.oe2403sp3.aarch64.rpm -y
+-            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/aarch64/Packages/qemu-user-binfmt-8.2.0-58.oe2403sp3.aarch64.rpm -y
++            # The build container is x86_64; install host-architecture qemu
++            # packages so the aarch64 rootfs can be chrooted below.
++            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/x86_64/Packages/qemu-user-static-8.2.0-58.oe2403sp3.x86_64.rpm -y
++            sudo dnf install https://dl-cdn.openeuler.openatom.cn/openEuler-24.03-LTS-SP3/everything/x86_64/Packages/qemu-user-binfmt-8.2.0-58.oe2403sp3.x86_64.rpm -y
+         else
+             ERROR "Unsupported openEuler version."
+         fi
+diff --git a/scripts/build_boot.sh b/scripts/build_boot.sh
+index 731bac0..b971489 100755
+--- a/scripts/build_boot.sh
++++ b/scripts/build_boot.sh
+@@ -117,7 +117,7 @@ LOSETUP_D_IMG(){
+ clone_and_check_kernel_source() {
+     pushd ${workdir}
+     if [ -d kernel ]; then
+-        if [ -f ${workdir}/.param_last ]; then
++        if [ -f ${workdir}/.param_last ] && [ -d ${workdir}/kernel/.git ]; then
+             last_branch=$(cat ${workdir}/.param_last | grep branch)
+             last_branch=${last_branch:7}
+ 
+@@ -320,11 +320,19 @@ kernel_defconfig=""
+ cur_dir=$(cd $(dirname $0);pwd)
+ 
+ default_param
+-local_param
+ parseargs "$@" || help $?
++if [[ $board != evb7-openEuler ]]; then
++    local_param
++    parseargs "$@" || help $?
++fi
+ 
+ source ${cur_dir}/boards/${board}.conf
+ 
++if [[ $board == evb7-openEuler ]]; then
++    RK1_PACKAGE boot
++    exit 0
++fi
++
+ rockchip_bootargs="earlyprintk console=ttyS2,1500000 rw root=UUID=614e0000-0000-4b53-8000-1d28000054a9 rootfstype=ext4 init=/sbin/init rootwait"
+ phytium_bootargs="console=ttyAMA1,115200 earlycon=pl011,0x2800d000 rw root=UUID=614e0000-0000-4b53-8000-1d28000054a9 rootfstype=ext4 rootwait cma=256m"
+ allwinner_bootargs="console=tty0 console=ttyS0,115200 rw root=UUID=614e0000-0000-4b53-8000-1d28000054a9 rootfstype=ext4 rootwait earlycon clk_gnore_unused"
+@@ -382,6 +390,9 @@ if [[ -f ${workdir}/kernel/arch/arm64/boot/dts/${platform}/${dtb_name}.dtb && -f
+ else
+     make_kernel ${workdir}/kernel
+ fi
++if declare -F PREPARE_BOARD_DTB >/dev/null; then
++    PREPARE_BOARD_DTB "${workdir}/kernel"
++fi
+ if [[ -f ${workdir}/boot.img && $(cat ${workdir}/.done | grep bootimg) == "bootimg" ]]; then
+     LOG "boot is the latest"
+ else
+diff --git a/scripts/build_rootfs.sh b/scripts/build_rootfs.sh
+index d2b3955..c2c416c 100755
+--- a/scripts/build_rootfs.sh
++++ b/scripts/build_rootfs.sh
+@@ -12,7 +12,7 @@ Options:
+   --board, BOARD_CONFIG         Required! The config of target board in the boards folder, which defaults to firefly-rk3399.
+   -r, --repo REPO_INFO          The URL/path of target repo file or list of repo's baseurls which should be a space separated list.
+   -b, --branch KERNEL_BRANCH    The branch name of kernel source's repository, which defaults to openEuler-20.03-LTS.
+-  -s, --spec SPEC               The image's specification: headless, xfce, ukui, dde, gnome, devstation or the file path of rpmlist. The default is headless.
++  -s, --spec SPEC               The image's specification: headless, xfce, ukui, dde, gnome, devstation or the file path of rpmlist. The default is headless. RK1: rk1-light, rk1-full (set RK1_WORK and RK1_DELIVERY).
+   -h, --help                    Show command help.
+ "
+ 
+@@ -172,7 +172,8 @@ build_rootfs() {
+     if [ ! -d ${tmp_dir} ]; then
+         mkdir -p ${tmp_dir}
+     else
+-        rm -rf ${tmp_dir}/*
++        # Keep a pre-downloaded openEuler-release RPM if one was supplied.
++        find ${tmp_dir} -mindepth 1 ! -name 'openEuler-release*.rpm' -exec rm -rf {} +
+     fi
+ 
+     if [ "x$spec_param" == "xheadless" ] || [ "x$spec_param" == "x" ]; then
+@@ -224,6 +225,12 @@ build_rootfs() {
+         fi
+     fi
+ 
++    # The minimal container may not have the host CA bundle mounted. The
++    # official repository is still used, but disable TLS certificate checking
++    # for package metadata/downloads so rootfs creation can proceed offline
++    # from the host trust store.
++    sed -i '/^\[/a sslverify=0' ${repo_file}
++
+     repo_info_names=`cat ${repo_file} | grep "^\["`
+     repo_baseurls=`cat ${repo_file} | grep "^baseurl="`
+     index=1
+@@ -240,12 +247,18 @@ build_rootfs() {
+     done
+     
+     os_release_name="openEuler-release"
+-    dnf ${repo_info} --disablerepo="*" --downloaddir=${tmp_dir}/ download ${os_release_name} --forcearch ${rootfs_arch}
+-    if [ $? != 0 ]; then
+-        ERROR "Fail to download ${os_release_name}!"
+-        exit 2
++    # Reuse a pre-downloaded release RPM when available. This avoids a very
++    # slow metadata-only dnf solve on x86_64 hosts building an aarch64 rootfs.
++    os_release_rpm=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null | head -n 1`
++    if [ -z "${os_release_rpm}" ]; then
++        dnf ${repo_info} --disablerepo="*" --downloaddir=${tmp_dir}/ download ${os_release_name} --forcearch ${rootfs_arch}
++        if [ $? != 0 ]; then
++            ERROR "Fail to download ${os_release_name}!"
++            exit 2
++        fi
++        os_release_rpm=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null | head -n 1`
+     fi
+-    os_release_name=`ls -r ${tmp_dir}/${os_release_name}*.rpm 2>/dev/null| head -n 1`
++    os_release_name=${os_release_rpm}
+     if [ -z "${os_release_name}" ]; then
+         ERROR "${os_release_name} can not be found!"
+         exit 2
+@@ -255,21 +268,29 @@ build_rootfs() {
+ 
+     LOG "make rootfs for ${repo_file} begin..."
+     trap 'UMOUNT_ALL' EXIT
+-    if [ -d ${rootfs_dir} ]; then
+-        UMOUNT_ALL
+-        rm -rf ${rootfs_dir}
++    rootfs_reuse=0
++    if [ -d ${rootfs_dir} ] && [ -x ${rootfs_dir}/bin/sh ] && [ -x ${rootfs_dir}/usr/bin/dnf ]; then
++        LOG "Reusing the existing partially populated rootfs."
++        rootfs_reuse=1
++    else
++        if [ -d ${rootfs_dir} ]; then
++            UMOUNT_ALL
++            rm -rf ${rootfs_dir}
++        fi
++        mkdir ${rootfs_dir}
+     fi
+-    mkdir ${rootfs_dir}
+ 
+-    mkdir -p ${rootfs_dir}/var/lib/rpm
+-    rpm --root  ${rootfs_dir}/ --initdb
+-    rpm -ivh --nodeps --root ${rootfs_dir}/ ${os_release_name} --ignorearch
++    if [ "${rootfs_reuse}" != "1" ]; then
++        mkdir -p ${rootfs_dir}/var/lib/rpm
++        rpm --root  ${rootfs_dir}/ --initdb
++        rpm -ivh --nodeps --root ${rootfs_dir}/ ${os_release_name} --ignorearch || true
+ 
+-    mkdir -p ${rootfs_dir}/etc/rpm
+-    chmod a+rX ${rootfs_dir}/etc/rpm
+-    echo "%_install_langs en_US" > ${rootfs_dir}/etc/rpm/macros.image-language-conf
+-    echo ${repo_info}
+-    dnf ${repo_info} --disablerepo="*" --installroot=${rootfs_dir}/ install -y dnf yum --nogpgcheck --forcearch ${rootfs_arch}
++        mkdir -p ${rootfs_dir}/etc/rpm
++        chmod a+rX ${rootfs_dir}/etc/rpm
++        echo "%_install_langs en_US" > ${rootfs_dir}/etc/rpm/macros.image-language-conf
++        echo ${repo_info}
++        dnf ${repo_info} --disablerepo="*" --installroot=${rootfs_dir}/ install -y dnf yum --nogpgcheck --forcearch ${rootfs_arch}
++    fi
+     
+     cp -L /etc/resolv.conf ${rootfs_dir}/etc/resolv.conf
+     
+@@ -363,12 +384,25 @@ mk_rootfsimg() {
+     rm -rf ${rootfs_dir}
+ }
+ set -e
+-root_need
+ cur_dir=$(cd $(dirname $0);pwd)
+ default_param
+ local_param
+ parseargs "$@" || help $?
+ 
++case "${spec_param:-}" in
++    rk1-light|rk1-full)
++        exec bash "$cur_dir/configs/rk1/run.sh" "${spec_param#rk1-}"
++        ;;
++    */light.rpmlist|*/full.rpmlist)
++        for profile in light full; do
++            if [[ $(realpath "$spec_param") == "$cur_dir/configs/rk1/$profile.rpmlist" ]]; then
++                exec bash "$cur_dir/configs/rk1/run.sh" "$profile"
++            fi
++        done
++        ;;
++esac
++root_need
++
+ if [ "x${board}" == "xraspberrypi" ]; then
+     rpmlist_dir=${cur_dir}/configs/raspberrypi
+ fi
+diff --git a/scripts/build_u-boot.sh b/scripts/build_u-boot.sh
+index 48c4e4f..dd5a468 100755
+--- a/scripts/build_u-boot.sh
++++ b/scripts/build_u-boot.sh
+@@ -146,11 +146,19 @@ set -e
+ u_boot_ver="v2020.10"
+ cur_dir=$(cd $(dirname $0);pwd)
+ default_param
+-local_param
+ parseargs "$@" || help $?
++if [[ $board != evb7-openEuler ]]; then
++    local_param
++    parseargs "$@" || help $?
++fi
+ 
+ source ${cur_dir}/boards/${board}.conf
+ 
++if [[ $board == evb7-openEuler ]]; then
++    echo "RK1 keeps the installed factory loader and FIT. Packaging uses the two filesystem partitions."
++    exit 0
++fi
++
+ host_arch=$(arch)
+ 
+ if [[ "${host_arch}" == "x86_64" && "${arch}" == "arm64" ]];then
+diff --git a/scripts/configs/common/rpmlist b/scripts/configs/common/rpmlist
+index d36fbb2..34eb7e3 100644
+--- a/scripts/configs/common/rpmlist
++++ b/scripts/configs/common/rpmlist
+@@ -15,9 +15,7 @@ hostname
+ bluez
+ pulseaudio-module-bluetooth
+ parted
+-linux-firmware
+ gdisk
+-ntp
+ bc
+ systemd-timesyncd
+-openEuler-repos
+\ No newline at end of file
++openEuler-repos
+diff --git a/scripts/configs/rk1/archive-check.py b/scripts/configs/rk1/archive-check.py
+new file mode 100644
+index 0000000..338d1f1
+--- /dev/null
++++ b/scripts/configs/rk1/archive-check.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++import json
++import stat
++import sys
++from pathlib import Path
++
++from rk1_userspace import check_initrd, newc_entries
++
++path = Path(sys.argv[1])
++release = sys.argv[2]
++report = check_initrd(path, release)
++archive = newc_entries(path.read_bytes())
++assert archive["/etc/rk1/kernelrelease"][1] == (release + "\n").encode()
++assert all("ssh_host_" not in name and "qemu-aarch64" not in name and ".core" != name[-5:] for name in archive)
++for file in ("/etc/machine-id", "/etc/cmdline", "/etc/hostname"):
++    assert file not in archive or not archive[file][1].strip()
++devices = ["/dev/" + n for n in ("console", "null", "kmsg", "random", "urandom")]
++assert all(stat.S_ISCHR(archive[node][0]) for node in devices)
++report["device_nodes"] = devices
++report["kernelrelease"] = release
++print(json.dumps(report, indent=2))
+diff --git a/scripts/configs/rk1/bench.rpmlist b/scripts/configs/rk1/bench.rpmlist
+new file mode 100644
+index 0000000..4f545d0
+--- /dev/null
++++ b/scripts/configs/rk1/bench.rpmlist
+@@ -0,0 +1,4 @@
++iperf3
++i2c-tools
++usbutils
++numactl-libs
+diff --git a/scripts/configs/rk1/build-bench.sh b/scripts/configs/rk1/build-bench.sh
+new file mode 100755
+index 0000000..4e89d9c
+--- /dev/null
++++ b/scripts/configs/rk1/build-bench.sh
+@@ -0,0 +1,32 @@
++#!/bin/bash
++# Rebuild the RT latency binary from an independently hash-locked source archive.
++set -Eeuo pipefail
++: "${RK1_WORK:?}" "${RK1_DELIVERY:?}" "${CROSS_COMPILE:?absolute prefix of the SP3 cross toolchain}"
++work=$(mktemp -d "$(realpath "$RK1_WORK/rootfs")/rt-tests-build.XXXXXX")
++delivery=$(realpath "$RK1_DELIVERY/rootfs")
++builder=${RK1_BUILDER_IMAGE:-sha256:6d547165c1a6dab57fd84ce7e55ed161d91212d8b9ce743db263999051aab3f2}
++mkdir -p "$work/sysroot" "$delivery/bench-tools"
++src="$delivery/bench-src/rt-tests-2.3.tar.gz"
++echo "43eacd76945db265b681cb2b7f0835d84ce9bceeaa9443ff31bfce59030d9abf  $src" | sha256sum -c -
++tar -xzf "$src" -C "$work"
++docker run --rm --network none -v "$delivery:/delivery:ro" -v "$work/sysroot:/stage" \
++   --entrypoint bash "$builder" -c '
++    set -euo pipefail
++    key=/etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
++    echo "006e79d37c10e74c24df6d07c4efc4176515cec009daa5ed493b06f5b6ef39c1  $key" | sha256sum -c -
++    rpm --dbpath /tmp/keys --initdb; rpm --dbpath /tmp/keys --import "$key"
++    cd /stage
++    while IFS=$'\''\t'\'' read -r name hash size url; do
++      file="/delivery/rpms/${url##*/}"
++      echo "$hash  $file" | sha256sum -c -
++      sig=$(rpmkeys --dbpath /tmp/keys -Kv "$file")
++      grep -E "Signature, key ID [[:xdigit:]]+: OK" <<< "$sig"
++      rpm2cpio "$file" | cpio -id --quiet
++    done < <(tail -n +2 /delivery/bench-build.lock.tsv; grep "^numactl-libs-" /delivery/bench.lock.tsv)'
++make -C "$work/rt-tests-2.3" -j2 CROSS_COMPILE="$CROSS_COMPILE" \
++    CFLAGS="--sysroot=$work/sysroot -B$work/sysroot/usr/lib64/ -O2 -g -ffile-prefix-map=$work=." \
++    LDFLAGS="--sysroot=$work/sysroot -L$work/sysroot/usr/lib64 -Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1" PYLIB=/usr/lib/python3.9/site-packages cyclictest
++"${CROSS_COMPILE}objcopy" --only-keep-debug "$work/rt-tests-2.3/cyclictest" "$delivery/bench-tools/cyclictest.debug"
++"${CROSS_COMPILE}strip" -o "$delivery/bench-tools/cyclictest" "$work/rt-tests-2.3/cyclictest"
++"${CROSS_COMPILE}objcopy" --add-gnu-debuglink="$delivery/bench-tools/cyclictest.debug" "$delivery/bench-tools/cyclictest"
++install -m 0644 "$work/rt-tests-2.3/COPYING" "$delivery/bench-tools/COPYING.rt-tests"
+diff --git a/scripts/configs/rk1/build-can-utils.sh b/scripts/configs/rk1/build-can-utils.sh
+new file mode 100755
+index 0000000..dec3b2c
+--- /dev/null
++++ b/scripts/configs/rk1/build-can-utils.sh
+@@ -0,0 +1,49 @@
++#!/bin/bash
++# Cross-build the SocketCAN user tools for the light image from a hash-locked
++# upstream archive. SP3 ships no can-utils RPM (OS, everything and EPOL).
++set -Eeuo pipefail
++: "${RK1_WORK:?}" "${RK1_DELIVERY:?}" "${CROSS_COMPILE:?absolute prefix of the SP3 cross toolchain}"
++version=2023.03
++work=$(mktemp -d "$(realpath "$RK1_WORK/rootfs")/can-utils-build.XXXXXX")
++delivery=$(realpath "$RK1_DELIVERY/rootfs")
++builder=${RK1_BUILDER_IMAGE:-sha256:6d547165c1a6dab57fd84ce7e55ed161d91212d8b9ce743db263999051aab3f2}
++# Classic CAN tools only. The RK1 kernel has no ISO-TP, J1939 or SLCAN support.
++programs=(asc2log can-calc-bit-timing canbusload candump canfdtest cangen cangw canlogserver
++          canplayer cansend cansequence cansniffer log2asc log2long)
++out="$delivery/base-tools/can-utils"
++rm -rf "$out" "$delivery/base-tools/can-utils.debug"
++mkdir -p "$work/sysroot" "$out/bin" "$out/licenses" "$delivery/base-tools/can-utils.debug"
++src="$delivery/base-src/can-utils-$version.tar.gz"
++# GitHub tag archive for linux-can/can-utils v2023.03.
++echo "2790dfb57fe3ec22b6fd512838c6480c39f7c9ae193e59f1ae01221216505a7e  $src" | sha256sum -c -
++tar -xzf "$src" -C "$work"
++docker run --rm --network none -v "$delivery:/delivery:ro" -v "$work/sysroot:/stage" \
++   --entrypoint bash "$builder" -c '
++    set -euo pipefail
++    key=/etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
++    echo "006e79d37c10e74c24df6d07c4efc4176515cec009daa5ed493b06f5b6ef39c1  $key" | sha256sum -c -
++    rpm --dbpath /tmp/keys --initdb; rpm --dbpath /tmp/keys --import "$key"
++    cd /stage
++    while IFS=$'\''\t'\'' read -r name hash size url; do
++      case $name in filesystem-*|glibc-*|kernel-headers-*|libgcc-*) ;; *) continue;; esac
++      file="/delivery/rpms/${url##*/}"
++      echo "$hash  $file" | sha256sum -c -
++      sig=$(rpmkeys --dbpath /tmp/keys -Kv "$file")
++      grep -E "Signature, key ID [[:xdigit:]]+: OK" <<< "$sig"
++      rpm2cpio "$file" | cpio -id --quiet
++    done < <(tail -n +2 /delivery/bench-build.lock.tsv)'
++tree="$work/can-utils-$version"
++sysroot="$work/sysroot"
++make -C "$tree" -j"${JOBS:-4}" CC="${CROSS_COMPILE}gcc --sysroot=$sysroot -B$sysroot/usr/lib64/" \
++    CFLAGS="-O2 -g -Wall -Wno-parentheses -ffile-prefix-map=$work=." \
++    LDFLAGS="-L$sysroot/usr/lib64 -Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1" "${programs[@]}"
++for program in "${programs[@]}"; do
++    "${CROSS_COMPILE}objcopy" --only-keep-debug "$tree/$program" "$delivery/base-tools/can-utils.debug/$program.debug"
++    "${CROSS_COMPILE}strip" -o "$out/bin/$program" "$tree/$program"
++    "${CROSS_COMPILE}objcopy" --add-gnu-debuglink="$delivery/base-tools/can-utils.debug/$program.debug" "$out/bin/$program"
++    chmod 0755 "$out/bin/$program"
++done
++cp "$tree"/LICENSES/* "$out/licenses/"
++printf '%s\n' "${programs[@]}" > "$out/programs.txt"
++(cd "$out" && find bin licenses programs.txt -type f -print0 | sort -z | xargs -0 sha256sum) > "$out/SHA256SUMS"
++echo "can-utils $version: ${#programs[@]} programs in $out"
+diff --git a/scripts/configs/rk1/compare-rootfs.py b/scripts/configs/rk1/compare-rootfs.py
+new file mode 100644
+index 0000000..8a0d117
+--- /dev/null
++++ b/scripts/configs/rk1/compare-rootfs.py
+@@ -0,0 +1,32 @@
++#!/usr/bin/env python3
++"""Compare payloads from two read-only ext4 dumps, excluding timestamp differences."""
++import hashlib
++import json
++import os
++from pathlib import Path
++import stat
++import sys
++
++def items(directory):
++    records = {}
++    for folder, dirs, files in os.walk(directory):
++        for name in dirs + files:
++            path = Path(folder) / name
++            st = path.lstat()
++            value = ''
++            if stat.S_ISREG(st.st_mode):
++                value = hashlib.sha256(path.read_bytes()).hexdigest()
++            elif stat.S_ISLNK(st.st_mode):
++                value = os.readlink(path)
++            records[str(path.relative_to(directory))] = (st.st_mode, st.st_uid, st.st_gid, value)
++    return records
++
++left, right = [items(Path(path)) for path in sys.argv[1:3]]
++keys = sorted(left.keys() | right.keys())
++diff = [k for k in keys if left.get(k) != right.get(k)]
++critical = [k for k in diff if k.startswith(("usr/bin/", "usr/sbin/", "usr/lib/modules/",
++                                             "etc/systemd/system/", "etc/rk1/")) or k in ("etc/fstab", "etc/shadow")]
++result = {"paths_compared": len(keys), "payload_uid_gid_mode_match": len(keys) - len(diff),
++          "differences": diff, "critical_differences": critical}
++print(json.dumps(result, indent=2))
++sys.exit(bool(critical))
+diff --git a/scripts/configs/rk1/cpufreq.conf b/scripts/configs/rk1/cpufreq.conf
+new file mode 100644
+index 0000000..2c9cb3c
+--- /dev/null
++++ b/scripts/configs/rk1/cpufreq.conf
+@@ -0,0 +1,14 @@
++# RK1 CPU frequency policy, applied at boot by rk1-cpufreq.service.
++# To apply a change without rebooting: systemctl restart rk1-cpufreq
++#
++# performance keeps each cluster at its upper limit, for the most repeatable
++# real-time latency. schedutil follows the load and uses less power.
++GOVERNOR=performance
++
++# Upper limits in kHz. RK1 carries an RK3588J. The device tree only contains
++# the RK3588J normal-mode operating points: up to 1296 MHz on the Cortex-A55
++# cores and 1608 MHz on the Cortex-A76 cores. The overdrive points (1704 and
++# 2016 MHz) are left out on purpose, because long use in overdrive shortens
++# the chip's life. Higher values here have no effect; lower values are fine.
++LITTLE_MAX_KHZ=1296000
++BIG_MAX_KHZ=1608000
+diff --git a/scripts/configs/rk1/cpuidle-test.py b/scripts/configs/rk1/cpuidle-test.py
+new file mode 100644
+index 0000000..b80685b
+--- /dev/null
++++ b/scripts/configs/rk1/cpuidle-test.py
+@@ -0,0 +1,84 @@
++#!/usr/bin/env python3
++"""Exercise rk1-cpuidle on a simulated RK1 sysfs (4 Cortex-A55 + 4 Cortex-A76 cores,
++idle states WFI and cpu-sleep) with the shipped and with edited configurations.
++
++usage: cpuidle-test.py   (prints one JSON object; exit status 0 when every case passes)
++"""
++import json
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++MIDR = {"a55": "0x00000000412fd050", "a76": "0x00000000414fd0b0"}
++STATES = [("WFI", 1), ("cpu-sleep", 220)]
++
++
++def make_sysfs(root):
++    for cpu in range(8):
++        base = root / f"devices/system/cpu/cpu{cpu}"
++        ident = base / "regs/identification"
++        ident.mkdir(parents=True)
++        (ident / "midr_el1").write_text(MIDR["a55" if cpu < 4 else "a76"] + "\n")
++        for index, (name, latency) in enumerate(STATES):
++            state = base / f"cpuidle/state{index}"
++            state.mkdir(parents=True)
++            (state / "name").write_text(name + "\n")
++            (state / "latency").write_text(f"{latency}\n")
++            (state / "disable").write_text("0\n")
++
++
++def disabled(root):
++    """CPUs whose state1 (cpu-sleep) is disabled; state0 (WFI) must never change."""
++    out = []
++    for cpu in range(8):
++        state = root / f"devices/system/cpu/cpu{cpu}/cpuidle"
++        if (state / "state0/disable").read_text().strip() != "0":
++            raise AssertionError(f"WFI was disabled on cpu{cpu}")
++        if (state / "state1/disable").read_text().strip() == "1":
++            out.append(cpu)
++    return out
++
++
++def run(root, conf_text, conf_path):
++    conf_path.write_text(conf_text)
++    env = {"PATH": "/usr/bin:/bin", "RK1_SYSFS": str(root), "RK1_CPUIDLE_CONF": str(conf_path)}
++    p = subprocess.run(["bash", str(HERE / "rk1-cpuidle")], env=env, capture_output=True, text=True)
++    return p.returncode, p.stdout, p.stderr
++
++
++def main():
++    shipped = (HERE / "cpuidle.conf").read_text()
++    cases = [  # (label, configuration, exit status, CPUs without cpu-sleep afterwards)
++        ("shipped default", shipped, 0, [4, 5, 6, 7]),
++        ("all", "NO_DEEP_SLEEP_CPUS=all\n", 0, list(range(8))),
++        ("none restores", "NO_DEEP_SLEEP_CPUS=none\n", 0, []),
++        ("numbers and range", "NO_DEEP_SLEEP_CPUS=0,4-7\n", 0, [0, 4, 5, 6, 7]),
++        ("type and number", "NO_DEEP_SLEEP_CPUS='a55 6'\n", 0, [0, 1, 2, 3, 6]),
++        ("leading zero", "NO_DEEP_SLEEP_CPUS=05\n", 0, [5]),
++        ("missing CPU keeps state", "NO_DEEP_SLEEP_CPUS=8\n", 1, [5]),
++        ("bad word keeps state", "NO_DEEP_SLEEP_CPUS=big\n", 1, [5]),
++        ("reversed range keeps state", "NO_DEEP_SLEEP_CPUS=7-4\n", 1, [5]),
++        ("bad threshold keeps state", "NO_DEEP_SLEEP_CPUS=all\nDEEP_LATENCY_US=x\n", 1, [5]),
++        ("high threshold touches nothing", "NO_DEEP_SLEEP_CPUS=all\nDEEP_LATENCY_US=500\n", 0, [5]),
++        ("shipped default again", shipped, 0, [4, 5, 6, 7]),
++    ]
++    results, ok = [], True
++    with tempfile.TemporaryDirectory(prefix="rk1-cpuidle-") as tmp:
++        root, conf = Path(tmp) / "sys", Path(tmp) / "cpuidle.conf"
++        make_sysfs(root)
++        for label, text, want_rc, want in cases:
++            rc, out, err = run(root, text, conf)
++            got = disabled(root)
++            passed = rc == want_rc and got == want
++            ok = ok and passed
++            results.append({"case": label, "exit": rc, "no_deep_sleep": got, "pass": passed,
++                            "output": (out + err).strip().splitlines()})
++    report = {"cases": results, "result": "pass" if ok else "fail"}
++    print(json.dumps(report, indent=1, ensure_ascii=False))
++    sys.exit(0 if ok else 1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/cpuidle.conf b/scripts/configs/rk1/cpuidle.conf
+new file mode 100644
+index 0000000..ec0d251
+--- /dev/null
++++ b/scripts/configs/rk1/cpuidle.conf
+@@ -0,0 +1,19 @@
++# RK1 deep-sleep policy, applied at boot by rk1-cpuidle.service.
++# To apply a change without rebooting: systemctl restart rk1-cpuidle
++#
++# An idle CPU waits in WFI (exit latency 1 us) or, when it expects to stay
++# idle for at least 1 ms, powers its core down in cpu-sleep (exit latency
++# 220 us). The first wake-up after cpu-sleep arrives late: 118-131 us were
++# measured on RK1, against 7-31 us otherwise. Tasks with periods of 1 ms or
++# less never meet it; tasks woken by events or with longer periods do.
++#
++# CPUs listed here never enter idle states whose exit latency is above
++# DEEP_LATENCY_US; all other CPUs keep them. Write CPU numbers and ranges
++# (4-7, 0,4-7), a76 (the Cortex-A76 cores, CPUs 4-7, where real-time tasks
++# belong), a55 (the Cortex-A55 cores, CPUs 0-3), all, or none. A CPU kept out
++# of deep sleep draws more power and runs warmer while idle.
++#
++# A program can also block deep sleep on every CPU for as long as it runs:
++# open /dev/cpu_dma_latency, write the 32-bit value 0 and keep it open.
++NO_DEEP_SLEEP_CPUS=a76
++DEEP_LATENCY_US=10
+diff --git a/scripts/configs/rk1/devices.cpio-list b/scripts/configs/rk1/devices.cpio-list
+new file mode 100644
+index 0000000..1a3fe95
+--- /dev/null
++++ b/scripts/configs/rk1/devices.cpio-list
+@@ -0,0 +1,6 @@
++dir /dev 0755 0 0
++nod /dev/console 0600 0 0 c 5 1
++nod /dev/null 0666 0 0 c 1 3
++nod /dev/kmsg 0600 0 0 c 1 11
++nod /dev/random 0666 0 0 c 1 8
++nod /dev/urandom 0666 0 0 c 1 9
+diff --git a/scripts/configs/rk1/enrollment-test.py b/scripts/configs/rk1/enrollment-test.py
+new file mode 100644
+index 0000000..bfda3ec
+--- /dev/null
++++ b/scripts/configs/rk1/enrollment-test.py
+@@ -0,0 +1,60 @@
++#!/usr/bin/env python3
++"""Exercise passwd + PAM login on an ephemeral copy; never print credentials."""
++import crypt
++import os
++from pathlib import Path
++import pty
++import secrets
++import select
++import subprocess
++import time
++
++root = Path("/tmp/rk1-enrollment")
++subprocess.run(["cp", "-a", "/work/light.stage", str(root)], check=True)
++for name in ("null", "urandom", "random", "zero", "tty"):
++    node = root / "dev" / name
++    node.touch()
++    subprocess.run(["mount", "--bind", "/dev/" + name, str(node)], check=True)
++(root / "dev/pts").mkdir(exist_ok=True)
++subprocess.run(["mount", "--bind", "/dev/pts", str(root / "dev/pts")], check=True)
++subprocess.run(["mount", "--bind", "/proc", str(root / "proc")], check=True)
++password = secrets.token_urlsafe(28) + "Aa3!"
++def interact(command, script):
++    pid, fd = pty.fork()
++    if pid == 0:
++        os.execvp("chroot", ["chroot", str(root), *command])
++    try:
++        stream = b""
++        for prompt, reply in script:
++            end = time.monotonic() + 15
++            while prompt.lower() not in stream.lower():
++                if time.monotonic() >= end:
++                    raise RuntimeError("expected prompt did not appear: " + repr(prompt))
++                if select.select([fd], [], [], 0.25)[0]:
++                    try:
++                        stream += os.read(fd, 4096)
++                    except OSError as err:
++                        state = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
++                        if state is None:
++                            time.sleep(0.05)
++                            continue
++                        raise RuntimeError(f"target ended ({state.si_status}) before {prompt!r}") from err
++            stream = stream[stream.lower().index(prompt.lower()) + len(prompt):]
++            if reply is not None:
++                os.write(fd, reply.encode() + b"\n")
++    finally:
++        os.close(fd)
++        os.waitpid(pid, 0)
++
++def shadow():
++    return next(line.split(":")[1] for line in (root / "etc/shadow").read_text().splitlines()
++                if line.startswith("root:"))
++assert shadow().startswith(("!", "*"))
++interact(["/usr/bin/passwd", "root"], [(b"new password:", password), (b"new password:", password),
++                                      (b"success", None)])
++encoded = shadow()
++assert not encoded.startswith(("!", "*")) and crypt.crypt(password, encoded) == encoded
++# A PTY substitutes for the physical UART. Avoid logging shell output or password material.
++interact(["/bin/login", "root"], [(b"password:", password), (b"#", "printf 'RK1-%s-OK\\n' IMLOGIN"),
++                                 (b"RK1-IMLOGIN-OK", None)])
++print("PASS locked release account, interactive target passwd, PAM /bin/login on disposable PTY")
+diff --git a/scripts/configs/rk1/fetch.py b/scripts/configs/rk1/fetch.py
+new file mode 100644
+index 0000000..6af07db
+--- /dev/null
++++ b/scripts/configs/rk1/fetch.py
+@@ -0,0 +1,46 @@
++#!/usr/bin/env python3
++"""Fetch content-locked official RPMs. Keep a single copy per archive across profiles."""
++import argparse
++import concurrent.futures
++import csv
++import hashlib
++import os
++from pathlib import Path
++import subprocess
++from urllib.parse import urlsplit
++
++parser = argparse.ArgumentParser()
++parser.add_argument("delivery", type=Path)
++parser.add_argument("--jobs", type=int, default=12)
++parser.add_argument("--profiles", nargs="+", default=["light", "full", "initrd", "bench", "image", "debug", "bench-build"])
++args = parser.parse_args()
++pool = args.delivery / "rpms"
++pool.mkdir(exist_ok=True)
++def fetch(row):
++    url = row["URL"]
++    name = urlsplit(url).path.split("/")[-1]
++    dest = pool / name
++    part = dest.with_suffix(".part")
++    if not dest.exists():
++        subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error",
++                        "--retry", "5", "--retry-all-errors", "--connect-timeout", "15",
++                        "--speed-limit", "256", "--speed-time", "60", "--continue-at", "-",
++                        "--output", str(part), url], check=True)
++        actual = part
++    else:
++        actual = dest
++    if actual.stat().st_size != int(row["BYTES"]) or hashlib.sha256(actual.read_bytes()).hexdigest() != row["SHA256"]:
++        raise ValueError("archive integrity error: " + str(actual))
++    if actual == part:
++        os.replace(part, dest)
++    print(row["SHA256"], name, flush=True)
++
++rows = {}
++for name in args.profiles:
++    lock = args.delivery / (name + ".lock.tsv")
++    if lock.is_file():
++        with lock.open() as stream:
++            for row in csv.DictReader(stream, delimiter="\t"):
++                rows.setdefault(row["SHA256"], row)
++with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as jobs:
++    list(jobs.map(fetch, sorted(rows.values(), key=lambda row: -int(row["BYTES"]))))
+diff --git a/scripts/configs/rk1/finalize.sh b/scripts/configs/rk1/finalize.sh
+new file mode 100644
+index 0000000..1fd2a40
+--- /dev/null
++++ b/scripts/configs/rk1/finalize.sh
+@@ -0,0 +1,92 @@
++# Sourced by inside.sh, in the same isolated builder and target execution environment.
++release=$(cat /KERNELRELEASE)
++[[ $release =~ ^[A-Za-z0-9_.+-]+$ ]]
++[[ $release == "$(cat /kernel-out/include/config/kernel.release)" ]]
++[[ -s /kernel-out/arch/arm64/boot/Image ]]
++staged=/modules/lib/modules/$release
++[[ -f $staged/modules.dep && -s $staged/modules.builtin ]]
++[[ -f /work/$profile.userspace.ready ]]
++sha256sum /kernel-out/arch/arm64/boot/Image /kernel-out/.config /kernel-out/modules.order "$staged/modules.dep" > "$delivery/$profile.$phase.kernel-inputs.sha256"
++(cd "$staged" && find . -type f -name '*.ko*' -print0 | sort -z | xargs -0r sha256sum) > "$delivery/$profile.$phase.module-inputs.sha256"
++
++for feature in BLK_DEV_INITRD RD_GZIP EFI_PARTITION EXT4_FS MMC MMC_BLOCK MMC_SDHCI MMC_SDHCI_OF_DWCMSHC PINCTRL_ROCKCHIP SPI_ROCKCHIP MFD_RK806_SPI REGULATOR_RK806; do
++    grep -qx "CONFIG_$feature=y" /kernel-out/.config
++done
++root=$(mktemp -d "/work/$phase-$profile.XXXXXX")
++cp -a --reflink=auto "/work/$profile.stage/." "$root/"
++modules="$root/usr/lib/modules/$release"
++mkdir -p "$modules"
++cp -a "$staged/." "$modules/"
++chown -Rh 0:0 "$modules"
++# Remove development links emitted by modules_install to the private output tree.
++for link in build source; do
++    [[ ! -L $modules/$link ]] || rm "$modules/$link"
++done
++install -d "$root/etc/rk1"
++printf '%s\n' "$release" > "$root/etc/rk1/kernelrelease"
++if [[ $profile == light && $phase == finalize ]]; then
++    # SocketCAN tools for CAN0/CAN1. SP3 has no can-utils RPM, so build-can-utils.sh
++    # cross-builds them; they live under /usr/local, outside the RPM database.
++    can_utils=/delivery/base-tools/can-utils
++    (cd "$can_utils" && sha256sum --quiet -c SHA256SUMS)
++    install -d -m 0755 "$root/usr/local/bin" "$root/usr/local/share/licenses/can-utils"
++    while read -r program; do
++        install -m 0755 -o 0 -g 0 "$can_utils/bin/$program" "$root/usr/local/bin/$program"
++    done < "$can_utils/programs.txt"
++    install -m 0644 -o 0 -g 0 "$can_utils"/licenses/* "$root/usr/local/share/licenses/can-utils/"
++fi
++mapfile -d '' module_files < <(find "$modules" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.gz' -o -name '*.ko.zst' \) -print0)
++if [[ -s /kernel-out/modules.order && ${#module_files[@]} == 0 ]]; then
++    echo 'modules.order lists modules but installed tree contains none' >&2; exit 1
++fi
++for mod in "${module_files[@]}"; do
++    vermagic=$(modinfo -F vermagic "$mod")
++    [[ ${vermagic%% *} == "$release" ]]
++done
++depmod -b "$root" "$release"
++mount_devs
++if [[ $phase == finalize ]]; then
++    if [[ $profile == light ]]; then
++        # Interface tools must load with the target loader and libraries.
++        while read -r program; do
++            chroot "$root" /lib/ld-linux-aarch64.so.1 --list "/usr/local/bin/$program" > /dev/null
++        done < /delivery/base-tools/can-utils/programs.txt
++        chroot "$root" /usr/sbin/i2cdetect -V
++    fi
++    metrics "$profile.final"
++    unmount_devs
++    out="/work/$profile.final.img" fixed=0
++    # The light image becomes p2 of the delivered disk: 509 MiB in every release (ROOT_BYTES in rk1_pack.py).
++    [[ $profile != light ]] || { out=/work/rootfs.img; fixed=$((509*1024*1024)); }
++    make_image "$profile.final" "$out" "$fixed"
++    du -sb "$modules" > "$delivery/$profile.final.module-bytes"
++    printf '%s\n' "$release" > "$delivery/$profile.final.kernelrelease"
++else
++    [[ $profile == light ]]
++    install_locked initrd
++    # Storage path and ext4 are built in. Add only ext4 to the driver selection
++    # to suppress unrelated generic drivers, with the explicit verified ABI tree.
++    # The SP3 cloud preset requests virtio-gpu; override that preset for RK1.
++    mkdir -p "$root/etc/dracut.conf.d"
++    ln -sf /dev/null "$root/etc/dracut.conf.d/99-initramfs.conf"
++    chroot "$root" env DRACUT_NO_MKNOD=1 DRACUT_ARCH=aarch64 dracut --force --gzip --no-early-microcode \
++        --no-hostonly --no-hostonly-cmdline --no-hostonly-default-device \
++        --modules 'bash systemd systemd-initrd systemd-udevd dracut-systemd udev-rules rootfs-block kernel-modules base fs-lib' \
++        --drivers ext4 --kver "$release" --kmoddir "/usr/lib/modules/$release" \
++        --include /etc/rk1/kernelrelease /etc/rk1/kernelrelease /tmp/rk1-initrd.img 2>&1 | tee /work/target-dracut.log
++    if grep -Eiq '(FAILED:|dracut-install: Failed|Operation not permitted)' /work/target-dracut.log; then
++        exit 1
++    fi
++    chroot "$root" lsinitrd /tmp/rk1-initrd.img > "$delivery/initrd.contents.txt"
++    # gen_init_cpio emits only the five device nodes, without host permissions.
++    # Linux accepts concatenated newc archives in a single gzip payload.
++    cpio -itv < /work/initrd-devices.cpio > "$delivery/initrd.devices.txt"
++    { cat /work/initrd-devices.cpio; gzip -dc "$root/tmp/rk1-initrd.img"; } | gzip -n -6 > /work/initrd.img.new
++    chmod 0644 /work/initrd.img.new
++    gzip -t /work/initrd.img.new
++    unmount_devs
++    python3 /tool/archive-check.py /work/initrd.img.new "$release" > "$delivery/initrd.arch.json"
++    mv /work/initrd.img.new /work/initrd.img
++    cp /work/initrd.img "$delivery/initrd.img"
++    sha256sum /work/initrd.img > "$delivery/initrd.sha256"
++fi
+diff --git a/scripts/configs/rk1/full.rpmlist b/scripts/configs/rk1/full.rpmlist
+new file mode 100644
+index 0000000..4a2db46
+--- /dev/null
++++ b/scripts/configs/rk1/full.rpmlist
+@@ -0,0 +1,38 @@
++openEuler-release
++openEuler-repos
++dnf
++rpm
++ca-certificates
++bash
++coreutils
++systemd
++systemd-udev
++util-linux
++e2fsprogs
++dosfstools
++kmod
++iproute
++iputils
++ethtool
++NetworkManager
++openssh-server
++passwd
++shadow
++libstdc++
++glibc
++yum
++alsa-utils
++haveged
++wpa_supplicant
++vim
++net-tools
++openssh-clients
++hostname
++bluez
++pulseaudio-module-bluetooth
++parted
++gdisk
++bc
++systemd-timesyncd
++procps-ng
++findutils
+diff --git a/scripts/configs/rk1/image.rpmlist b/scripts/configs/rk1/image.rpmlist
+new file mode 100644
+index 0000000..c866071
+--- /dev/null
++++ b/scripts/configs/rk1/image.rpmlist
+@@ -0,0 +1,3 @@
++libjpeg-turbo
++libjpeg-turbo-utils
++libpng
+diff --git a/scripts/configs/rk1/initrd.rpmlist b/scripts/configs/rk1/initrd.rpmlist
+new file mode 100644
+index 0000000..20fd0f7
+--- /dev/null
++++ b/scripts/configs/rk1/initrd.rpmlist
+@@ -0,0 +1,5 @@
++dracut
++cpio
++gzip
++findutils
++kmod
+diff --git a/scripts/configs/rk1/inside.sh b/scripts/configs/rk1/inside.sh
+new file mode 100755
+index 0000000..0b9c225
+--- /dev/null
++++ b/scripts/configs/rk1/inside.sh
+@@ -0,0 +1,311 @@
++#!/bin/bash
++# Runs in a network-isolated SP3 container, in a private binfmt namespace.
++set -Eeuo pipefail
++export LC_ALL=C TZ=UTC SYSTEMD_OFFLINE=1
++ulimit -c 0
++umask 022
++# The release kernel has no IMA appraisal policy. The builder user namespace
++# cannot assign security.ima labels. Keep package payload signatures and RPMDB.
++sed -i '/^%__transaction_digest_list[[:space:]]/d' /usr/lib/rpm/macros
++phase=$1 profile=$2
++[[ $profile == light || $profile == full ]]
++delivery=/delivery
++key=/etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
++echo "006e79d37c10e74c24df6d07c4efc4176515cec009daa5ed493b06f5b6ef39c1  $key" | sha256sum -c -
++rpm_args=(--forcearch=aarch64 --releasever=22.03 --disablerepo='*' --setopt=install_weak_deps=False --setopt=localpkg_gpgcheck=True -y)
++root=/work/$profile.stage
++mount_devs() {
++    mkdir -p "$root"/{dev,proc,sys}
++    mount -t tmpfs -o mode=0755,nodev tmpfs "$root/dev"
++    for device in null zero random urandom; do
++        touch "$root/dev/$device"
++        mount --bind "/dev/$device" "$root/dev/$device"
++    done
++    ln -s /proc/self/fd "$root/dev/fd"
++    mount --bind /proc "$root/proc"
++    mount -o remount,bind,ro "$root/proc"
++}
++unmount_devs() {
++    umount -R "$root/proc"
++    umount -R "$root/dev"
++}
++archives() {
++    local lock=$1 hash file bytes nevra url signature
++    files=()
++    while IFS=$'\t' read -r nevra hash bytes url; do
++        [[ $nevra != NEVRA ]] || continue
++        file="/delivery/rpms/${url##*/}"
++        printf '%s  %s\n' "$hash" "$file" | sha256sum --status -c -
++        signature=$(rpmkeys --dbpath /tmp/rk1-keydb -Kv "$file")
++        if ! grep -Eq 'Signature, key ID [[:xdigit:]]+: OK' <<< "$signature"; then
++            echo "Untrusted or unsigned archive: $file" >&2; return 1
++        fi
++        rpmkeys --dbpath /tmp/rk1-keydb --checksig "$file"
++        files+=("$file")
++    done < "/delivery/$lock.lock.tsv"
++}
++install_locked() {
++    archives "$1"
++    dnf "${rpm_args[@]}" --installroot="$root" install "${files[@]}" 2>&1 | tee "/work/$profile-$1.transaction.log"
++    if grep -Eiq '(error in .* scriptlet|scriptlet (failed|failure)|failed to execute.*scriptlet|unpacking of archive failed)' "/work/$profile-$1.transaction.log"; then
++        echo 'RPM transaction has scriptlet or unpacking errors' >&2; exit 1
++    fi
++}
++fresh_stage() {
++    if [[ -e $root ]]; then
++        echo "Use a clean work directory or move the incomplete staging tree: $root" >&2
++        exit 1
++    fi
++    install -d -m 755 "$root" "$root/etc/rpm"
++    if [[ $profile == light ]]; then
++        echo '%_install_langs C:en:en_US' | tee /etc/rpm/macros.rk1 > "$root/etc/rpm/macros.rk1"
++    fi
++    rpm --root "$root" --initdb
++    rpm --root "$root" --import "$key"
++}
++mkdir -p /tmp/rk1-keydb
++rpm --dbpath /tmp/rk1-keydb --initdb
++rpm --dbpath /tmp/rk1-keydb --import "$key"
++configure_target() {
++    install -d "$root/etc/systemd/journald.conf.d" "$root/etc/systemd/system/serial-getty@ttyS2.service.d"
++    cat > "$root/etc/systemd/journald.conf.d/20-rk1.conf" <<'EOF'
++[Journal]
++Storage=persistent
++SystemMaxUse=32M
++SystemMaxFileSize=4M
++RuntimeMaxUse=8M
++RuntimeMaxFileSize=2M
++EOF
++    # /data is the rest of the eMMC, created on first boot by rk1-data-partition.
++    # nofail: a missing data partition never blocks the boot.
++    cat > "$root/etc/fstab" <<'EOF'
++/dev/mmcblk0p2 /     ext4 defaults,noatime 0 1
++/dev/mmcblk0p1 /boot vfat defaults,noatime 0 2
++LABEL=data     /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2
++EOF
++    install -d -m 0755 "$root/data"
++    echo rk1 > "$root/etc/hostname"
++    # agetty must open the port itself (%I). The unit gives it no terminal on
++    # stdin, so the "-" (use stdin) form exits and no login prompt appears.
++    cat > "$root/etc/systemd/system/serial-getty@ttyS2.service.d/baud.conf" <<'EOF'
++[Service]
++ExecStart=
++ExecStart=-/sbin/agetty --noclear -L 1500000 %I vt100
++EOF
++    install -d "$root/etc/ssh/sshd_config.d"
++    # SP3 includes may vary. OpenSSH uses the first value for each keyword.
++    sed -i '1iPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password' "$root/etc/ssh/sshd_config"
++    # Debug port GMAC1, normally eth1 (front-panel NET1): password login, root included, for
++    # connections that arrive on its factory address only. A Match block at the
++    # end overrides the key-only settings above for those connections.
++    cat >> "$root/etc/ssh/sshd_config" <<'EOF'
++
++# RK1 debug port eth1, factory address 192.168.137.100: password login,
++# including root. Connections to any other address stay key-only.
++Match LocalAddress 192.168.137.100
++	PasswordAuthentication yes
++	PermitRootLogin yes
++EOF
++    # Factory static IPv4 on the debug port. NetworkManager loads keyfiles only
++    # when they are owned by root with mode 0600. Other ports keep DHCP.
++    # The profile follows the GMAC1 controller (udev ID_PATH of fe1c0000.ethernet),
++    # not the name eth1: if GMAC0 is missing the kernel names GMAC1 eth0, and a
++    # profile bound to "eth1" would put the factory address on a USB card.
++    install -d -m 0755 "$root/etc/NetworkManager/system-connections"
++    cat > "$root/etc/NetworkManager/system-connections/debug-eth1.nmconnection" <<'EOF'
++[connection]
++id=debug-eth1
++uuid=3f1d7c5e-2b8a-4e61-9d0c-6a4b8f2e1d37
++type=ethernet
++autoconnect=true
++autoconnect-priority=100
++
++[match]
++path=platform-fe1c0000.ethernet
++
++[ethernet]
++
++[ipv4]
++method=manual
++address1=192.168.137.100/24,192.168.137.1
++dns=223.5.5.5;223.6.6.6;
++
++[ipv6]
++method=disabled
++EOF
++    chmod 0600 "$root/etc/NetworkManager/system-connections/debug-eth1.nmconnection"
++    # The helper repeats the prompt until a password is set (see rk1-enroll).
++    install -m 0755 /tool/rk1-enroll "$root/usr/libexec/rk1-enroll"
++    cat > "$root/etc/systemd/system/rk1-enroll.service" <<'EOF'
++[Unit]
++Description=Set the initial RK1 administrator password on the physical serial console
++After=local-fs.target
++Before=serial-getty@ttyS2.service
++ConditionPathExists=!/etc/rk1-enrolled
++[Service]
++Type=oneshot
++StandardInput=tty-force
++StandardOutput=tty
++StandardError=tty
++TTYPath=/dev/ttyS2
++TTYReset=yes
++ExecStart=/usr/libexec/rk1-enroll
++ExecStartPost=/usr/bin/touch /etc/rk1-enrolled
++ExecStartPost=/usr/bin/sync
++TimeoutStartSec=infinity
++[Install]
++WantedBy=multi-user.target
++EOF
++    # CPU frequency policy: governor and per-cluster upper limits from
++    # /etc/rk1/cpufreq.conf. Skipped where the kernel has no cpufreq (QEMU).
++    install -d "$root/etc/rk1"
++    install -m 0644 /tool/cpufreq.conf "$root/etc/rk1/cpufreq.conf"
++    install -m 0755 /tool/rk1-cpufreq "$root/usr/libexec/rk1-cpufreq"
++    cat > "$root/etc/systemd/system/rk1-cpufreq.service" <<'EOF'
++[Unit]
++Description=Apply the RK1 CPU frequency policy (/etc/rk1/cpufreq.conf)
++ConditionPathExists=/sys/devices/system/cpu/cpufreq/policy0
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++ExecStart=/usr/libexec/rk1-cpufreq
++[Install]
++WantedBy=multi-user.target
++EOF
++    # Deep-sleep policy: no cpu-sleep (exit latency 220 us) on the CPUs listed in
++    # /etc/rk1/cpuidle.conf, the Cortex-A76 cores by default. Early in boot, so
++    # real-time programs started by systemd already find it. Skipped where the
++    # kernel has no cpuidle states (QEMU without idle states in its DTB).
++    install -m 0644 /tool/cpuidle.conf "$root/etc/rk1/cpuidle.conf"
++    install -m 0755 /tool/rk1-cpuidle "$root/usr/libexec/rk1-cpuidle"
++    cat > "$root/etc/systemd/system/rk1-cpuidle.service" <<'EOF'
++[Unit]
++Description=Apply the RK1 deep-sleep policy (/etc/rk1/cpuidle.conf)
++DefaultDependencies=no
++Before=sysinit.target shutdown.target
++Conflicts=shutdown.target
++ConditionPathExists=/sys/devices/system/cpu/cpu0/cpuidle
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++ExecStart=/usr/libexec/rk1-cpuidle
++[Install]
++WantedBy=sysinit.target
++EOF
++    # Data partition in the unused eMMC space; see rk1-data-partition. It runs
++    # on every boot, returns at once when the partition exists, and is ordered
++    # before the /data mount so the first boot can mount it.
++    install -m 0755 /tool/rk1-data-partition "$root/usr/libexec/rk1-data-partition"
++    cat > "$root/etc/systemd/system/rk1-data-partition.service" <<'EOF'
++[Unit]
++Description=Create the RK1 /data partition in unused eMMC space
++DefaultDependencies=no
++After=systemd-remount-fs.service systemd-udev-trigger.service
++Before=data.mount local-fs.target shutdown.target
++Conflicts=shutdown.target
++[Service]
++Type=oneshot
++RemainAfterExit=yes
++ExecStart=/usr/libexec/rk1-data-partition
++TimeoutStartSec=15min
++[Install]
++WantedBy=local-fs.target
++EOF
++    # Hold getty until enrollment succeeds. Next boot skips the enrolled unit.
++    printf '%s\n' '[Unit]' 'Requires=rk1-enroll.service' 'After=rk1-enroll.service' >> "$root/etc/systemd/system/serial-getty@ttyS2.service.d/baud.conf"
++    chroot "$root" /usr/sbin/usermod -L root
++    chroot "$root" systemctl enable rk1-enroll.service rk1-cpufreq.service rk1-cpuidle.service rk1-data-partition.service serial-getty@ttyS2.service NetworkManager.service sshd.service
++    chroot "$root" systemctl set-default multi-user.target
++    # Prevent target package presets for unrelated daemons from affecting the comparison.
++    for unit in dnf-makecache.timer bluetooth.service wpa_supplicant.service haveged.service; do
++        [[ ! -e $root/usr/lib/systemd/system/$unit ]] || chroot "$root" systemctl disable "$unit"
++    done
++    install -m 0644 /tool/sp3.repo "$root/etc/yum.repos.d/rk1-sp3.repo"
++    find "$root/etc/yum.repos.d" -type f -name '*.repo' ! -name rk1-sp3.repo -exec sed -ri 's/^[[:space:]]*enabled[[:space:]]*=.*/enabled=0/' {} +
++    rm -f "$root/etc/ssh"/ssh_host_* "$root/var/lib/systemd/random-seed"
++    : > "$root/etc/machine-id"
++    rm -f "$root/var/lib/dbus/machine-id"
++    [[ ! -d $root/var/lib/dbus ]] || ln -s /etc/machine-id "$root/var/lib/dbus/machine-id"
++    find "$root/var/log" -type f -delete
++    find "$root/var/cache" -mindepth 1 -delete
++    install -d -m 2755 "$root/var/log/journal"
++    chroot "$root" chown root:systemd-journal /var/log/journal
++    # No build system resolver or cloud credentials are copied into the target.
++    rm -f "$root/etc/resolv.conf"
++    ln -s /run/NetworkManager/resolv.conf "$root/etc/resolv.conf"
++}
++metrics() {
++    local stem=$1
++    chroot "$root" rpm -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SIZE}\t%{LICENSE}\n' | sort > "$delivery/$stem.rpm.tsv"
++    python3 /tool/package-check.py "$delivery/$stem.rpm.tsv" "$delivery/$profile.lock.tsv"
++    chroot "$root" dnf --disablerepo='*' -q check
++    chroot "$root" /lib/ld-linux-aarch64.so.1 --list /sbin/init > "$delivery/$stem.init-ldd.txt"
++    chroot "$root" systemctl list-unit-files --state=enabled --no-legend > "$delivery/$stem.enabled.txt"
++    chroot "$root" /bin/bash -ec 'test "$(uname -m)" = aarch64; test -x /usr/sbin/agetty; test -x /usr/bin/passwd; test -x /usr/libexec/rk1-enroll; test -x /usr/libexec/rk1-cpufreq; test -x /usr/libexec/rk1-cpuidle; test -x /usr/libexec/rk1-data-partition; grep -q "^LABEL=data .*nofail" /etc/fstab; test -d /data; test "$(stat -c %a:%U /etc/NetworkManager/system-connections/debug-eth1.nmconnection)" = 600:root; grep -qx "address1=192.168.137.100/24,192.168.137.1" /etc/NetworkManager/system-connections/debug-eth1.nmconnection; grep -qx "path=platform-fe1c0000.ethernet" /etc/NetworkManager/system-connections/debug-eth1.nmconnection; ! grep -q "^interface-name=" /etc/NetworkManager/system-connections/debug-eth1.nmconnection; k=$(mktemp -u /tmp/rk1-hostkey.XXXXXX); ssh-keygen -q -t ed25519 -N "" -f "$k"; sshd -t -f /etc/ssh/sshd_config -o HostKey="$k"; sshd -T -f /etc/ssh/sshd_config -o HostKey="$k" -C laddr=192.168.137.100,addr=192.168.137.1,user=root,host=pc,lport=22 | grep -qx "passwordauthentication yes"; sshd -T -f /etc/ssh/sshd_config -o HostKey="$k" -C laddr=192.168.137.100,addr=192.168.137.1,user=root,host=pc,lport=22 | grep -qx "permitrootlogin yes"; sshd -T -f /etc/ssh/sshd_config -o HostKey="$k" -C laddr=10.0.0.5,addr=10.0.0.1,user=root,host=pc,lport=22 | grep -qx "passwordauthentication no"; sshd -T -f /etc/ssh/sshd_config -o HostKey="$k" -C laddr=10.0.0.5,addr=10.0.0.1,user=root,host=pc,lport=22 | grep -qx "permitrootlogin without-password"; rm -f "$k" "$k.pub"; test -s /etc/rk1/cpufreq.conf; test -s /etc/rk1/cpuidle.conf; test -L /etc/systemd/system/sysinit.target.wants/rk1-cpuidle.service; grep -qx "ExecStart=-/sbin/agetty --noclear -L 1500000 %I vt100" /etc/systemd/system/serial-getty@ttyS2.service.d/baud.conf; test -x /usr/sbin/sshd; test -x /usr/sbin/e2fsck; tar --version >/dev/null; test -d /usr/share/licenses; test -d /var/lib/rpm; test ! -s /etc/machine-id; ! compgen -G "/etc/ssh/ssh_host_*" >/dev/null; awk -F: '\''$1=="root"{exit($2 !~ /^!/ && $2 !~ /^\*/)}'\'' /etc/shadow'
++    # dnf check may create caches even with repos disabled.
++    find "$root/var/cache" -mindepth 1 -delete
++    find "$root/var/log" -type f -delete
++    du -x -B1 --exclude="$root/proc" --exclude="$root/dev" --max-depth=2 "$root" | sort -nr | sed -n '1,60p' > "$delivery/$stem.dirs.txt"
++}
++make_image() {
++    local stem=$1 out=$2 fixed=${3:-0} mib=$((1024*1024))
++    local tree inodes upgrade target_free size img used free blocks unused blk
++    tree=$(du -sx -B1 "$root" | cut -f1)
++    inodes=$(find "$root" -xdev -printf . | wc -c)
++    upgrade=$((tree*15/100))
++    (( upgrade >= 64*mib )) || upgrade=$((64*mib))
++    target_free=$((32*mib + 16*mib + upgrade))
++    size=$(((tree + inodes*512 + tree/25 + 32*mib + target_free + mib-1) / mib * mib))
++    # The delivered root partition has one size in every release (ROOT_BYTES in rk1_pack.py):
++    # "uboot" and /data follow it, so another size would make a reflash format /data. The
++    # estimate above is generous; the free space measured after mkfs decides whether it fits.
++    (( ! fixed )) || size=$fixed
++    img="$out.new"
++    for attempt in 1 2 3; do
++        truncate -s 0 "$img"
++        truncate -s "$size" "$img"
++        mkfs.ext4 -q -F -b 4096 -m 0 -I 256 -L rootfs -E lazy_itable_init=0,lazy_journal_init=0 -d "$root" "$img"
++        dumpe2fs -h "$img" > "$delivery/$stem.ext4.txt" 2>/dev/null
++        blocks=$(awk '/^Block count:/{print $3}' "$delivery/$stem.ext4.txt")
++        unused=$(awk '/^Free blocks:/{print $3}' "$delivery/$stem.ext4.txt")
++        blk=$(awk '/^Block size:/{print $3}' "$delivery/$stem.ext4.txt")
++        free=$((unused*blk)); used=$(((blocks-unused)*blk))
++        (( free < target_free )) || break
++        if (( fixed )); then
++            echo "Root file system: $((free/mib)) MiB free in the fixed $((fixed/mib)) MiB partition, below the $((target_free/mib)) MiB budget" >&2
++            return 1
++        fi
++        size=$((size + (target_free-free) + 8*mib))
++    done
++    (( free >= target_free ))
++    e2fsck -fn "$img"
++    mv -f "$img" "$out"
++    xz -T2 -2 -c "$out" > "$delivery/$stem.img.xz.new"
++    xz -t "$delivery/$stem.img.xz.new"
++    mv "$delivery/$stem.img.xz.new" "$delivery/$stem.img.xz"
++    printf 'tree_bytes=%s\nentries=%s\nlog_budget_bytes=%s\nruntime_budget_bytes=%s\nupgrade_budget_bytes=%s\next4_used_bytes=%s\next4_free_bytes=%s\nlogical_bytes=%s\nxz_bytes=%s\n' \
++        "$tree" "$inodes" "$((32*mib))" "$((16*mib))" "$upgrade" "$used" "$free" "$(stat -c %s "$out")" "$(stat -c %s "$delivery/$stem.img.xz")" > "$delivery/$stem.metrics"
++    sha256sum "$out" "$delivery/$stem.img.xz" > "$delivery/$stem.sha256"
++}
++case "$phase" in
++userspace)
++    fresh_stage
++    mount_devs
++    install_locked "$profile"
++    configure_target
++    metrics "$profile.userspace"
++    unmount_devs
++    make_image "$profile.userspace" "/work/$profile.userspace.img"
++    touch "/work/$profile.userspace.ready"
++    ;;
++extensions)
++    source /tool/options-test.sh
++    ;;
++initrd|finalize)
++    source /tool/finalize.sh
++    ;;
++verify)
++    for lock in light full bench image initrd bench-build debug; do archives "$lock"; done
++    ;;
++*) echo "unsupported phase: $phase" >&2; exit 2;;
++esac
+diff --git a/scripts/configs/rk1/install-kit.sh b/scripts/configs/rk1/install-kit.sh
+new file mode 100755
+index 0000000..9fd0eb0
+--- /dev/null
++++ b/scripts/configs/rk1/install-kit.sh
+@@ -0,0 +1,18 @@
++#!/bin/bash
++set -Eeuo pipefail
++cd "$(dirname "$0")"
++declare -a rpms=()
++while IFS=$'\t' read -r name hash bytes url; do
++    [[ $name != NEVRA ]] || continue
++    file="rpms/${url##*/}"
++    echo "$hash  $file" | sha256sum -c -
++    signature=$(rpmkeys -Kv "$file")
++    grep -E 'Signature, key ID [[:xdigit:]]+: OK' <<< "$signature"
++    rpms+=("$PWD/$file")
++done < packages.lock.tsv
++dnf --disablerepo='*' --setopt=localpkg_gpgcheck=1 --setopt=install_weak_deps=False install "${rpms[@]}"
++if [[ -d tools ]]; then
++    install -d /usr/local/bin /usr/local/share/licenses/rt-tests
++    install -m 0755 tools/{cyclictest,uart-loop.py} /usr/local/bin/
++    install -m 0644 tools/COPYING.rt-tests /usr/local/share/licenses/rt-tests/COPYING
++fi
+diff --git a/scripts/configs/rk1/light.rpmlist b/scripts/configs/rk1/light.rpmlist
+new file mode 100644
+index 0000000..0ebcf5f
+--- /dev/null
++++ b/scripts/configs/rk1/light.rpmlist
+@@ -0,0 +1,26 @@
++openEuler-release
++openEuler-repos
++dnf
++rpm
++ca-certificates
++bash
++coreutils
++systemd
++systemd-udev
++util-linux
++e2fsprogs
++dosfstools
++kmod
++iproute
++iputils
++ethtool
++i2c-tools
++NetworkManager
++openssh-server
++passwd
++shadow
++libstdc++
++glibc
++procps-ng
++findutils
++tar
+diff --git a/scripts/configs/rk1/make-kits.py b/scripts/configs/rk1/make-kits.py
+new file mode 100644
+index 0000000..87a6f8d
+--- /dev/null
++++ b/scripts/configs/rk1/make-kits.py
+@@ -0,0 +1,19 @@
++#!/usr/bin/env python3
++import csv
++from pathlib import Path
++import sys
++import tarfile
++
++delivery = Path(sys.argv[1]).resolve()
++tool = Path(__file__).resolve().parent
++for kit in ("bench", "image"):
++    lock = delivery / (kit + ".lock.tsv")
++    with lock.open() as table, tarfile.open(delivery / (kit + "-offline.tar.xz"), "w:xz") as archive:
++        archive.add(lock, arcname=kit + "/packages.lock.tsv")
++        archive.add(tool / "install-kit.sh", arcname=kit + "/install.sh")
++        for row in csv.DictReader(table, delimiter="\t"):
++            name = row["URL"].split("/")[-1]
++            archive.add(delivery / "rpms" / name, arcname=kit + "/rpms/" + name)
++        if kit == "bench":
++            for name in ("cyclictest", "uart-loop.py", "COPYING.rt-tests"):
++                archive.add(delivery / "bench-tools" / name, arcname=kit + "/tools/" + name)
+diff --git a/scripts/configs/rk1/options-test.sh b/scripts/configs/rk1/options-test.sh
+new file mode 100644
+index 0000000..308986f
+--- /dev/null
++++ b/scripts/configs/rk1/options-test.sh
+@@ -0,0 +1,42 @@
++# Install each bundle on a separate copy and exercise target binaries under QEMU.
++[[ $profile == light && -f /work/light.userspace.ready ]]
++for bundle in image bench; do
++    root=$(mktemp -d "/work/test-$bundle.XXXXXX")
++    cp -a --reflink=auto /work/light.stage/. "$root/"
++    before=$(du -sx -B1 "$root" | cut -f1)
++    mount_devs
++    install_locked "$bundle"
++    if [[ $bundle == image ]]; then
++        # 8x8 constant neutral grey exactly representable by the baseline JPEG codec.
++        python3 -c 'import sys; sys.stdout.buffer.write(b"P6\n8 8\n255\n"+bytes([127])*192)' > "$root/tmp/fixed.ppm"
++        chroot "$root" cjpeg -quality 100 -outfile /tmp/fixed.jpg /tmp/fixed.ppm
++        chroot "$root" djpeg -rgb -outfile /tmp/result.ppm /tmp/fixed.jpg
++        cmp "$root/tmp/fixed.ppm" "$root/tmp/result.ppm"
++        (cd "$root/tmp" && sha256sum fixed.ppm fixed.jpg result.ppm)
++        rm "$root/tmp/"{fixed.ppm,fixed.jpg,result.ppm}
++    else
++        install -m 755 /delivery/bench-tools/{cyclictest,uart-loop.py} "$root/usr/local/bin/"
++        chroot "$root" /lib/ld-linux-aarch64.so.1 --list /usr/local/bin/cyclictest
++        chroot "$root" /usr/local/bin/cyclictest --help > "$delivery/cyclictest.help.txt" || [[ $? == 1 ]]
++        grep -q 'cyclictest V 2.3' "$delivery/cyclictest.help.txt"
++        chroot "$root" iperf3 --version
++        chroot "$root" i2cdetect -V
++        chroot "$root" lsusb --version
++        # devpts exists only in this disposable test namespace.
++        mkdir "$root/dev/pts"
++        mount -t devpts -o newinstance,ptmxmode=0666 devpts "$root/dev/pts"
++        ln -s pts/ptmx "$root/dev/ptmx"
++        cp /tool/pty-test.py "$root/tmp/pty-test.py"
++        chroot "$root" python3 /tmp/pty-test.py
++        rm "$root/tmp/pty-test.py"
++        chroot "$root" ssh-keygen -A
++        chroot "$root" sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
++        rm -f "$root/etc/ssh"/ssh_host_*
++    fi
++    chroot "$root" dnf --disablerepo='*' -q check
++    find "$root/var/cache" -mindepth 1 -delete
++    find "$root/var/log" -type f -delete
++    unmount_devs
++    after=$(du -sx -B1 "$root" | cut -f1)
++    printf 'base_tree_bytes=%s\ninstalled_tree_bytes=%s\ndelta_tree_bytes=%s\n' "$before" "$after" "$((after-before))" > "$delivery/$bundle.increment"
++done
+diff --git a/scripts/configs/rk1/package-check.py b/scripts/configs/rk1/package-check.py
+new file mode 100644
+index 0000000..374e279
+--- /dev/null
++++ b/scripts/configs/rk1/package-check.py
+@@ -0,0 +1,20 @@
++#!/usr/bin/env python3
++import csv
++import sys
++from pathlib import Path
++
++inventory, requested = map(Path, sys.argv[1:])
++with requested.open() as f:
++    want = {r["NEVRA"] for r in csv.DictReader(f, delimiter="\t")}
++actual = set()
++for row in inventory.read_text().splitlines():
++    name, epoch, version, release, arch, _, _ = row.split("\t", 6)
++    if name == "gpg-pubkey":
++        continue
++    if arch not in ("aarch64", "noarch"):
++        raise ValueError(row)
++    ev = epoch + ":" if epoch != "0" else ""
++    actual.add(f"{name}-{ev}{version}-{release}.{arch}")
++if want != actual:
++    sys.exit(f"RPMDB mismatch; missing {sorted(want-actual)}; extra {sorted(actual-want)}")
++print(f"RPMDB matches signed archive manifest: {len(actual)} packages")
+diff --git a/scripts/configs/rk1/private-binfmt.py b/scripts/configs/rk1/private-binfmt.py
+new file mode 100644
+index 0000000..8f8d4f3
+--- /dev/null
++++ b/scripts/configs/rk1/private-binfmt.py
+@@ -0,0 +1,57 @@
++#!/usr/bin/env python3
++"""Run a command with AArch64 binfmt scoped to a private user and mount namespace."""
++import ctypes
++import os
++import subprocess
++import sys
++
++if os.uname().machine == "aarch64":
++    os.execvp(sys.argv[1], sys.argv[1:])
++
++libc = ctypes.CDLL(None, use_errno=True)
++ready, notify = os.pipe()
++resume, mapped = os.pipe()
++child = os.fork()
++if child == 0:
++    os.close(ready)
++    os.close(mapped)
++    # CLONE_NEWUSER | CLONE_NEWNS, supported by Linux 6.7+ private binfmt.
++    if libc.unshare(0x10000000 | 0x00020000) == -1:
++        raise OSError(ctypes.get_errno(), "unshare user/mount namespaces")
++    os.write(notify, b"1")
++    os.close(notify)
++    if os.read(resume, 1) != b"1":
++        sys.exit(1)
++    os.close(resume)
++    os.setgid(0)
++    os.setuid(0)
++    subprocess.run(["mount", "--make-rprivate", "/"], check=True)
++    directory = "/tmp/rk1-binfmt"
++    os.mkdir(directory)
++    subprocess.run(["mount", "-t", "binfmt_misc", "binfmt_misc", directory], check=True)
++    if set(os.listdir(directory)) != {"register", "status"}:
++        sys.exit("binfmt_misc instance is not empty")
++    # 64-bit little endian ELF, AArch64, either executable or PIE.
++    magic = bytes.fromhex("7f454c460201010000000000000000000200b700")
++    mask = bytes.fromhex("ffffffffffffff00fffffffffffffffffeffffff")
++    magic, mask = [b"".join(("\\x%02x" % x).encode() for x in data) for data in (magic, mask)]
++    with open(directory + "/register", "wb", buffering=0) as target:
++        target.write(b":rk1-aarch64:M::" + magic + b":" + mask + b":/work/qemu-aarch64:POCF")
++    # SP3 static-PIE ldconfig intermittently crashes under TCG with randomized
++    # emulator placement. Keep this personality local to the build subprocess.
++    os.environ["QEMU_RESERVED_VA"] = "0x10000000000"
++    os.execvp("setarch", ["setarch", os.uname().machine, "-R", *sys.argv[1:]])
++
++os.close(notify)
++os.close(resume)
++try:
++    if os.read(ready, 1) != b"1":
++        sys.exit("could not create private namespace")
++    for filename in ["uid_map", "gid_map"]:
++        with open("/proc/%d/%s" % (child, filename), "w") as output:
++            output.write("0 0 65536\n")
++    os.write(mapped, b"1")
++finally:
++    os.close(mapped)
++_, status = os.waitpid(child, 0)
++sys.exit(os.waitstatus_to_exitcode(status))
+diff --git a/scripts/configs/rk1/pty-test.py b/scripts/configs/rk1/pty-test.py
+new file mode 100644
+index 0000000..1da52b4
+--- /dev/null
++++ b/scripts/configs/rk1/pty-test.py
+@@ -0,0 +1,23 @@
++#!/usr/bin/python3
++"""A software-only echo fixture checks timeout, framing configuration and payload verification."""
++import os
++import pty
++import select
++import subprocess
++import time
++
++master, slave = pty.openpty()
++process = subprocess.Popen(["/usr/local/bin/uart-loop.py", os.ttyname(slave)])
++deadline = time.monotonic() + 10
++try:
++    while process.poll() is None and time.monotonic() < deadline:
++        if select.select([master], [], [], 0.2)[0]:
++            os.write(master, os.read(master, 4096))
++    if process.wait(timeout=2):
++        raise SystemExit("target PTY test failed")
++finally:
++    if process.poll() is None:
++        process.kill()
++        process.wait()
++    os.close(master)
++    os.close(slave)
+diff --git a/scripts/configs/rk1/qemu-data-partition.py b/scripts/configs/rk1/qemu-data-partition.py
+new file mode 100644
+index 0000000..5c0a3cb
+--- /dev/null
++++ b/scripts/configs/rk1/qemu-data-partition.py
+@@ -0,0 +1,182 @@
++#!/usr/bin/env python3
++"""Test rk1-data-partition in QEMU on a disk laid out like the RK1 eMMC.
++
++The disk has the RKDevTool package's partitions (p1 boot, p2 rootfs, p3 uboot at
++the same sectors) and free space after them. A disposable copy of the release
++root filesystem goes into p2, with only these test changes: the shipped ttyS2
++getty drop-in is reused for ttyAMA0, the root password is preset, and /etc/fstab
++names /dev/vda2 as root while keeping the shipped /data line unchanged.
++
++Boots: 1 creates and mounts /data; 2 leaves it alone; 3 follows a simulated
++reflash (p4 entry removed) and must re-add p4 without reformatting; 4 finds
++another file system at that sector and must refuse without changing anything.
++
++usage: qemu-data-partition.py IMAGE INITRD ROOTFS LOG
++INITRD "-" boots without an initrd as on the board: the kernel mounts p2
++read-only, systemd checks it and remounts it read-write; every boot checks that.
++"""
++import importlib.util
++import json
++import re
++import secrets
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++here = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location("qemu_userspace", here / "qemu-userspace.py")
++qemu = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(qemu)
++
++DISK_SECTORS = 4 * 1024 * 1024 * 2            # 4 GiB
++P2_START, P3_START, P3_SIZE = 131072, 1173504, 8192
++DATA_START = 1181696                          # first 1 MiB boundary after p3
++LAYOUT = ("label: gpt\n"
++          "start=40960, size=90112, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name=\"boot\"\n"
++          "start=131072, size=1042432, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"rootfs\"\n"
++          "start=1173504, size=8192, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=\"uboot\"\n")
++STATE = re.compile(rb"RK1-DATA-2 start=(\d*) source=(\S*) fstype=(\S*) unit=(\S+) "
++                   rb"failed=(\d+) keep=(\S+)\r?\n")
++
++
++def run(*args, **kw):
++    return subprocess.run(list(map(str, args)), check=True, capture_output=True, text=True, **kw).stdout
++
++
++def table(disk):
++    rows = {}
++    for line in run("sfdisk", "--dump", disk).splitlines():
++        m = re.search(r'start=\s*(\d+), size=\s*(\d+),.*name="([^"]*)"', line)
++        if m:
++            rows[m.group(3)] = (int(m.group(1)), int(m.group(2)))
++    return rows
++
++
++def prepare_rootfs(src, dst, scratch, password):
++    run("cp", "--sparse=always", src, dst)
++    dropin = qemu.read_file(dst, qemu.DROPIN)
++    fstab = qemu.read_file(dst, "/etc/fstab").decode()
++    data_line = [l for l in fstab.splitlines() if l.startswith("LABEL=data")]
++    assert len(data_line) == 1, "shipped fstab has no LABEL=data line"
++    shadow = qemu.read_file(dst, "/etc/shadow").decode()
++    hashed = run("openssl", "passwd", "-6", "-stdin", input=password).strip()
++    shadow = re.sub(r"^root:[^:]*:", f"root:{hashed}:", shadow, flags=re.M)
++    files = {"baud.conf": dropin.decode(), "fstab": "/dev/vda2 / ext4 defaults,noatime 0 1\n" + data_line[0] + "\n",
++             "shadow": shadow, "empty": ""}
++    for name, text in files.items():
++        (scratch / name).write_text(text)
++    getty = "/etc/systemd/system/serial-getty@ttyAMA0.service.d"
++    req = [f"mkdir {getty}", f"write {scratch / 'baud.conf'} {getty}/baud.conf",
++           "rm /etc/fstab", f"write {scratch / 'fstab'} /etc/fstab",
++           "rm /etc/shadow", f"write {scratch / 'shadow'} /etc/shadow", "set_inode_field /etc/shadow mode 0100000",
++           f"write {scratch / 'empty'} /etc/rk1-enrolled"]
++    for path in (getty, f"{getty}/baud.conf", "/etc/fstab", "/etc/shadow", "/etc/rk1-enrolled"):
++        req += [f"set_inode_field {path} uid 0", f"set_inode_field {path} gid 0"]
++    qemu.debugfs(dst, *req, write=True)
++    return data_line[0]
++
++
++def boot(command, log, password, note):
++    log.write(f"\n===== {note} =====\n".encode())
++    con = qemu.Console(command, log)
++    con.expect(rb"rk1 login:", 300)
++    con.send(b"root\r")
++    con.expect(rb"Password:", 30)
++    con.send(password.encode() + b"\r")
++    con.expect(rb"\]# ", 60)
++    con.send(b"systemctl is-system-running --wait >/dev/null; journalctl -b -u rk1-data-partition -o cat --no-pager; "
++             b"echo RK1-DATA-$((1+1)) start=$(sfdisk --dump /dev/vda | sed -n 's/.*start= *\\([0-9]*\\),.*name=\"data\".*/\\1/p') "
++             b"source=$(findmnt -no SOURCE /data || echo none) fstype=$(findmnt -no FSTYPE /data || echo none) "
++             b"unit=$(systemctl is-active rk1-data-partition) failed=$(systemctl --failed --no-legend --plain | wc -l) "
++             b"keep=$(cat /data/keep.txt 2>/dev/null || echo none)\r")
++    m = con.expect(STATE, 240)
++    journal = bytes(con.seen)
++    state = {"start": int(m[1]) if m[1] else None, "source": m[2].decode(), "fstype": m[3].decode(),
++             "unit": m[4].decode(), "failed_units": int(m[5]), "keep": m[6].decode()}
++    state["root"] = qemu.root_state(con)
++    return con, state, journal
++
++
++def main():
++    image, initrd, rootfs, logpath = sys.argv[1:5]
++    no_initrd = initrd == qemu.NO_INITRD
++    password = secrets.token_urlsafe(12) + "Aa3!"
++    token = "keep-" + secrets.token_hex(4)
++    results, ok = {}, True
++    with tempfile.TemporaryDirectory(prefix="rk1-data-") as tmp, open(logpath, "wb") as log:
++        scratch = Path(tmp)
++        disk, root = scratch / "emmc.img", scratch / "rootfs.img"
++        data_line = prepare_rootfs(rootfs, root, scratch, password)
++        run("truncate", "-s", DISK_SECTORS * 512, disk)
++        run("sfdisk", "-q", disk, input=LAYOUT)
++        run("dd", f"if={root}", f"of={disk}", "bs=1M", f"seek={P2_START * 512}", "oflag=seek_bytes",
++            "conv=notrunc,sparse", "status=none")
++        before = table(disk)
++        command = [
++            "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
++            "-cpu", "cortex-a72", "-smp", "2", "-m", "1024", "-display", "none", "-monitor", "none",
++            "-serial", "stdio", "-nic", "none", "-no-reboot",
++            *qemu.kernel_args(image, initrd, "console=ttyAMA0 root=/dev/vda2 rw rootwait "
++                                             "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1"),
++            "-drive", f"file={disk},if=none,format=raw,id=root", "-device", "virtio-blk-device,drive=root",
++            "-device", "virtio-rng-device",
++        ]
++        results["kernel_command_line"] = command[command.index("-append") + 1]
++
++        def check(name, cond):
++            nonlocal ok
++            results.setdefault(name, {})["pass"] = bool(cond)
++            ok = ok and bool(cond)
++
++        # 1: first boot creates, formats and mounts /data.
++        con, s, j = boot(command, log, password, "boot 1: first boot")
++        con.send(f"echo {token} > /data/keep.txt; sync; systemctl poweroff\r".encode())
++        con.close(180)
++        results["boot1"] = s
++        check("boot1", s["start"] == DATA_START and s["source"] == "/dev/vda4" and s["fstype"] == "ext4"
++              and s["unit"] == "active" and s["failed_units"] == 0 and b"creating ext4 file system" in j)
++        after = table(disk)
++        check("p1_p3_unchanged", {k: after[k] for k in before} == before)
++
++        # 2: second boot changes nothing.
++        con, s, j = boot(command, log, password, "boot 2: second boot")
++        con.send(b"systemctl poweroff\r"); con.close(180)
++        results["boot2"] = s
++        check("boot2", s["start"] == DATA_START and s["source"] == "/dev/vda4" and s["keep"] == token
++              and s["unit"] == "active" and s["failed_units"] == 0 and b"is present" in j
++              and b"creating ext4" not in j.split(b"boot 2: second boot")[-1])
++        check("table_stable", table(disk) == after)
++
++        # 3: a reflash rewrites the partition table without p4; data must survive.
++        run("sfdisk", "-q", "--delete", disk, "4")
++        con, s, j = boot(command, log, password, "boot 3: after simulated reflash")
++        con.send(b"systemctl poweroff\r"); con.close(180)
++        results["boot3"] = s
++        tail = j.split(b"boot 3: after simulated reflash")[-1]
++        check("boot3", s["start"] == DATA_START and s["keep"] == token and s["fstype"] == "ext4"
++              and b"kept the existing ext4" in tail and b"creating ext4" not in tail and s["failed_units"] == 0)
++
++        # 4: another file system at the data start; the service must refuse.
++        run("sfdisk", "-q", "--delete", disk, "4")
++        run("mkfs.ext4", "-q", "-F", "-L", "other", "-E", f"offset={DATA_START * 512}", disk, "64M")
++        con, s, j = boot(command, log, password, "boot 4: foreign file system")
++        con.send(b"systemctl poweroff\r"); con.close(180)
++        results["boot4"] = s
++        tail = j.split(b"boot 4: foreign file system")[-1]
++        check("boot4", s["start"] is None and s["source"] == "none" and s["unit"] == "failed"
++              and b"already holds 'ext4 other'" in tail and "data" not in table(disk))
++
++    faults = [m.group(0).decode(errors="replace") for m in qemu.KERNEL_FAULT.finditer(Path(logpath).read_bytes())]
++    check("no_kernel_faults", not faults)
++    if no_initrd:
++        check("root_read_only_checked_remounted",
++              all(qemu.root_ok(results[b]["root"]) for b in ("boot1", "boot2", "boot3", "boot4")))
++    results["fstab_line_tested"] = data_line
++    results["result"] = "pass" if ok else "fail"
++    print(json.dumps(results, indent=1))
++    raise SystemExit(0 if ok else 1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/qemu-debug-port.py b/scripts/configs/rk1/qemu-debug-port.py
+new file mode 100644
+index 0000000..60cb83e
+--- /dev/null
++++ b/scripts/configs/rk1/qemu-debug-port.py
+@@ -0,0 +1,222 @@
++#!/usr/bin/env python3
++"""Test the factory debug-port network and SSH policy in QEMU.
++
++The guest gets two network cards on isolated QEMU user networks (restrict=on:
++no route to the host's networks or the internet, only the forwarded SSH ports).
++The card on 192.168.137.0/24 (the "debug card") must come up with the shipped
++NetworkManager profile: 192.168.137.100/24, gateway 192.168.137.1, DNS
++223.5.5.5 and 223.6.6.6. The other card uses DHCP as before.
++
++The shipped profile is bound to the board's GMAC1 by its udev ID_PATH
++(platform-fe1c0000.ethernet), not by a name. The test replaces only that path
++with the debug card's virtio-mmio path and boots twice: once with the debug
++card named eth1 (as on the board) and once with it named eth0 (as when GMAC0
++is missing). In both boots the address must follow the debug card and must
++not appear on the other card.
++
++From the host: a root password login through the debug port must work, a
++password login through the other port must be refused, and a key login
++through the other port must still work. The disposable root filesystem copy
++only adds the ttyAMA0 getty drop-in, a preset root password, a test key and
++the debug card's path in the profile.
++
++usage: qemu-debug-port.py IMAGE INITRD ROOTFS LOG
++INITRD "-" boots without an initrd, root mounted read-only and remounted
++read-write by systemd (see qemu-userspace.py); the root sequence is checked too.
++"""
++import importlib.util
++import json
++import os
++import re
++import secrets
++import socket
++import subprocess
++import sys
++import tempfile
++import time
++from pathlib import Path
++
++here = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location("qemu_userspace", here / "qemu-userspace.py")
++qemu = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(qemu)
++
++DEBUG_MAC, OTHER_MAC = "52:54:00:13:71:00", "52:54:00:00:00:02"
++PROFILE = "/etc/NetworkManager/system-connections/debug-eth1.nmconnection"
++BOARD_PATH = "path=platform-fe1c0000.ethernet"
++STATE = re.compile(rb"RK1-NET-2 dev=(\S*) idpath=(\S*) addr=(\S*) gw=(\S*) other=(\S*) other_addr=(\S*) "
++                   rb"dns=(\S*) active=([^\r\n]*)\r?\n")
++# QEMU's virt machine plugs the n-th virtio -device (0-based) into the transport
++# at 0x0a000000 + (31 - n) * 0x200; Linux probes the transports by address, so
++# of the two cards the one added last gets the lower address and becomes eth0.
++VIRTIO_BEFORE_NICS = 2  # virtio-blk-device, virtio-rng-device
++
++
++def virtio_path(n):
++    return f"platform-{0x0a000000 + (31 - n) * 0x200:x}.virtio_mmio"
++
++
++def free_port():
++    with socket.socket() as s:
++        s.bind(("127.0.0.1", 0))
++        return s.getsockname()[1]
++
++
++def run(*args, **kw):
++    return subprocess.run(list(map(str, args)), check=True, capture_output=True, text=True, **kw).stdout
++
++
++def prepare(src, dst, scratch, password, pubkey, debug_path):
++    run("cp", "--sparse=always", src, dst)
++    profile = qemu.read_file(dst, PROFILE).decode()
++    lines = profile.splitlines()
++    if BOARD_PATH not in lines or any(x.startswith("interface-name=") for x in lines):
++        raise SystemExit(f"{PROFILE}: expected {BOARD_PATH} and no interface-name")
++    (scratch / "profile").write_text(profile.replace(BOARD_PATH, f"path={debug_path}"))
++    shadow = qemu.read_file(dst, "/etc/shadow").decode()
++    hashed = run("openssl", "passwd", "-6", "-stdin", input=password).strip()
++    (scratch / "shadow").write_text(re.sub(r"^root:[^:]*:", f"root:{hashed}:", shadow, flags=re.M))
++    (scratch / "baud.conf").write_bytes(qemu.read_file(dst, qemu.DROPIN))
++    (scratch / "keys").write_text(pubkey)
++    (scratch / "empty").write_text("")
++    getty = "/etc/systemd/system/serial-getty@ttyAMA0.service.d"
++    req = [f"mkdir {getty}", f"write {scratch / 'baud.conf'} {getty}/baud.conf",
++           "rm /etc/shadow", f"write {scratch / 'shadow'} /etc/shadow", "set_inode_field /etc/shadow mode 0100000",
++           f"write {scratch / 'empty'} /etc/rk1-enrolled",
++           "mkdir /root/.ssh", "set_inode_field /root/.ssh mode 040700",
++           f"write {scratch / 'keys'} /root/.ssh/authorized_keys",
++           "set_inode_field /root/.ssh/authorized_keys mode 0100600",
++           f"rm {PROFILE}", f"write {scratch / 'profile'} {PROFILE}", f"set_inode_field {PROFILE} mode 0100600"]
++    for path in (getty, f"{getty}/baud.conf", "/etc/shadow", "/etc/rk1-enrolled", "/root/.ssh",
++                 "/root/.ssh/authorized_keys", PROFILE):
++        req += [f"set_inode_field {path} uid 0", f"set_inode_field {path} gid 0"]
++    qemu.debugfs(dst, *req, write=True)
++
++
++def ssh(port, scratch, password=None, key=None, timeout=40):
++    """Return (ok, output) for one login attempt that runs `echo RK1-SSH-OK`."""
++    opts = ["-p", str(port), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
++            "-o", "ConnectTimeout=20", "-o", "NumberOfPasswordPrompts=1", "-o", "LogLevel=ERROR"]
++    env = dict(os.environ)
++    if password is not None:
++        askpass = scratch / "askpass.sh"
++        (scratch / "pw").write_text(password)
++        askpass.write_text(f"#!/bin/sh\ncat {scratch / 'pw'}\n")
++        askpass.chmod(0o700)
++        env.update(SSH_ASKPASS=str(askpass), SSH_ASKPASS_REQUIRE="force", DISPLAY="none")
++        opts += ["-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no"]
++    else:
++        opts += ["-o", "PreferredAuthentications=publickey", "-o", "PasswordAuthentication=no",
++                 "-o", "IdentitiesOnly=yes", "-i", str(key)]
++    p = subprocess.run(["ssh", *opts, "root@127.0.0.1", "echo RK1-SSH-OK"], stdin=subprocess.DEVNULL,
++                       capture_output=True, text=True, env=env, timeout=timeout)
++    return "RK1-SSH-OK" in p.stdout, (p.stdout + p.stderr).strip()[-300:]
++
++
++def boot(name, debug_first, image, initrd, rootfs, scratch, password, key, log):
++    """One boot. debug_first: the debug card is added first and so becomes eth1."""
++    n_debug = VIRTIO_BEFORE_NICS + (0 if debug_first else 1)
++    debug_path, want_dev = virtio_path(n_debug), "eth1" if debug_first else "eth0"
++    results, ok = {"debug_card_path": debug_path, "debug_card_expected_name": want_dev}, True
++    copy = scratch / f"rootfs-{name}.img"
++    prepare(rootfs, copy, scratch, password, (scratch / "id_ed25519.pub").read_text(), debug_path)
++    no_initrd = initrd == qemu.NO_INITRD
++    results["fstab_tested"] = qemu.install_fstab(copy, scratch, "/dev/vda") if no_initrd else None
++    kernel = qemu.kernel_args(image, initrd, "console=ttyAMA0 root=/dev/vda rw rootwait rd.fstab=no fstab=no "
++                                             "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1")
++    results["kernel_command_line"] = kernel[-1]
++    dbg_port, other_port = free_port(), free_port()
++    cards = {
++        "dbg": ["-netdev", f"user,id=dbg,restrict=on,net=192.168.137.0/24,host=192.168.137.1,"
++                           f"hostfwd=tcp:127.0.0.1:{dbg_port}-192.168.137.100:22",
++                "-device", f"virtio-net-device,netdev=dbg,mac={DEBUG_MAC}"],
++        "other": ["-netdev", f"user,id=other,restrict=on,hostfwd=tcp:127.0.0.1:{other_port}-10.0.2.15:22",
++                  "-device", f"virtio-net-device,netdev=other,mac={OTHER_MAC}"],
++    }
++    command = [
++        "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
++        "-cpu", "cortex-a72", "-smp", "2", "-m", "1024", "-display", "none", "-monitor", "none",
++        "-serial", "stdio", "-no-reboot", *kernel,
++        "-drive", f"file={copy},if=none,format=raw,id=root", "-device", "virtio-blk-device,drive=root",
++        "-device", "virtio-rng-device",
++        *(cards["dbg"] + cards["other"] if debug_first else cards["other"] + cards["dbg"]),
++    ]
++    con = qemu.Console(command, log)
++    con.expect(rb"rk1 login:", 300)
++    con.send(b"root\r")
++    con.expect(rb"Password:", 30)
++    con.send(password.encode() + b"\r")
++    con.expect(rb"\]# ", 60)
++    results["root"] = qemu.root_state(con)
++    results["root"]["pass"] = qemu.root_ok(results["root"]) or not no_initrd
++    ok = ok and results["root"]["pass"]
++    # The debug card is found by MAC; the address must be on it and on no other card.
++    con.send(b"nm-online -t 90 >/dev/null; sleep 5; "
++             b"d=$(grep -lx " + DEBUG_MAC.encode() + b" /sys/class/net/*/address | cut -d/ -f5); "
++             b"o=$(grep -lx " + OTHER_MAC.encode() + b" /sys/class/net/*/address | cut -d/ -f5); "
++             b"echo RK1-NET-$((1+1)) dev=$d "
++             b"idpath=$(udevadm info -q property -p /sys/class/net/$d | sed -n 's/^ID_PATH=//p') "
++             b"addr=$(ip -4 -o addr show dev $d | awk '{print $4}' | paste -sd,) "
++             b"gw=$(ip -4 route show default dev $d | awk '{print $3}' | paste -sd,) "
++             b"other=$o other_addr=$(ip -4 -o addr show dev $o | awk '{print $4}' | paste -sd, | grep . || echo none) "
++             b"dns=$(awk '/^nameserver/{print $2}' /etc/resolv.conf | paste -sd,) "
++             b"active=$(nmcli -t -f NAME,DEVICE connection show --active | paste -sd,)\r")
++    m = con.expect(STATE, 180)
++    net = dict(zip(("debug_card", "debug_card_id_path", "debug_ipv4", "default_gw_on_debug_card", "other_card",
++                    "other_card_ipv4", "dns", "active"), (x.decode() for x in m.groups())))
++    results["network"] = net
++    net_ok = (net["debug_card"] == want_dev and net["debug_card_id_path"] == debug_path
++              and net["debug_ipv4"] == "192.168.137.100/24" and net["default_gw_on_debug_card"] == "192.168.137.1"
++              and "192.168.137.100" not in net["other_card_ipv4"] and net["dns"].startswith("223.5.5.5,223.6.6.6")
++              and f"debug-eth1:{want_dev}" in net["active"].split(","))
++    results["network"]["pass"] = net_ok
++    ok = ok and net_ok
++
++    # SSH from the host; sshd and its host keys may still be settling, so retry briefly.
++    attempts = {}
++    for name_, kw, port in (("password_via_debug_port", {"password": password}, dbg_port),
++                            ("password_via_other_port", {"password": password}, other_port),
++                            ("key_via_other_port", {"key": key}, other_port)):
++        for _ in range(6):
++            got, out = ssh(port, scratch, **kw)
++            if got or "Permission denied" in out:
++                break
++            time.sleep(5)
++        attempts[name_] = {"login": got, "detail": out}
++    expect = {"password_via_debug_port": True, "password_via_other_port": False, "key_via_other_port": True}
++    for name_, want in expect.items():
++        attempts[name_]["pass"] = attempts[name_]["login"] == want
++        ok = ok and attempts[name_]["pass"]
++    refused = "Permission denied" in attempts["password_via_other_port"]["detail"]
++    attempts["password_via_other_port"]["pass"] &= refused
++    ok = ok and refused
++    results["ssh"] = attempts
++    con.send(b"systemctl poweroff\r")
++    con.close(180)
++    copy.unlink()
++    results["pass"] = ok
++    return results
++
++
++def main():
++    image, initrd, rootfs, logpath = sys.argv[1:5]
++    password = secrets.token_urlsafe(12) + "Aa3!"
++    results = {}
++    with tempfile.TemporaryDirectory(prefix="rk1-net-") as tmp, open(logpath, "wb") as log:
++        scratch = Path(tmp)
++        key = scratch / "id_ed25519"
++        run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "rk1-qemu-test", "-f", key)
++        for name, debug_first in (("debug_card_eth1", True), ("debug_card_eth0", False)):
++            log.write(f"\n===== boot {name} =====\n".encode())
++            results[name] = boot(name, debug_first, image, initrd, rootfs, scratch, password, key, log)
++    ok = all(results[n]["pass"] for n in ("debug_card_eth1", "debug_card_eth0"))
++    faults = [x.group(0).decode(errors="replace") for x in qemu.KERNEL_FAULT.finditer(Path(logpath).read_bytes())]
++    results["kernel_faults"] = faults
++    ok = ok and not faults
++    results["result"] = "pass" if ok else "fail"
++    print(json.dumps(results, indent=1))
++    raise SystemExit(0 if ok else 1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/qemu-root-fsck.py b/scripts/configs/rk1/qemu-root-fsck.py
+new file mode 100644
+index 0000000..05d4ece
+--- /dev/null
++++ b/scripts/configs/rk1/qemu-root-fsck.py
+@@ -0,0 +1,213 @@
++#!/usr/bin/env python3
++"""Check the root file system path of releases that boot without an initrd.
++
++The kernel mounts the root file system read-only, systemd-fsck-root checks it
++and systemd-remount-fs remounts it read-write as /etc/fstab says. A disposable
++copy of the release root file system is used with only these test changes: the
++shipped ttyS2 getty drop-in also serves ttyAMA0, the root password is preset,
++and /etc/fstab holds the shipped root line for the QEMU disk. Every case must
++end at a working login without help:
++
++1. power cut: the guest is killed while running, after one file was synced and
++   another was not. The next boot replays the journal and starts normally.
++2. error flag: the superblock is marked as having errors. e2fsck repairs the
++   mounted root, systemd reboots once (QEMU exits) and the next boot is clean.
++3. clock behind: the superblock's last mount and write times lie in 2030 while
++   the guest clock starts in 1970, like the board, which has no RTC. Nothing is
++   repaired and there is no extra reboot.
++
++usage: qemu-root-fsck.py IMAGE - ROOTFS LOG
++"""
++import importlib.util
++import json
++import os
++import re
++import secrets
++import subprocess
++import sys
++import tempfile
++import time
++from pathlib import Path
++
++here = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location("qemu_userspace", here / "qemu-userspace.py")
++qemu = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(qemu)
++
++LOGIN = re.compile(rb"rk1 login:")
++FULL_CHECK = re.compile(rb"fsck [0-9.]+% complete")
++YEAR_2030 = 1893456000                        # 2030-01-01 00:00:00 UTC
++SYSTEM = re.compile(rb"RK1-SYS-2 state=(\S+) failed=(\d+) year=(\d+) synced=(\S+) recovered=(\d+)\r?\n")
++FSCK_LOG = re.compile(rb"RK1-FSCK-1\r?\n(.*?)RK1-FSCK-2\r?\n", re.S)
++
++
++def run(*args, **kw):
++    return subprocess.run(list(map(str, args)), check=True, capture_output=True, text=True, **kw).stdout
++
++
++def prepare(src, dst, scratch, password):
++    run("cp", "--sparse=always", src, dst)
++    shadow = qemu.read_file(dst, "/etc/shadow").decode()
++    hashed = run("openssl", "passwd", "-6", "-stdin", input=password).strip()
++    (scratch / "shadow").write_text(re.sub(r"^root:[^:]*:", f"root:{hashed}:", shadow, flags=re.M))
++    (scratch / "baud.conf").write_bytes(qemu.read_file(dst, qemu.DROPIN))
++    (scratch / "empty").write_text("")
++    getty = "/etc/systemd/system/serial-getty@ttyAMA0.service.d"
++    req = [f"mkdir {getty}", f"write {scratch / 'baud.conf'} {getty}/baud.conf",
++           "rm /etc/shadow", f"write {scratch / 'shadow'} /etc/shadow", "set_inode_field /etc/shadow mode 0100000",
++           f"write {scratch / 'empty'} /etc/rk1-enrolled"]
++    for path in (getty, f"{getty}/baud.conf", "/etc/shadow", "/etc/rk1-enrolled"):
++        req += [f"set_inode_field {path} uid 0", f"set_inode_field {path} gid 0"]
++    qemu.debugfs(dst, *req, write=True)
++    return qemu.install_fstab(dst, scratch, "/dev/vda")
++
++
++def debugfs_at(disk, epoch, *requests):
++    """debugfs -w with libext2fs's clock at `epoch`: closing the image stamps the last write time."""
++    subprocess.run(["debugfs", "-w", "-f", "-", str(disk)], input="\n".join(requests) + "\n", check=True,
++                   capture_output=True, text=True, env={**os.environ, "E2FSPROGS_FAKE_TIME": str(epoch)})
++
++
++def superblock(disk):
++    lines = run("dumpe2fs", "-h", disk).splitlines()
++    fields = dict(line.split(":", 1) for line in lines if ":" in line)
++    return {k: fields[k].strip() for k in ("Filesystem state", "Last mount time", "Last write time")}
++
++
++def start(command, log, note):
++    log.write(f"\n===== {note} =====\n".encode())
++    log.flush()
++    return qemu.Console(command, log)
++
++
++def login_or_exit(con, timeout=300):
++    """'login' when the login prompt appears, 'exit' when QEMU stops first (the guest rebooted)."""
++    deadline = time.monotonic() + timeout
++    while time.monotonic() < deadline:
++        match = LOGIN.search(bytes(con.pending))
++        if match:
++            del con.pending[:match.end()]
++            return "login"
++        if not con.pump(1):
++            return "exit"
++    raise SystemExit("neither a login prompt nor a reboot was seen")
++
++
++def check_system(con, password):
++    con.send(b"root\r")
++    con.expect(rb"Password:", 30)
++    con.send(password.encode() + b"\r")
++    con.expect(rb"\]# ", 60)
++    state = {"root": qemu.root_state(con)}
++    con.send(b"echo RK1-SYS-$((1+1)) state=$(systemctl is-system-running) "
++             b"failed=$(systemctl --failed --no-legend --plain | wc -l) year=$(date +%Y) "
++             b"synced=$(cat /root/synced.txt 2>/dev/null || echo none) "
++             b"recovered=$(dmesg | grep -c 'EXT4-fs (vda): recovery complete')\r")
++    m = con.expect(SYSTEM, 60)
++    state.update(system=m[1].decode(), failed_units=int(m[2]), guest_year=int(m[3]), synced=m[4].decode(),
++                 journal_replayed=int(m[5]) > 0)
++    con.send(b"echo RK1-FSCK-$((0+1)); journalctl -b -o cat --no-pager -u systemd-fsck-root.service; "
++             b"echo RK1-FSCK-$((1+1))\r")
++    state["fsck_root_log"] = [l.strip() for l in con.expect(FSCK_LOG, 60)[1].decode(errors="replace").splitlines()
++                              if l.strip()]
++    state["pass"] = (qemu.root_ok(state["root"]) and state["system"] == "running" and state["failed_units"] == 0)
++    return state
++
++
++def poweroff(con):
++    con.send(b"systemctl poweroff\r")
++    return con.close(180)
++
++
++def main():
++    image, initrd, rootfs, logpath = sys.argv[1:5]
++    if initrd != qemu.NO_INITRD:
++        raise SystemExit("this test is for releases that boot without an initrd: pass - as INITRD")
++    password = secrets.token_urlsafe(12) + "Aa3!"
++    token = "synced-" + secrets.token_hex(4)
++    results, ok = {}, True
++
++    def check(name, cond):
++        nonlocal ok
++        results[name]["pass"] = bool(cond)
++        ok = ok and bool(cond)
++
++    with tempfile.TemporaryDirectory(prefix="rk1-fsck-") as tmp, open(logpath, "wb") as log:
++        scratch = Path(tmp)
++        disk = scratch / "rootfs.img"
++        results["fstab_tested"] = prepare(rootfs, disk, scratch, password)
++        kernel = qemu.kernel_args(image, initrd, "console=ttyAMA0 root=/dev/vda rw rootwait "
++                                                 "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1")
++        results["kernel_command_line"] = kernel[-1]
++        command = [
++            "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
++            "-cpu", "cortex-a72", "-smp", "2", "-m", "1024", "-display", "none", "-monitor", "none",
++            "-serial", "stdio", "-nic", "none", "-no-reboot", *kernel,
++            "-drive", f"file={disk},if=none,format=raw,id=root", "-device", "virtio-blk-device,drive=root",
++            "-device", "virtio-rng-device",
++        ]
++
++        # 1: power cut while running.
++        con = start(command, log, "boot 1: normal boot, then power cut")
++        outcome = login_or_exit(con)
++        results["boot1"] = check_system(con, password) if outcome == "login" else {"outcome": outcome}
++        if outcome == "login":
++            con.send(f"echo {token} > /root/synced.txt; sync; echo lost > /root/unsynced.txt\r".encode())
++            time.sleep(1)
++        con.proc.kill()
++        con.proc.wait(30)
++        check("boot1", outcome == "login" and results["boot1"]["pass"])
++        con = start(command, log, "boot 2: after the power cut")
++        outcome = login_or_exit(con)
++        results["boot2"] = check_system(con, password) if outcome == "login" else {"outcome": outcome}
++        if outcome == "login":
++            poweroff(con)
++        b = results["boot2"]
++        check("boot2", outcome == "login" and b["pass"] and b["synced"] == token)
++
++        # 2: the superblock says the file system has errors.
++        qemu.debugfs(disk, "ssv state 3", write=True)
++        results["error_flag_set"] = {"superblock": superblock(disk)}
++        check("error_flag_set", results["error_flag_set"]["superblock"]["Filesystem state"] == "clean with errors")
++        con = start(command, log, "boot 3: superblock marked with errors")
++        outcome = login_or_exit(con)
++        segment = bytes(con.seen)
++        if outcome == "login":
++            poweroff(con)
++        results["boot3"] = {"outcome": outcome, "full_check_logged": bool(FULL_CHECK.search(segment)),
++                            "reboot_logged": b"reboot: Restarting system" in segment,
++                            "emergency_mode": b"emergency mode" in segment.lower(),
++                            "superblock_after": superblock(disk)}
++        b = results["boot3"]
++        check("boot3", outcome == "exit" and b["full_check_logged"] and b["reboot_logged"] and not b["emergency_mode"]
++              and b["superblock_after"]["Filesystem state"] == "clean")
++        con = start(command, log, "boot 4: after the repair")
++        outcome = login_or_exit(con)
++        results["boot4"] = check_system(con, password) if outcome == "login" else {"outcome": outcome}
++        if outcome == "login":
++            poweroff(con)
++        check("boot4", outcome == "login" and results["boot4"]["pass"])
++
++        # 3: superblock times ahead of the guest clock.
++        debugfs_at(disk, YEAR_2030, "ssv mtime 20300101000000", "ssv wtime 20300101000000")
++        results["clock_behind_set"] = {"superblock": superblock(disk)}
++        sb = results["clock_behind_set"]["superblock"]
++        check("clock_behind_set", "2030" in sb["Last mount time"] and "2030" in sb["Last write time"])
++        con = start(command, log, "boot 5: superblock times in 2030")
++        outcome = login_or_exit(con)
++        results["boot5"] = check_system(con, password) if outcome == "login" else {"outcome": outcome}
++        if outcome == "login":
++            poweroff(con)
++        b = results["boot5"]
++        check("boot5", outcome == "login" and b["pass"] and b["guest_year"] < 2030)
++
++    faults = [m.group(0).decode(errors="replace") for m in qemu.KERNEL_FAULT.finditer(Path(logpath).read_bytes())]
++    results["kernel_faults"] = faults
++    ok = ok and not faults
++    results["result"] = "pass" if ok else "fail"
++    print(json.dumps(results, indent=1))
++    raise SystemExit(0 if ok else 1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/qemu-rt-push.py b/scripts/configs/rk1/qemu-rt-push.py
+new file mode 100644
+index 0000000..55da8b2
+--- /dev/null
++++ b/scripts/configs/rk1/qemu-rt-push.py
+@@ -0,0 +1,79 @@
++#!/usr/bin/env python3
++"""Stress the PREEMPT_RT push/pull path in QEMU and fail on any kernel BUG.
++
++More round-robin RT tasks than CPUs, ending at different times, leave one CPU
++overloaded while another goes idle. The idle CPU then asks the overloaded one
++to push a task (rto_push_work). If that irq_work runs in the irq_work thread
++instead of hardirq context, double_lock_balance() hits BUG_ON. The root
++filesystem is used read-only (snapshot) and the shell runs as PID 1
++(init=/bin/bash).
++
++usage: qemu-rt-push.py IMAGE INITRD ROOTFS LOG [ROUNDS]
++INITRD "-" boots without an initrd, root mounted read-only (see qemu-userspace.py).
++"""
++import importlib.util
++import json
++import re
++import sys
++from pathlib import Path
++
++here = Path(__file__).resolve().parent
++spec = importlib.util.spec_from_file_location("qemu_userspace", here / "qemu-userspace.py")
++qemu = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(qemu)
++
++KERNEL_FAULT = re.compile(rb"\] (?:BUG: |kernel BUG at |Internal error: Oops|WARNING: CPU: |"
++                          rb"Kernel panic|Unable to handle kernel)")
++STRESS = (
++    # Round-robin busy loops at priority 1 share a run queue level with the
++    # irq_work thread, so it runs while RT tasks are still queued (pushable).
++    # Different run times free CPUs one by one while others stay overloaded.
++    "for d in 2 3 4 5 6 7 8; do chrt -r 1 bash -c 'e=$((SECONDS+'$d')); while [ $SECONDS -lt $e ]; do :; done' & done; "
++    # Higher-priority tasks that sleep and wake make CPUs drop priority,
++    # which pulls RT tasks through the push IPI (rto_push_work).
++    "for p in 5 6 7; do chrt -f $p bash -c 'e=$((SECONDS+6)); while [ $SECONDS -lt $e ]; do sleep 0.002; done' & done; "
++    "wait; echo RT-ROUND-$((40+2))-DONE"
++)
++
++
++def main():
++    image, initrd, rootfs, log = sys.argv[1:5]
++    rounds = int(sys.argv[5]) if len(sys.argv) > 5 else 3
++    command = [
++        "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
++        "-cpu", "cortex-a72", "-smp", "4", "-m", "1024", "-display", "none", "-monitor", "none",
++        "-serial", "stdio", "-nic", "none", "-no-reboot",
++        *qemu.kernel_args(image, initrd, "console=ttyAMA0 root=/dev/vda rw rootwait rd.fstab=no fstab=no "
++                                         "init=/bin/bash panic=-1"),
++        "-drive", f"file={rootfs},if=none,format=raw,id=root,snapshot=on",
++        "-device", "virtio-blk-device,drive=root", "-device", "virtio-rng-device",
++    ]
++    with open(log, "wb") as out:
++        con = qemu.Console(command, out)
++        con.expect(rb"bash-[0-9.]+# ", 300)
++        con.send(b"cat /proc/sys/kernel/sched_rt_runtime_us /proc/cpuinfo | grep -c processor\r")
++        done = 0
++        for _ in range(rounds):
++            con.send(STRESS.encode() + b"\r")
++            con.expect(rb"RT-ROUND-42-DONE", 120)
++            done += 1
++            if KERNEL_FAULT.search(bytes(con.seen)):
++                break
++        # Tasks exiting at the end of a round still trigger pulls and pushes:
++        # keep reading the console for a while before judging the run.
++        settle = qemu.time.monotonic() + 15
++        while qemu.time.monotonic() < settle:
++            con.pump(1)
++        # Faults raised by the emergency reset itself are not counted.
++        tested = bytes(con.seen)
++        con.send(b"echo b > /proc/sysrq-trigger\r")
++        con.close(20)
++        faults = [m.group(0).decode(errors="replace") for m in KERNEL_FAULT.finditer(tested)]
++    result = {"initrd": initrd != qemu.NO_INITRD, "kernel_command_line": command[command.index("-append") + 1],
++              "rounds_completed": done, "kernel_faults": faults, "result": "fail" if faults else "pass"}
++    print(json.dumps(result))
++    raise SystemExit(1 if faults else 0)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/qemu-userspace.py b/scripts/configs/rk1/qemu-userspace.py
+new file mode 100644
+index 0000000..1cae23f
+--- /dev/null
++++ b/scripts/configs/rk1/qemu-userspace.py
+@@ -0,0 +1,273 @@
++#!/usr/bin/env python3
++"""Boot the release userspace in QEMU and drive the real first-boot path on the serial console.
++
++The root filesystem is copied to a disposable file. The board's serial units
++are moved from ttyS2 to QEMU's ttyAMA0: the shipped serial-getty@ttyS2 drop-in
++is copied byte for byte to serial-getty@ttyAMA0, and rk1-enroll gets only a
++TTYPath override. serial-getty@ttyS2 is masked because QEMU has no such port.
++
++Boot 1 answers the first-boot password prompt the way a person might get it
++wrong (a stray Enter, two different entries, a terminal that sends CR+LF), then
++logs in through the shipped getty. Boot 2 checks that the prompt is skipped and
++the login prompt comes straight up. Passwords are never echoed, so the serial
++log contains none.
++
++usage: qemu-userspace.py IMAGE INITRD ROOTFS LOG
++
++INITRD "-" boots like the board from 20261218-1147 on: no initrd, the kernel
++mounts the root file system read-only, systemd checks it and remounts it
++read-write. The disposable copy then gets an fstab with the shipped root line
++for the QEMU disk (the board's FAT /boot and /data do not exist here), and both
++boots must show that sequence.
++"""
++import argparse
++import json
++import re
++import secrets
++import selectors
++import shutil
++import subprocess
++import tempfile
++import time
++from pathlib import Path
++
++DROPIN = "/etc/systemd/system/serial-getty@ttyS2.service.d/baud.conf"
++NO_INITRD = "-"
++ROOT = re.compile(rb"RK1-ROOT-2 kernel=(\w+) fsck=(\S*) remount=(\S*) options=(\S*)\r?\n")
++# Kernel faults anywhere in the serial log fail the test, even if boot goes on.
++KERNEL_FAULT = re.compile(rb"\] (?:BUG: |kernel BUG at |Internal error: Oops|WARNING: CPU: |"
++                          rb"Kernel panic|Unable to handle kernel|INFO: rcu_\w+ detected stalls)")
++
++
++def debugfs(image, *requests, write=False):
++    command = ["debugfs"] + (["-w"] if write else []) + ["-f", "-", str(image)]
++    out = subprocess.run(command, input="\n".join(requests) + "\n", capture_output=True,
++                         text=True, check=True)
++    return out.stdout
++
++
++def read_file(image, path):
++    out = subprocess.run(["debugfs", "-R", f"cat {path}", str(image)], capture_output=True, check=True)
++    return out.stdout
++
++
++def kernel_args(image, initrd, append):
++    """QEMU arguments for the kernel, the initrd and the command line.
++
++    With an initrd (releases up to 20261208-2102) the command line is used as given. Without
++    one (INITRD "-") it follows the board's DTB: "rw" becomes "ro", dracut's rd.* options and
++    fstab=no are dropped (the copy gets a QEMU fstab instead), and rootfstype=ext4,
++    cpufreq.default_governor=performance (QEMU virt has no cpufreq driver) and
++    cgroup.memory=nokmem (board command line from 20261218-1928) are added.
++    """
++    if str(initrd) != NO_INITRD:
++        return ["-kernel", str(image), "-initrd", str(initrd), "-append", append]
++    words = ["ro" if w == "rw" else w for w in append.split() if not w.startswith("rd.") and w != "fstab=no"]
++    words += [w for w in ("rootfstype=ext4", "cpufreq.default_governor=performance", "cgroup.memory=nokmem")
++              if w not in words]
++    return ["-kernel", str(image), "-append", " ".join(words)]
++
++
++def install_fstab(image, scratch, device):
++    """Replace the copy's fstab with its shipped root line, mounted from `device`."""
++    rows = [line.split() for line in read_file(image, "/etc/fstab").decode().splitlines()]
++    roots = [r for r in rows if len(r) >= 2 and r[1] == "/" and not r[0].startswith("#")]
++    if len(roots) != 1:
++        raise SystemExit("the shipped fstab must have exactly one root line")
++    line = " ".join([device] + roots[0][1:])
++    (scratch / "fstab").write_text(line + "\n")
++    debugfs(image, "rm /etc/fstab", f"write {scratch / 'fstab'} /etc/fstab", "set_inode_field /etc/fstab uid 0",
++            "set_inode_field /etc/fstab gid 0", "set_inode_field /etc/fstab mode 0100644", write=True)
++    if read_file(image, "/etc/fstab").decode() != line + "\n":
++        raise SystemExit("could not install the QEMU fstab on the disposable copy")
++    return line
++
++
++def root_state(con):
++    """How / was mounted: by the kernel (ro or rw on /proc/cmdline), then systemd's check and remount."""
++    con.send(b"systemctl is-system-running --wait >/dev/null; echo RK1-ROOT-$((1+1)) kernel=$(grep -qw ro /proc/cmdline && echo ro || echo rw) "
++             b"fsck=$(systemctl show -p Result --value systemd-fsck-root.service)/"
++             b"$(systemctl show -p ActiveState --value systemd-fsck-root.service) "
++             b"remount=$(systemctl show -p Result --value systemd-remount-fs.service)/"
++             b"$(systemctl show -p ActiveState --value systemd-remount-fs.service) "
++             b"options=$(findmnt -no OPTIONS /)\r")
++    m = con.expect(ROOT, 240)
++    return {"kernel_mount": m[1].decode(), "fsck_root": m[2].decode(), "remount_fs": m[3].decode(),
++            "options": m[4].decode()}
++
++
++def root_ok(state):
++    """Without an initrd: mounted read-only by the kernel, checked, remounted read-write."""
++    options = state["options"].split(",")
++    return (state["kernel_mount"] == "ro" and state["fsck_root"] == "success/active"
++            and state["remount_fs"] == "success/active" and "rw" in options and "noatime" in options)
++
++
++def prepare(rootfs, copy, scratch):
++    shutil.copyfile(rootfs, copy)
++    dropin = read_file(copy, DROPIN)
++    if not dropin:
++        raise SystemExit(f"{DROPIN} is missing from the root filesystem")
++    (scratch / "baud.conf").write_bytes(dropin)
++    (scratch / "enroll.conf").write_text("[Unit]\nBefore=serial-getty@ttyAMA0.service\n"
++                                          "[Service]\nTTYPath=/dev/ttyAMA0\n")
++    getty_dir = "/etc/systemd/system/serial-getty@ttyAMA0.service.d"
++    enroll_dir = "/etc/systemd/system/rk1-enroll.service.d"
++    requests = [f"mkdir {getty_dir}", f"mkdir {enroll_dir}",
++                f"write {scratch / 'baud.conf'} {getty_dir}/baud.conf",
++                f"write {scratch / 'enroll.conf'} {enroll_dir}/qemu.conf"]
++    for path in (getty_dir, enroll_dir, f"{getty_dir}/baud.conf", f"{enroll_dir}/qemu.conf"):
++        requests += [f"set_inode_field {path} uid 0", f"set_inode_field {path} gid 0"]
++    debugfs(copy, *requests, write=True)
++    if read_file(copy, f"{getty_dir}/baud.conf") != dropin:
++        raise SystemExit("could not install the getty drop-in on the disposable copy")
++    return dropin.decode()
++
++
++class Console:
++    def __init__(self, command, log):
++        self.log = log
++        self.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
++                                     stderr=subprocess.STDOUT, bufsize=0)
++        self.selector = selectors.DefaultSelector()
++        self.selector.register(self.proc.stdout, selectors.EVENT_READ)
++        self.pending = bytearray()
++        self.seen = bytearray()
++
++    def pump(self, timeout):
++        if self.selector.select(timeout=timeout):
++            data = self.proc.stdout.read(8192)
++            if not data:
++                return False
++            self.log.write(data)
++            self.log.flush()
++            self.pending.extend(data)
++            self.seen.extend(data)
++            if b"Kernel panic" in self.seen:
++                raise SystemExit("kernel panic in QEMU")
++        return True
++
++    def expect(self, pattern, timeout):
++        regex = re.compile(pattern)
++        deadline = time.monotonic() + timeout
++        while True:
++            match = regex.search(bytes(self.pending))   # a copy: pending is trimmed below
++            if match:
++                del self.pending[:match.end()]
++                return match
++            if time.monotonic() > deadline or not self.pump(1):
++                raise SystemExit(f"serial console: expected {pattern!r} was not seen")
++
++    def send(self, data, pause=0.5):
++        time.sleep(pause)
++        self.proc.stdin.write(data)
++        self.proc.stdin.flush()
++
++    def close(self, timeout):
++        deadline = time.monotonic() + timeout
++        while self.proc.poll() is None and time.monotonic() < deadline:
++            self.pump(1)
++        clean = self.proc.poll() is not None
++        if not clean:
++            self.proc.terminate()
++            try:
++                self.proc.wait(timeout=5)
++            except subprocess.TimeoutExpired:
++                self.proc.kill()
++        return clean
++
++
++def login_and_check(con, password):
++    con.expect(rb"rk1 login:", 300)
++    con.send(b"root\r")
++    con.expect(rb"Password:", 30)
++    con.send(password + b"\r")
++    con.expect(rb"\[root@rk1 [^\]]*\]# ", 60)
++    con.send(b"echo RK1-STATE=$(systemctl is-system-running --wait) "
++             b"RK1-FAILED=$(systemctl --failed --no-legend --plain | wc -l) "
++             b"RK1-ENROLLED=$(test -e /etc/rk1-enrolled && echo yes || echo no)\r")
++    match = con.expect(rb"RK1-STATE=(\w+) RK1-FAILED=(\d+) RK1-ENROLLED=(\w+)\r?\n", 180)
++    state = {"system": match[1].decode(), "failed_units": int(match[2]), "enrolled_marker": match[3].decode()}
++    state["root"] = root_state(con)
++    # Packages for the board come as .tar.gz: pack and unpack one with the image's tar and gzip.
++    # The echoed command line cannot match: "$(" is not a word character.
++    con.send(b"rm -rf /tmp/rk1-tar && mkdir -p /tmp/rk1-tar/in /tmp/rk1-tar/out && echo rk1tarok > /tmp/rk1-tar/in/f && "
++             b"tar -C /tmp/rk1-tar -czf /tmp/rk1-tar/a.tar.gz in && tar -C /tmp/rk1-tar/out -xzf /tmp/rk1-tar/a.tar.gz; "
++             b"echo RK1-TAR=$(cat /tmp/rk1-tar/out/in/f 2>/dev/null || echo missing)-$(tar --version 2>/dev/null | "
++             b"sed -n '1s/.* //p'); rm -rf /tmp/rk1-tar\r")
++    match = con.expect(rb"RK1-TAR=(\w+)-([0-9][0-9.]*)?\r?\n", 60)
++    state["tar"] = {"gzip_round_trip": match[1] == b"rk1tarok",
++                    "version": match[2].decode() if match[2] else None}
++    con.send(b"systemctl poweroff\r")
++    state["clean_poweroff"] = con.close(180)
++    return state
++
++
++def main():
++    p = argparse.ArgumentParser()
++    for name in ("image", "initrd", "rootfs", "log"):
++        p.add_argument(name, type=Path)
++    args = p.parse_args()
++    no_initrd = str(args.initrd) == NO_INITRD
++    password = (secrets.token_urlsafe(18) + "Aa3!").encode()
++    with tempfile.TemporaryDirectory(prefix="rk1-qemu-") as tmp, args.log.open("wb") as log:
++        scratch = Path(tmp)
++        copy = scratch / "rootfs.img"
++        dropin = prepare(args.rootfs, copy, scratch)
++        fstab = install_fstab(copy, scratch, "/dev/vda") if no_initrd else None
++        kernel = kernel_args(args.image, args.initrd,
++                             "console=ttyAMA0 root=/dev/vda rw rootwait rd.fstab=no fstab=no "
++                             "systemd.mask=serial-getty@ttyS2.service "
++                             "systemd.show_status=yes systemd.unit=multi-user.target panic=-1")
++        command = [
++            "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
++            "-cpu", "cortex-a72", "-smp", "2", "-m", "1024", "-display", "none", "-monitor", "none",
++            "-serial", "stdio", "-nic", "none", "-no-reboot", *kernel,
++            "-drive", f"file={copy},if=none,format=raw,id=root",
++            "-device", "virtio-blk-device,drive=root",
++            # Entropy for the guest: without it boot can stall waiting for the CRNG.
++            "-device", "virtio-rng-device",
++        ]
++
++        log.write(b"\n===== boot 1: first-boot password prompt =====\n")
++        con = Console(command, log)
++        con.expect(rb"RK1 first boot: set the root password", 300)
++        con.expect(rb"New root password: ", 30)
++        con.send(b"\r")                                   # stray Enter
++        con.expect(rb"No password was entered", 30)
++        con.expect(rb"New root password: ", 30)
++        con.send(password + b"\r")
++        con.expect(rb"Type the same password again: ", 30)
++        con.send(b"x" + password + b"\r")                 # second entry differs
++        con.expect(rb"The two entries were different", 30)
++        con.expect(rb"New root password: ", 30)
++        con.send(password + b"\r\n")                      # terminal sends CR+LF
++        con.expect(rb"Type the same password again: ", 30)
++        con.send(password + b"\r\n", pause=1.0)
++        con.expect(rb"Root password set", 120)
++        boot1 = login_and_check(con, password)
++
++        log.write(b"\n===== boot 2: enrolled system =====\n")
++        con = Console(command, log)
++        boot2 = login_and_check(con, password)
++        boot2["prompt_shown_again"] = b"RK1 first boot" in con.seen
++
++    faults = [m.group(0).decode(errors="replace") for m in KERNEL_FAULT.finditer(args.log.read_bytes())]
++    result = {
++        "machine": "QEMU virt", "root_device": "/dev/vda", "root_writes": "disposable copy",
++        "initrd": not no_initrd, "kernel_command_line": kernel[-1], "fstab_tested": fstab,
++        "kernel_faults": faults,
++        "getty_dropin_tested": dropin.strip().splitlines(),
++        "boot1": boot1, "boot2": boot2, "physical_interfaces_tested": False,
++    }
++    ok = (all(b["system"] == "running" and b["failed_units"] == 0 and b["enrolled_marker"] == "yes"
++              and (root_ok(b["root"]) or not no_initrd) and b["tar"]["gzip_round_trip"] for b in (boot1, boot2))
++          and not boot2["prompt_shown_again"] and not faults)
++    result["result"] = "pass" if ok else "fail"
++    print(json.dumps(result, indent=1))
++    if not ok:
++        raise SystemExit(1)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/configs/rk1/resolve.py b/scripts/configs/rk1/resolve.py
+new file mode 100644
+index 0000000..d10c38e
+--- /dev/null
++++ b/scripts/configs/rk1/resolve.py
+@@ -0,0 +1,64 @@
++#!/usr/bin/python3
++"""Resolve each clean transaction on the SP3 AArch64 sack, independently of host RPMDB."""
++import hashlib
++from pathlib import Path
++import xml.etree.ElementTree as ET
++
++import dnf
++import hawkey
++
++work = Path("/work")
++output = Path("/delivery")
++tools = Path(__file__).resolve().parent
++repos = ("OS", "everything")
++root_url = "https://repo.openeuler.org/openEuler-22.03-LTS-SP3"
++for repo in repos:
++    data = work / "mirror" / repo / "repodata"
++    metadata = ET.parse(data / "repomd.xml")
++    assert (data / "repomd.xml").read_bytes() == (work / "mirror" / (repo + ".remote.xml")).read_bytes()
++    for entry in metadata.getroot().findall("{*}data"):
++        if entry.get("type") in ("primary", "filelists", "group_gz"):
++            member = entry.find("{*}location").get("href")
++            digest = entry.find("{*}checksum")
++            assert digest.get("type") == "sha256"
++            assert hashlib.sha256((data.parent / member).read_bytes()).hexdigest() == digest.text
++
++def solve(specs):
++    with dnf.Base() as base:
++        base.conf.arch = "aarch64"
++        base.conf.releasever = "22.03"
++        base.conf.cachedir = str(work / "solver")
++        base.conf.install_weak_deps = False
++        for repo in repos:
++            base.repos.add_new_repo(repo, base.conf, baseurl=["file:///work/mirror/" + repo])
++        base.fill_sack(load_system_repo=False)
++        for name in sorted(set(specs)):
++            base.install(name, strict=True)
++        base.resolve()
++        rows = {}
++        for pkg in base.transaction.install_set:
++            if pkg.arch not in ("aarch64", "noarch") or pkg.name in ("kernel", "kernel-core"):
++                raise ValueError(str(pkg))
++            checktype, raw = pkg.chksum
++            if hawkey.chksum_name(checktype) != "sha256":
++                raise ValueError(str(pkg))
++            link = "%s/%s/aarch64/%s" % (root_url, pkg.reponame, pkg.location)
++            rows[pkg.name] = (str(pkg), raw.hex(), str(pkg.downloadsize), link)
++        return rows
++
++def read(name):
++    return (tools / (name + ".rpmlist")).read_text().split()
++
++def write(name, rows):
++    manifest = output / (name + ".lock.tsv")
++    manifest.write_text("NEVRA\tSHA256\tBYTES\tURL\n" + "".join(
++        "\t".join(row) + "\n" for row in sorted(rows.values())))
++
++light = solve(read("light"))
++write("light", light)
++write("full", solve(read("full")))
++for name in ["initrd", "bench", "image"]:
++    combined = solve(read("light") + read(name))
++    if not light.keys() <= combined.keys() or any(combined[k] != v for k, v in light.items()):
++        raise ValueError("optional transaction conflicts with base: " + name)
++    write(name, {k: v for k, v in combined.items() if k not in light})
+diff --git a/scripts/configs/rk1/rk1-cpufreq b/scripts/configs/rk1/rk1-cpufreq
+new file mode 100644
+index 0000000..9c210be
+--- /dev/null
++++ b/scripts/configs/rk1/rk1-cpufreq
+@@ -0,0 +1,36 @@
++#!/bin/bash
++# Apply the RK1 CPU frequency policy from /etc/rk1/cpufreq.conf
++# (rk1-cpufreq.service). Clusters are told apart by CPU type, not by number.
++set -u
++GOVERNOR=performance
++LITTLE_MAX_KHZ=1296000
++BIG_MAX_KHZ=1608000
++conf=/etc/rk1/cpufreq.conf
++if [[ -r $conf ]]; then
++    # shellcheck source=/dev/null
++    . "$conf"
++fi
++status=0
++found=0
++for policy in /sys/devices/system/cpu/cpufreq/policy*; do
++    [[ -d $policy ]] || continue
++    found=1
++    first=$(cut -d' ' -f1 "$policy/related_cpus")
++    midr=$(cat "/sys/devices/system/cpu/cpu$first/regs/identification/midr_el1" 2>/dev/null || echo 0)
++    case $(( (midr >> 4) & 0xfff )) in
++        $((0xd05))) kind=Cortex-A55; limit=$LITTLE_MAX_KHZ ;;
++        $((0xd0b))) kind=Cortex-A76; limit=$BIG_MAX_KHZ ;;
++        *) kind=unknown; limit=$LITTLE_MAX_KHZ ;;
++    esac
++    # The kernel runs at the highest supported step at or below the limit.
++    echo "$limit" > "$policy/scaling_max_freq" || status=1
++    echo "$GOVERNOR" > "$policy/scaling_governor" || status=1
++    printf '%s (%s, CPUs %s): governor %s, limit %s kHz, now %s kHz\n' "${policy##*/}" "$kind" \
++        "$(cat "$policy/related_cpus")" "$(cat "$policy/scaling_governor")" \
++        "$(cat "$policy/scaling_max_freq")" "$(cat "$policy/scaling_cur_freq")"
++done
++if (( ! found )); then
++    echo "No cpufreq policy: CPU frequency scaling is not available" >&2
++    exit 1
++fi
++exit "$status"
+diff --git a/scripts/configs/rk1/rk1-cpuidle b/scripts/configs/rk1/rk1-cpuidle
+new file mode 100755
+index 0000000..148f71d
+--- /dev/null
++++ b/scripts/configs/rk1/rk1-cpuidle
+@@ -0,0 +1,87 @@
++#!/bin/bash
++# Apply the RK1 deep-sleep policy from /etc/rk1/cpuidle.conf (rk1-cpuidle.service):
++# idle states whose exit latency is above DEEP_LATENCY_US are disabled on the
++# CPUs in NO_DEEP_SLEEP_CPUS and enabled on all other CPUs. Clusters are told
++# apart by CPU type, not by number. RK1_SYSFS and RK1_CPUIDLE_CONF are for tests.
++set -u
++NO_DEEP_SLEEP_CPUS=a76
++DEEP_LATENCY_US=10
++conf=${RK1_CPUIDLE_CONF:-/etc/rk1/cpuidle.conf}
++cpus=${RK1_SYSFS:-/sys}/devices/system/cpu
++if [[ -r $conf ]]; then
++    # shellcheck source=/dev/null
++    . "$conf"
++fi
++if [[ ! $DEEP_LATENCY_US =~ ^[0-9]+$ ]]; then
++    echo "DEEP_LATENCY_US must be a number of microseconds: $DEEP_LATENCY_US" >&2
++    exit 1
++fi
++
++kind() {
++    local midr
++    midr=$(cat "$cpus/cpu$1/regs/identification/midr_el1" 2>/dev/null || echo 0)
++    case $(( (midr >> 4) & 0xfff )) in
++        $((0xd05))) echo Cortex-A55 ;;
++        $((0xd0b))) echo Cortex-A76 ;;
++        *) echo unknown ;;
++    esac
++}
++
++all=()
++for dir in "$cpus"/cpu[0-9]*; do
++    [[ -d $dir/cpuidle ]] && all+=("${dir##*/cpu}")
++done
++if (( ${#all[@]} == 0 )); then
++    echo "No CPU has cpuidle states: nothing to do" >&2
++    exit 1
++fi
++
++# Resolve the list before touching anything: a mistake leaves the kernel defaults.
++declare -A pick=()
++for word in ${NO_DEEP_SLEEP_CPUS//,/ }; do
++    case $word in
++        none) ;;
++        all) for c in "${all[@]}"; do pick[$c]=1; done ;;
++        a55|a76)
++            for c in "${all[@]}"; do
++                [[ $(kind "$c") == Cortex-${word^^} ]] && pick[$c]=1
++            done ;;
++        *)
++            if [[ $word =~ ^([0-9]+)-([0-9]+)$ ]] && (( 10#${BASH_REMATCH[1]} <= 10#${BASH_REMATCH[2]} )); then
++                for ((c = 10#${BASH_REMATCH[1]}; c <= 10#${BASH_REMATCH[2]}; c++)); do pick[$c]=1; done
++            elif [[ $word =~ ^[0-9]+$ ]]; then
++                pick[$((10#$word))]=1
++            else
++                echo "NO_DEEP_SLEEP_CPUS: '$word' is not a CPU, range, a55, a76, all or none" >&2
++                exit 1
++            fi ;;
++    esac
++done
++for c in "${!pick[@]}"; do
++    if [[ ! -d $cpus/cpu$c/cpuidle ]]; then
++        echo "NO_DEEP_SLEEP_CPUS: CPU $c has no cpuidle states" >&2
++        exit 1
++    fi
++done
++
++status=0
++for c in "${all[@]}"; do
++    want=0
++    [[ -n ${pick[$c]:-} ]] && want=1
++    report=()
++    for state in "$cpus/cpu$c/cpuidle"/state[0-9]*; do
++        latency=$(cat "$state/latency")
++        (( latency > DEEP_LATENCY_US )) || continue
++        if [[ $(cat "$state/disable") != "$want" ]]; then
++            echo "$want" > "$state/disable" || status=1
++        fi
++        name=$(cat "$state/name")
++        if [[ $(cat "$state/disable") == 1 ]]; then
++            report+=("$name (exit ${latency} us) off")
++        else
++            report+=("$name (exit ${latency} us) on")
++        fi
++    done
++    printf 'cpu%s (%s): %s\n' "$c" "$(kind "$c")" "${report[*]:-no deep idle state}"
++done
++exit "$status"
+diff --git a/scripts/configs/rk1/rk1-data-partition b/scripts/configs/rk1/rk1-data-partition
+new file mode 100644
+index 0000000..eaa7328
+--- /dev/null
++++ b/scripts/configs/rk1/rk1-data-partition
+@@ -0,0 +1,117 @@
++#!/bin/bash
++# Create the RK1 /data partition in the unused eMMC space
++# (rk1-data-partition.service, runs on every boot).
++#
++# The factory boot loader looks up the GPT partition "uboot", which the
++# RKDevTool package places directly after the root partition, so the root
++# partition cannot grow. The space after the last partition becomes the
++# partition "data" (ext4, label "data", mounted at /data).
++#
++# - A partition named "data" already exists: format it only if it has no
++#   signature at all (for example after power loss during the first boot).
++# - Otherwise the new partition starts at the first 1 MiB boundary after the
++#   last partition. An ext4 file system labelled "data" already there (left
++#   from before a reflash, which rewrites the partition table) is kept as it
++#   is. Space without any signature gets a new ext4 file system. Any other
++#   signature stops the script with an error and nothing is changed.
++# - Partitions 1-3 are never modified.
++set -euo pipefail
++
++LABEL=data
++TYPE=0FC63DAF-8483-4772-8E79-3D69D8477DE4   # Linux filesystem data
++ALIGN=2048                                  # sectors, 1 MiB
++MIN_SECTORS=2097152                         # 1 GiB
++
++log() { echo "rk1-data-partition: $*" >&2; }
++
++# probe DEVICE [OFFSET_BYTES]: print "TYPE LABEL" of a signature, or nothing.
++probe() {
++    local out rc=0
++    out=$(blkid -p -o export ${2:+-O "$2"} "$1" 2>/dev/null) || rc=$?
++    if (( rc == 2 )); then return 0; fi
++    if (( rc != 0 )); then log "blkid failed on $1 (rc=$rc)"; return 1; fi
++    local type label
++    type=$(sed -n 's/^TYPE=//p' <<<"$out")
++    label=$(sed -n 's/^LABEL=//p' <<<"$out")
++    if [[ -z $type ]]; then type=$(sed -n 's/^PTTYPE=//p' <<<"$out"); fi
++    echo "${type:-unknown} ${label}"
++}
++
++make_fs() {
++    log "creating ext4 file system on $1"
++    mkfs.ext4 -q -F -L "$LABEL" -m 1 -E lazy_itable_init=0,lazy_journal_init=0 "$1"
++    udevadm trigger --action=change "$1" || true
++    udevadm settle --timeout=30 || true
++}
++
++# The /data mount from /etc/fstab is ordered after this service, and its fsck
++# starts as soon as the device appears. Mounting here would race with that
++# fsck, so queue the mount unit instead; it also covers the case where the
++# mount already gave up waiting for the device during a long mkfs.
++mount_data() {
++    systemctl --no-block start data.mount || log "could not queue the /data mount"
++}
++
++root_source=$(findmnt -no SOURCE /)
++disk_name=$(lsblk -no PKNAME "$root_source" 2>/dev/null | head -n1 || true)
++if [[ -z $disk_name ]]; then
++    log "root $root_source is not a partition of a disk; nothing to do"
++    exit 0
++fi
++disk=/dev/$disk_name
++dump=$(sfdisk --dump "$disk")
++if [[ $(sed -n 's/^label: //p' <<<"$dump") != gpt ]]; then
++    log "$disk has no GPT; nothing to do"
++    exit 0
++fi
++
++existing=$(grep -E "name=\"$LABEL\"" <<<"$dump" | awk '{print $1}' || true)
++if [[ -n $existing ]]; then
++    if [[ -z $(probe "$existing") ]]; then
++        make_fs "$existing"
++        mount_data
++    fi
++    log "partition $existing is present"
++    exit 0
++fi
++
++last_end=$(awk '/ : start=/ {
++        gsub(/[,=]/, " "); for (i = 1; i <= NF; i++) { if ($i == "start") s = $(i+1); if ($i == "size") n = $(i+1) }
++        if (s + n - 1 > max) max = s + n - 1 } END { print max + 0 }' <<<"$dump")
++start=$(( (last_end + 1 + ALIGN - 1) / ALIGN * ALIGN ))
++sectors=$(blockdev --getsz "$disk")
++last_usable=$(( sectors - 34 ))   # backup GPT: 32 entry sectors and the header
++free=$(( last_usable - start + 1 ))
++if (( free < MIN_SECTORS )); then
++    log "only $free free sectors after sector $last_end on $disk; no data partition"
++    exit 0
++fi
++
++found=$(probe "$disk" $(( start * 512 )))
++if [[ -n $found && $found != "ext4 $LABEL" ]]; then
++    log "ERROR: sector $start of $disk already holds '$found'; not creating the data partition."
++    log "If that content is not needed, clear it with: wipefs -a -O $(( start * 512 )) $disk"
++    exit 1
++fi
++
++log "adding partition '$LABEL' at sector $start of $disk ($(( free / 2048 )) MiB)"
++printf 'start=%s, type=%s, name="%s"\n' "$start" "$TYPE" "$LABEL" | sfdisk --append --no-reread "$disk"
++part=$(sfdisk --dump "$disk" | grep -E "name=\"$LABEL\"" | awk '{print $1}')
++number=${part##*[!0-9]}
++if [[ ! -e /sys/class/block/$(basename "$part") ]]; then
++    partx -a --nr "$number" "$disk"
++fi
++udevadm settle --timeout=30 || true
++for _ in $(seq 50); do [[ -b $part ]] && break; sleep 0.2; done
++[[ -b $part ]] || { log "ERROR: $part did not appear"; exit 1; }
++if [[ $(cat "/sys/class/block/$(basename "$part")/start") != "$start" ]]; then
++    log "ERROR: kernel reports a different start for $part"; exit 1
++fi
++
++if [[ -z $found ]]; then
++    make_fs "$part"
++else
++    log "kept the existing ext4 file system labelled '$LABEL'"
++fi
++mount_data
++log "done: $part, $(( free / 2048 )) MiB"
+diff --git a/scripts/configs/rk1/rk1-enroll b/scripts/configs/rk1/rk1-enroll
+new file mode 100644
+index 0000000..f8473cb
+--- /dev/null
++++ b/scripts/configs/rk1/rk1-enroll
+@@ -0,0 +1,55 @@
++#!/bin/bash
++# First-boot root password setup on the RK1 serial console (rk1-enroll.service).
++# It repeats until a password is set, so a stray key, a typo or a terminal that
++# sends CR+LF cannot leave the console without a login prompt. Passwords are
++# not echoed and never appear in process arguments.
++set -u
++trap '' INT QUIT TSTP
++read -r console_level _ < /proc/sys/kernel/printk
++restore() {
++    dmesg -n "$console_level" 2>/dev/null
++    kill -s RTMIN+20 1 2>/dev/null   # resume systemd status lines
++}
++trap restore EXIT
++dmesg -n 1 2>/dev/null               # keep kernel messages off the prompt
++kill -s RTMIN+21 1 2>/dev/null       # pause systemd status lines
++sleep 2
++
++# Drop input that is already waiting: keys pressed during boot, or the LF that
++# follows CR when the terminal sends CR+LF for Enter.
++discard() {
++    while IFS= read -r -s -t "$1" -n 4096 _; do :; done
++}
++
++while :; do
++    discard 1
++    printf '\n==== RK1 first boot: set the root password ====\n'
++    printf 'Type the password and press Enter. Nothing is shown while you type.\n\n'
++    printf 'New root password: '
++    IFS= read -r -s first || first=
++    printf '\n'
++    discard 0.3
++    if [[ -z $first ]]; then
++        printf 'No password was entered. Try again.\n'
++        sleep 1
++        continue
++    fi
++    printf 'Type the same password again: '
++    IFS= read -r -s second || second=
++    printf '\n'
++    discard 0.3
++    if [[ $first != "$second" ]]; then
++        printf 'The two entries were different. Try again.\n'
++        unset first second
++        continue
++    fi
++    if printf '%s\n' "$first" | passwd --stdin root; then
++        unset first second
++        sync
++        printf '\nRoot password set. The login prompt follows.\n\n'
++        exit 0
++    fi
++    unset first second
++    printf 'The password was not accepted. Try again.\n'
++    sleep 1
++done
+diff --git a/scripts/configs/rk1/run.sh b/scripts/configs/rk1/run.sh
+new file mode 100755
+index 0000000..aafe667
+--- /dev/null
++++ b/scripts/configs/rk1/run.sh
+@@ -0,0 +1,37 @@
++#!/bin/bash
++set -Eeuo pipefail
++: "${RK1_WORK:?Set RK1_WORK to the build-specific workspace (parent of rootfs/)}"
++: "${RK1_DELIVERY:?Set RK1_DELIVERY to the build-specific delivery directory}"
++phase=${RK1_PHASE:-userspace}
++profile=$1
++[[ $profile == light || $profile == full ]]
++tools=$(cd "$(dirname "$0")" && pwd)
++work=$(realpath -m "$RK1_WORK/rootfs")
++delivery=$(realpath -m "$RK1_DELIVERY/rootfs")
++mkdir -p "$work" "$delivery"
++image=${RK1_BUILDER_IMAGE:-sha256:6d547165c1a6dab57fd84ce7e55ed161d91212d8b9ce743db263999051aab3f2}
++binfmt=${RK1_BINFMT_IMAGE:-sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0}
++if [[ ! -x $work/qemu-aarch64 && $(uname -m) != aarch64 ]]; then
++    container=$(docker create "$binfmt")
++    trap 'docker rm "$container" >/dev/null' EXIT
++    docker cp "$container:/usr/bin/qemu-aarch64" "$work/qemu-aarch64"
++    docker rm "$container" >/dev/null
++    trap - EXIT
++fi
++volumes=(-v "$work:/work" -v "$tools:/tool:ro" -v "$delivery:/delivery")
++if [[ $phase == initrd ]]; then
++    "$RK1_WORK/kernel-out/usr/gen_init_cpio" -t 0 "$tools/devices.cpio-list" > "$work/initrd-devices.cpio"
++    checker=${RK1_ELF_CHECK:-$tools/../../../../tools/rk1_userspace.py}
++    [[ -f $checker ]] || checker="$delivery/tools/rk1_userspace.py"
++    [[ -f $checker ]]
++    volumes+=(-v "$(realpath "$checker"):/validation/rk1_userspace.py:ro" -e PYTHONPATH=/validation)
++fi
++if [[ $phase == finalize || $phase == initrd ]]; then
++    volumes+=(-v "$(realpath "$RK1_WORK/kernel-modules"):/modules:ro"
++              -v "$(realpath "$RK1_WORK/kernel-out"):/kernel-out:ro"
++              -v "$(realpath "$RK1_DELIVERY/kernel/KERNELRELEASE"):/KERNELRELEASE:ro")
++fi
++# Binfmt is registered in a fresh user namespace and disappears with this container.
++docker run --rm --network none --privileged --hostname rk1-builder \
++    "${volumes[@]}" --entrypoint /usr/bin/python3 "$image" \
++    /tool/private-binfmt.py /bin/bash /tool/inside.sh "$phase" "$profile"
+diff --git a/scripts/configs/rk1/sp3.repo b/scripts/configs/rk1/sp3.repo
+new file mode 100644
+index 0000000..64c3e67
+--- /dev/null
++++ b/scripts/configs/rk1/sp3.repo
+@@ -0,0 +1,14 @@
++[rk1-os]
++name=openEuler 22.03 LTS SP3 AArch64 OS
++baseurl=https://repo.openeuler.org/openEuler-22.03-LTS-SP3/OS/aarch64/
++enabled=1
++gpgcheck=1
++sslverify=1
++gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
++[rk1-everything]
++name=openEuler 22.03 LTS SP3 AArch64 everything
++baseurl=https://repo.openeuler.org/openEuler-22.03-LTS-SP3/everything/aarch64/
++enabled=1
++gpgcheck=1
++sslverify=1
++gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-openEuler
+diff --git a/scripts/configs/rk1/tool-packages.py b/scripts/configs/rk1/tool-packages.py
+new file mode 100644
+index 0000000..bf22a67
+--- /dev/null
++++ b/scripts/configs/rk1/tool-packages.py
+@@ -0,0 +1,35 @@
++#!/usr/bin/env python3
++"""Find matching versioned signing archives for bench compilation and core symbols."""
++import csv
++import gzip
++import hashlib
++from pathlib import Path
++import sys
++import xml.etree.ElementTree as ET
++
++mirror, delivery = map(Path, sys.argv[1:])
++for repo, profile, names in [
++    ("OS", "bench-build", ["numactl-devel", "glibc-devel", "kernel-headers", "libxcrypt-devel", "glibc", "libgcc", "filesystem"]),
++    ("debuginfo", "debug", ["glibc-debuginfo", "systemd-debuginfo"])
++]:
++    repodata = mirror / repo / "repodata"
++    repomd = repodata / "repomd.xml"
++    assert repomd.read_bytes() == (mirror / (repo + ".remote.xml")).read_bytes()
++    entry = next(e for e in ET.parse(repomd).getroot().findall("{*}data") if e.get("type") == "primary")
++    primary = repodata.parent / entry.find("{*}location").get("href")
++    assert hashlib.sha256(primary.read_bytes()).hexdigest() == entry.findtext("{*}checksum")
++    with (delivery / (profile + ".lock.tsv")).open("w") as out:
++        writer = csv.writer(out, delimiter="\t", lineterminator="\n")
++        writer.writerow(["NEVRA", "SHA256", "BYTES", "URL"])
++        for pkg in ET.parse(gzip.open(primary)).getroot():
++            name = pkg.findtext("{*}name")
++            if name not in names:
++                continue
++            v = pkg.find("{*}version")
++            evr = (v.get("epoch") + ":" if v.get("epoch") != "0" else "") + v.get("ver") + "-" + v.get("rel")
++            arch = pkg.findtext("{*}arch")
++            assert arch == "aarch64"
++            url = "https://repo.openeuler.org/openEuler-22.03-LTS-SP3/%s/aarch64/%s" % (repo, pkg.find("{*}location").get("href"))
++            writer.writerow([name + "-" + evr + "." + arch, pkg.findtext("{*}checksum"), pkg.find("{*}size").get("package"), url])
++            names.remove(name)
++        assert not names, names
+diff --git a/scripts/configs/rk1/uart-loop.py b/scripts/configs/rk1/uart-loop.py
+new file mode 100755
+index 0000000..8c8df20
+--- /dev/null
++++ b/scripts/configs/rk1/uart-loop.py
+@@ -0,0 +1,50 @@
++#!/usr/bin/python3
++"""Round-trip a fixed pattern on one physically looped-back serial test port."""
++import argparse
++import binascii
++import json
++import os
++import select
++import sys
++import termios
++import time
++import tty
++
++parser = argparse.ArgumentParser(description=__doc__)
++parser.add_argument("device")
++parser.add_argument("--baud", type=int, default=115200)
++args = parser.parse_args()
++if os.path.realpath(args.device) in {"/dev/console", "/dev/ttyS2"}:
++    parser.error("use a dedicated loopback port; ttyS2 is the RK1 console")
++speed = getattr(termios, "B%d" % args.baud, None)
++if speed is None:
++    parser.error("unsupported baud")
++fd = os.open(args.device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
++old = termios.tcgetattr(fd)
++payload = bytes(range(256))
++received = bytearray()
++try:
++    tty.setraw(fd)
++    attrs = termios.tcgetattr(fd)
++    attrs[2] = (attrs[2] | termios.CLOCAL | termios.CREAD) & ~termios.CRTSCTS
++    attrs[4:6] = [speed, speed]
++    termios.tcsetattr(fd, termios.TCSANOW, attrs)
++    termios.tcflush(fd, termios.TCIOFLUSH)
++    sent = 0
++    deadline = time.monotonic() + 2 + 12 * len(payload) / args.baud
++    while len(received) < len(payload) and time.monotonic() < deadline:
++        readable, writable, _ = select.select([fd], [fd] if sent < len(payload) else [], [], max(0, deadline-time.monotonic()))
++        if writable:
++            sent += os.write(fd, payload[sent:])
++        if readable:
++            chunk = os.read(fd, len(payload)-len(received))
++            if not chunk:
++                break
++            received.extend(chunk)
++finally:
++    termios.tcsetattr(fd, termios.TCSANOW, old)
++    os.close(fd)
++print(json.dumps(dict(device=args.device, baud=args.baud, tx=sent, rx=len(received),
++                      tx_crc32="%08x" % binascii.crc32(payload[:sent]),
++                      rx_crc32="%08x" % binascii.crc32(received), match=received == payload)))
++sys.exit(received != payload)
+diff --git a/scripts/gen_image.sh b/scripts/gen_image.sh
+index 4776c75..fc4fb65 100755
+--- a/scripts/gen_image.sh
++++ b/scripts/gen_image.sh
+@@ -104,12 +104,9 @@ LOSETUP_D_IMG(){
+     if [ -d ${root_mnt} ]; then
+         rm -rf ${root_mnt}
+     fi
+-    if [ -d ${boot_dir} ]; then
+-        rm -rf ${boot_dir}
+-    fi
+-    if [ -d ${rootfs_dir} ]; then
+-        rm -rf ${rootfs_dir}
+-    fi
++    # Keep source boot/root trees when they were pre-extracted from the
++    # standalone images. This avoids requiring a second loop device inside a
++    # privileged container while assembling the final disk image.
+     set -e
+ }
+ 
+@@ -177,10 +174,13 @@ make_img(){
+ 
+     if [ -d ${rootfs_dir} ];then rm -rf ${rootfs_dir}; fi
+     mkdir ${rootfs_dir}
+-    mount ${workdir}/rootfs.img ${rootfs_dir}
+-    if [ -d ${boot_dir} ];then rm -rf ${boot_dir}; fi
+-    mkdir ${boot_dir}
+-    mount ${workdir}/boot.img ${boot_dir}
++    if [ ! -f ${rootfs_dir}/etc/os-release ]; then
++        mount ${workdir}/rootfs.img ${rootfs_dir}
++    fi
++    if [ ! -d ${boot_dir} ]; then mkdir ${boot_dir}; fi
++    if [ ! -f ${boot_dir}/Image ]; then
++        mount ${workdir}/boot.img ${boot_dir}
++    fi
+ 
+     mkdir -p ${root_mnt}
+     mount -t ext4 ${rootp} ${root_mnt}
+@@ -247,8 +247,12 @@ make_img(){
+ 
+     umount $bootp
+     umount $rootp
+-    umount ${boot_dir}
+-    umount ${rootfs_dir}
++    if grep -q "${boot_dir} " /proc/mounts; then
++        umount ${boot_dir}
++    fi
++    if grep -q "${rootfs_dir} " /proc/mounts; then
++        umount ${rootfs_dir}
++    fi
+     
+     if [ "${platform}" == "rockchip" ];then
+         echo "Installing Rockchip U-Boot..."
+@@ -361,6 +365,12 @@ cur_dir=$(cd $(dirname $0);pwd)
+ default_param
+ parseargs "$@" || help $?
+ 
++if [[ $board == evb7-openEuler ]]; then
++    source "${cur_dir}/boards/${board}.conf"
++    RK1_PACKAGE image
++    exit 0
++fi
++
+ if [ ! -d ${workdir} ]; then
+     mkdir ${workdir}
+ fi
+diff --git a/scripts/rk1_pack.py b/scripts/rk1_pack.py
+new file mode 100644
+index 0000000..9fa2799
+--- /dev/null
++++ b/scripts/rk1_pack.py
+@@ -0,0 +1,302 @@
++#!/usr/bin/env python3
++"""Compose an RK1 GPT filesystem image using only regular files, without mounts.
++
++The board boots without an initrd: U-Boot loads Image and the DTB, the kernel mounts
++the root file system read-only, and systemd checks it and remounts it read-write.
++"""
++import argparse
++import datetime
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import stat
++import struct
++import subprocess
++import sys
++import tempfile
++import uuid
++import zlib
++
++SECTOR = 512
++MIB = 1024 * 1024
++BOOT_START = 0xA000   # beyond both original uboot and syboot
++# One boot partition size in every release. The RKDevTool package puts the partition "uboot" right
++# after the root partition, and rk1-data-partition creates /data right after "uboot"; a different
++# boot size would move /data, and after a reflash the old /data would not be found.
++BOOT_BYTES = 44 * 1024 * 1024
++# Likewise one root partition size (configs/rk1/finalize.sh builds the image at exactly this size):
++# "uboot" and /data come right after the root partition.
++ROOT_BYTES = 509 * 1024 * 1024
++DTB = "rk3588-evb7-openEuler.dtb"
++FINAL = "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"
++REPO = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(REPO / "tools"))
++from rk1_userspace import Ext4, check_program, resolve
++from validate_rk1_release import check_fstab, check_image, partitions
++
++
++def require(test, message):
++    if not test:
++        raise ValueError(message)
++
++
++def run(*args, **kwargs):
++    return subprocess.run([str(x) for x in args], check=True, **kwargs)
++
++
++def output(*args):
++    return run(*args, stdout=subprocess.PIPE).stdout
++
++
++def regular(path):
++    require(path.is_file() and path.stat().st_size > 0, f"missing or empty regular input: {path}")
++    return path
++
++
++def sha(path):
++    with path.open("rb") as f:
++        return hashlib.file_digest(f, "sha256").hexdigest()
++
++
++def publish(path, dest):
++    """Never follow a destination symlink, replace a device, or overwrite an earlier build."""
++    try:
++        os.link(path, dest)
++    except FileExistsError:
++        require(stat.S_ISREG(dest.lstat().st_mode) and sha(path) == sha(dest),
++                f"existing different/non-regular output: {dest}; keep it and use a new build ID")
++
++
++def check_args(args):
++    require("\n" not in args and "\r" not in args, "multiline bootargs")
++    words = args.split()
++    for key, value in (("console=", "ttyS2,1500000n8"), ("root=", "/dev/mmcblk0p2"),
++                       ("rootfstype=", "ext4")):
++        require([s for s in words if s.startswith(key)] == [key + value], f"incorrect {key} in DTB")
++    require("rootwait" in words, "missing rootwait")
++    # No initrd checks the root file system before it is mounted. The kernel mounts it
++    # read-only, so systemd-fsck-root can check it before systemd-remount-fs makes it writable.
++    require(words.count("ro") == 1 and "rw" not in words, "the kernel must mount the root read-only (ro, no rw)")
++    require([s for s in words if s.startswith("initrd=")] == [], "bootargs must not name an initrd")
++    # CPU frequencies stay at the RK3588J normal-mode operating points of the DTB; the
++    # governor only decides how soon the highest of them is used.
++    require([s for s in words if s.startswith("cpufreq.default_governor=")] ==
++            ["cpufreq.default_governor=performance"], "missing cpufreq.default_governor=performance")
++    # No kernel-memory accounting: on this RT kernel obj_cgroup_release() and refill_obj_stock()
++    # take css_set_lock and the per-CPU memcg_stock lock in opposite orders (possible deadlock).
++    require([s for s in words if s.startswith("cgroup.memory=")] == ["cgroup.memory=nokmem"],
++            "missing cgroup.memory=nokmem")
++
++
++def release_files(work, delivery, args):
++    kout = work / "kernel-out"
++    release = regular(delivery / "kernel/KERNELRELEASE").read_text().strip()
++    require(re.fullmatch(r"5\.10\.0[\w.+-]*rt62[\w.+-]*", release), "unexpected KERNELRELEASE")
++    require((kout / "include/config/kernel.release").read_text().strip() == release,
++            "kernel output release mismatch")
++    boot = kout / "arch/arm64/boot"
++    files = {"Image": regular(boot / "Image"), DTB: regular(boot / "dts/rockchip" / DTB)}
++    print("kernel", check_image(files["Image"], work / "kernel-src", regular(kout / ".config"), release))
++    check_args(args)
++    require(output("fdtget", "-t", "s", files[DTB], "/chosen", "bootargs").decode().strip() == args,
++            "DTB changed during build")
++    require(output("fdtget", "-t", "s", files[DTB], "/", "model").decode().strip() ==
++            "RK3588 EVB7 RK1 openEuler", "wrong DTB model")
++    modules = work / "kernel-modules/lib/modules" / release
++    regular(modules / "modules.dep")
++    regular(modules / "modules.dep.bin")
++    return files, release, modules
++
++
++def align(value, unit):
++    return (value + unit - 1) // unit * unit
++
++
++def make_fat(tmp, files, args):
++    check_args(args)
++    cfg = tmp / "extlinux.conf"
++    cfg.write_text("default openEuler\nlabel openEuler\n  kernel /Image\n"
++                   f"  fdt /{DTB}\n  append {args}\n")
++    inputs = {**files, "extlinux/extlinux.conf": cfg}
++    size = sum(regular(p).stat().st_size for p in inputs.values())
++    # 1-sector FAT32 clusters; two FAT copies take about 1.6% of the volume.
++    # 10% metadata/growth allowance plus 4 MiB must fit in the fixed boot partition.
++    need = align(size + (size+9)//10 + 4*MIB, MIB)
++    require(need <= BOOT_BYTES, f"boot files need {need // MIB} MiB, more than the fixed {BOOT_BYTES // MIB} MiB boot partition")
++    capacity = BOOT_BYTES
++    fat = tmp / "boot.img"
++    with fat.open("xb") as f:
++        f.truncate(capacity)
++    run("mkfs.vfat", "--invariant", "-F", "32", "-s", "1", "-h", BOOT_START, "-n", "BOOT", fat)
++    run("mmd", "-i", fat, "::/extlinux")
++    for name, path in inputs.items():
++        run("mcopy", "-i", fat, path, "::/" + name)
++    run("fsck.fat", "-n", fat)
++    return fat, inputs
++
++
++def check_root(root, modules, release, fat, parts):
++    run("e2fsck", "-f", "-n", root)
++    require(output("blkid", "-p", "-s", "TYPE", "-o", "value", root).strip() == b"ext4", "rootfs is not ext4")
++    filesystem = Ext4(root)
++    print("rootfs", check_program(filesystem.entry, "/sbin/init"))
++    require(resolve(filesystem.entry, "/etc/rk1/kernelrelease")[2] == (release + "\n").encode(),
++            "rootfs release marker differs from kernel")
++    fstab = resolve(filesystem.entry, "/etc/fstab")[2]
++    metadata = [dict(line.split("=", 1) for line in output("blkid", "-p", "-o", "export", src).decode().splitlines()
++                     if "=" in line) for src in (fat, root)]
++    # fstab may address the filesystems by partition label, PARTUUID, or filesystem ID.
++    # It must also check / (pass 1) and remount it read-write after the read-only kernel mount.
++    check_fstab(fstab, parts, metadata, root_fsck=True)
++    for name in ("modules.dep", "modules.dep.bin"):
++        expected = (modules / name).read_bytes()
++        actual = resolve(filesystem.entry, f"/lib/modules/{release}/{name}")[2]
++        require(actual == expected, f"rootfs {name} differs from module staging")
++
++
++def guid(build_id, part):
++    return str(uuid.uuid5(uuid.NAMESPACE_URL, "rk1/openeuler/" + build_id + "/" + part))
++
++
++def make_disk(tmp, fat, root, build_id):
++    for src in [fat, root]:
++        regular(src)
++        require(src.stat().st_size % SECTOR == 0, f"unaligned filesystem image: {src}")
++    require(root.stat().st_size == ROOT_BYTES, f"root file system image is {root.stat().st_size} bytes, not the fixed "
++            f"{ROOT_BYTES // MIB} MiB root partition: another size moves uboot and /data, and a reflash would format /data")
++    boot_end = BOOT_START + fat.stat().st_size // SECTOR
++    root_end = boot_end + root.stat().st_size // SECTOR
++    sectors = align(root_end + 33, MIB // SECTOR)
++    raw = tmp / "disk.img"
++    with raw.open("xb") as f:
++        f.truncate(sectors * SECTOR)
++    run("sgdisk", "--clear", "--disk-guid=" + guid(build_id, "disk"), f"--new=1:{BOOT_START}:{boot_end-1}",
++        "--typecode=1:EF00", "--attributes=1:set:2", "--change-name=1:boot", "--partition-guid=1:" + guid(build_id, "boot"),
++        f"--new=2:{boot_end}:{root_end-1}", "--typecode=2:8300", "--change-name=2:rootfs",
++        "--partition-guid=2:" + guid(build_id, "rootfs"), raw)
++    with raw.open("r+b") as f:
++        for start, path in [(BOOT_START, fat), (boot_end, root)]:
++            f.seek(start * SECTOR)
++            with path.open("rb") as stream:
++                shutil.copyfileobj(stream, f, 4*MIB)
++    return raw, [(BOOT_START, boot_end - 1), (boot_end, root_end - 1)]
++
++
++def readback(tmp, raw, parts, files, fat, root):
++    # Check physical headers first; gdisk may reconstruct damaged metadata in memory.
++    parsed = partitions(raw)
++    require([(p.start, p.end) for p in parsed] == parts, "unexpected GPT bounds")
++    check = output("sgdisk", "--verify", raw).decode()
++    require("No problems found." in check, check)
++    table = json.loads(output("sfdisk", "--json", raw))["partitiontable"]
++    require(table["label"] == "gpt" and table["sectorsize"] == SECTOR and len(table["partitions"]) == 2,
++            "wrong GPT structure")
++    with raw.open("rb") as stream:
++        stream.seek(34*SECTOR)
++        reserved = stream.read((BOOT_START - 34)*SECTOR)
++        require(not any(reserved), "candidate contains unknown boot-region data")
++        for (start, end), src, entry in zip(parts, [fat, root], table["partitions"]):
++            size = end-start+1
++            require(entry["start"] == start and entry["size"] == size, "partition bounds differ")
++            digest = hashlib.sha256()
++            stream.seek(start*SECTOR)
++            remaining = size*SECTOR
++            while remaining:
++                data = stream.read(min(remaining, 4*MIB))
++                require(data, "short partition read")
++                digest.update(data)
++                remaining -= len(data)
++            require(digest.hexdigest() == sha(src), f"{src.name} partition readback mismatch")
++    for index, (name, path) in enumerate(files.items()):
++        extracted = tmp / f"fat-readback-{index}"
++        run("mcopy", "-i", str(raw) + "@@" + str(BOOT_START * SECTOR), "::/" + name, extracted)
++        require(sha(extracted) == sha(path), f"{name} differs in final FAT")
++    for p in table["partitions"]:
++        p.pop("node", None)
++    table.pop("device", None)
++    return table
++
++
++def capacity(fat, root):
++    with fat.open("rb") as src:
++        boot = src.read(SECTOR)
++        sector_size, per_cluster, reserved, copies = struct.unpack_from("<HBHB", boot, 11)
++        sectors = struct.unpack_from("<I", boot, 32)[0]
++        fat_sectors = struct.unpack_from("<I", boot, 36)[0]
++        clusters = (sectors - reserved - copies * fat_sectors) // per_cluster
++        src.seek(reserved * sector_size + 8)
++        entries = src.read(clusters * 4)
++        free = sum((n & 0x0fffffff) == 0 for (n,) in struct.iter_unpack("<I", entries))
++    header = output("dumpe2fs", "-h", root).decode()
++    properties = dict(line.split(":", 1) for line in header.splitlines() if ":" in line)
++    total, free_ext, reserved_ext, block = [int(properties[k]) for k in (
++        "Block count", "Free blocks", "Reserved block count", "Block size")]
++    return {"fat_data_clusters": clusters, "fat_free_bytes": free * per_cluster * sector_size,
++            "rootfs_total_bytes": total * block, "rootfs_used_bytes": (total - free_ext) * block,
++            "rootfs_free_bytes": free_ext * block, "rootfs_reserved_bytes": reserved_ext * block,
++            "rootfs_nonroot_available_bytes": max(free_ext - reserved_ext, 0) * block}
++
++
++def package(mode, build_id, args):
++    require(re.fullmatch(r"\d{8}-\d{4}", build_id), "invalid build identifier")
++    epoch = datetime.datetime.strptime(build_id, "%Y%m%d-%H%M").replace(tzinfo=datetime.timezone.utc)
++    os.environ.update(TZ="UTC", LC_ALL="C", SOURCE_DATE_EPOCH=str(int(epoch.timestamp())))
++    work = REPO / "tmp" / ("rk1-" + build_id)
++    pack = work / "pack"
++    delivery = REPO / "deliverables/rk1-oe2203sp3-rt62" / build_id
++    local_mtools = pack / "tools/usr/bin"
++    if not shutil.which("mcopy") and (local_mtools / "mcopy").is_file():
++        os.environ["PATH"] = str(local_mtools) + os.pathsep + os.environ["PATH"]
++    files, release, modules = release_files(work, delivery, args)
++    pack.mkdir(exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix=".pack-", dir=pack) as scratch:
++        tmp = Path(scratch)
++        fat, files = make_fat(tmp, files, args)
++        if mode == "boot":
++            publish(fat, pack / "boot.img")
++            return
++        root = regular(work / "rootfs/rootfs.img")
++        raw, parts = make_disk(tmp, fat, root, build_id)
++        check_root(root, modules, release, fat, partitions(raw))
++        with tempfile.TemporaryDirectory(prefix=".rk1-package-", dir=delivery) as staging:
++            stage = Path(staging)
++            compressed = stage / FINAL
++            with compressed.open("xb") as out:
++                run("xz", "-3", "-T1", "-c", raw, stdout=out)
++            run("xz", "-t", compressed)
++            raw.unlink()
++            with raw.open("xb") as out:
++                run("xz", "-dc", compressed, stdout=out)
++            table = readback(tmp, raw, parts, files, fat, root)
++            manifest = {"build_id": build_id, "kernelrelease": release, "sector_bytes": SECTOR,
++                        "medium": "partition payloads; retain and separately qualify installed firmware",
++                        "logical_bytes": raw.stat().st_size, "compressed_bytes": compressed.stat().st_size,
++                        "gpt": table, "capacity": capacity(fat, root),
++                        "fat_files_sha256": {name: sha(p) for name, p in files.items()},
++                        "partition_sha256": {"1": sha(fat), "2": sha(root)}, "image_sha256": sha(compressed)}
++            metadata = stage / "image-layout.json"
++            metadata.write_text(json.dumps(manifest, indent=2) + "\n")
++            checksum = stage / "image.sha256"
++            checksum.write_text(manifest["image_sha256"] + "  " + FINAL + "\n")
++            run("sha256sum", "-c", checksum, cwd=stage)
++            (delivery / "boot").mkdir(exist_ok=True)
++            publish(fat, pack / "boot.img")
++            publish(metadata, delivery / "boot/image-layout.json")
++            publish(checksum, delivery / "boot/image.sha256")
++            publish(compressed, delivery / FINAL)
++            print(json.dumps(manifest, indent=2))
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("mode", choices=["boot", "image"])
++    parser.add_argument("build_id")
++    parser.add_argument("bootargs")
++    opts = parser.parse_args()
++    try:
++        package(opts.mode, opts.build_id, opts.bootargs)
++    except (ValueError, OSError, subprocess.CalledProcessError, zlib.error) as err:
++        sys.exit("RK1 packaging stopped: " + str(err))

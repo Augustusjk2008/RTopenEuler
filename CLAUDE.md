@@ -13,10 +13,10 @@ The user writes in English; all project documents are in Chinese and open with *
 ## Layout
 
 Tracked:
-- `deliverables/rk1-oe2203sp3-rt62/<BUILD_ID>/` (`YYYYMMDD-HHMM`, NZ time): `kernel/` (patches, `rt.fragment`, `rebuild.sh`, config, DTB records), `rootfs/` (package locks, can-utils source), `sbc-rk1.patch`, `validation/`, README. Suffixed folders are add-ons for that build: `-win1` (RKDevTool package), `-rtbenchN`, `-mbddfN`, `-sdkN`.
+- `deliverables/rk1-oe2203sp3-rt62/<BUILD_ID>/` (`YYYYMMDD-HHMM`, NZ time): `kernel/` (patches, `rt.fragment`, `rebuild.sh`, config, DTB records), `rootfs/` (package locks, can-utils source), `sbc-rk1.patch`, `validation/`, README. Suffixed folders are add-ons for that build: `-win1` (RKDevTool package), `-rtbenchN`, `-mbddfN`, `-sdkN`, `-modkitN` (module-build kits, one per kernel; `kits.json` maps each to its `uname -v` and batches).
 - `deliverables/irtos-1.0/`: frozen rebuild baseline (`build/rebuild-all.sh`, Chinese build manual). `deliverables/irtos-1.1/`: release notes and `SHA256SUMS` only.
 - `deliverables/rk1-oe2203-k510-windows/`: Windows sysroot package and app template.
-- `tools/`: builders (`build_rk1_*.py`), validators (`validate_*.py`, `evb7_excel_matrix.py`), `rk1-rtbench/`, and the Windows package sources `rk1-app-template/`, `rk1-sysroot-pkg/` (stored without BOM; the builder adds it).
+- `tools/`: builders (`build_rk1_batch.sh` for a whole batch, `build_rk1_modkit.py`, other `build_rk1_*.py`), validators (`validate_*.py`, `evb7_excel_matrix.py`), `rk1-rtbench/`, `mb_ddf/` (MB_DDF 1.1.0 source; library files are CRLF; `build-rk1.sh SDK OUT` with OUT outside the tree), and the Windows package sources `rk1-app-template/`, `rk1-sysroot-pkg/` (stored without BOM; the builder adds it).
 - `board-input/` (vendor EVB7 device trees, factory loader, interface workbooks), `docs/`, `rt-patches/`.
 
 Local only (git-ignored):
@@ -28,22 +28,20 @@ The working copy also holds unrelated files. Never add anything outside this lay
 
 ## Building a batch
 
-From the repository root with `RK1_WORK=$PWD/tmp/rk1-$ID`, `RK1_DELIVERY=$PWD/deliverables/rk1-oe2203sp3-rt62/$ID`, `TZ=UTC`, `CROSS_COMPILE=$PWD/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-`. Reference for every step: `deliverables/irtos-1.0/build/rebuild-all.sh`.
+One command from the repository root: `JOBS=12 bash tools/build_rk1_batch.sh --from BASE_ID [--id ID] [--tuning "o2 jump-label"] [STEP...]` (`--help` describes every step). `ID` defaults to the current NZ time. The batch starts from BASE's kernel inputs, package locks, RPM pool and can-utils source; with no STEP a new batch runs all steps, a prepared one all steps after `prepare`.
 
-1. **Kernel.** `JOBS=12 bash $RK1_DELIVERY/kernel/rebuild.sh $RK1_WORK/kernel-build`; link `$RK1_WORK/kernel-{src,out,modules}` to `kernel-build/{src,out,modules}`; run `tools/validate_evb7_stage1.py` (DTB against the interface workbook).
-2. **Rootfs.** `openeuler-sbc-sig/scripts/configs/rk1/build-can-utils.sh`, then `RK1_PHASE=<phase> bash openeuler-sbc-sig/scripts/build_rootfs.sh --spec rk1-light` for verify, userspace, finalize (Docker). The `initrd` phase is only for batches before `20261218-1147`.
-3. **Image.** `RK1_BUILD_ID=$ID bash openeuler-sbc-sig/scripts/build.sh --board evb7-openEuler`; copy `boot/image.sha256` to `SHA256SUMS`.
-4. **Readback.** `tools/validate_rk1_release.py` with `tmp/rk1-$ID/pack/tools/usr/bin` (mtools) on PATH; `--initrd` only for batches up to `20261208-2102`.
-5. **Windows package.** `PYTHONPATH=tools python3 tools/build_rk1_rkdevtool.py $RK1_DELIVERY-win1 --release $RK1_DELIVERY` (mtools on PATH).
-6. **QEMU checks.** `python3 openeuler-sbc-sig/scripts/configs/rk1/<test>.py <Image> - <rootfs.img> <serial.log>` (`-` = no initrd; older batches pass `initrd.img`) for `qemu-userspace`, `qemu-rt-push`, `qemu-data-partition`, `qemu-debug-port` (boots twice: debug card as `eth1`, then `eth0`) and, without initrd only, `qemu-root-fsck`.
+- **Steps:** `prepare`, `locks` (re-solve `configs/rk1/*.rpmlist` on the frozen SP3 index of 20261128-0245, fetch new signed RPMs), `kernel`, `rootfs` (can-utils, verify, userspace, finalize), `image`, `readback`, `windows` (`-win1`), `qemu` (`qemu-userspace`, `qemu-rt-push`, `qemu-data-partition`, `qemu-debug-port`, `qemu-root-fsck`), `compare` (rootfs and boot files against BASE), `modkit` (`-modkit1` unless a kit for the kernel exists; `RK1_MODKIT_EXTRA="KSRC KOUT ..."` adds kernels), `finish` (`sbc-rk1.patch`, `kernel/SHA256SUMS`, `validation/build-summary.json`). Logs in `tmp/rk1-$ID/logs/`.
+- **Kernel changes:** run `prepare` alone, edit `kernel/` in the new batch folder, give `rebuild.sh` a new `KBUILD_BUILD_TIMESTAMP` (the kernel step stops if the kernel changed but `uname -v` did not), then run without steps. A new kernel also needs a new RTBench bundle (the kernel step says so).
+- **By hand:** line 2 and the change log of `docs/rk1-rkdevtool-windows.txt` before `windows` (the step checks), and the batch README.
+- **Older batches** (initrd before `20261218-1147`, readback `--initrd` up to `20261208-2102`): follow `deliverables/irtos-1.0/build/rebuild-all.sh`.
 
 ## Rules
 
-- **Partition geometry is fixed.** Boot at `0xA000`, 44 MiB (`BOOT_BYTES` in `rk1_pack.py`); rootfs at `0x20000`; `uboot` after rootfs; first-boot `/data` right after `uboot`. Any change makes a reflash format the user's `/data`. Never relax the geometry check in `build_rk1_rkdevtool.py`.
+- **Partition geometry is fixed.** Boot at `0xA000`, 44 MiB (`BOOT_BYTES` in `rk1_pack.py`); rootfs at `0x20000`, 509 MiB (`ROOT_BYTES`; finalize builds the image at that size and stops when the files no longer leave the free-space budget); `uboot` after rootfs; first-boot `/data` right after `uboot`. Any change makes a reflash format the user's `/data`. Never relax the geometry checks in `rk1_pack.py` and `build_rk1_rkdevtool.py`.
 - **Published outputs are immutable.** `rk1_pack.py` refuses to overwrite; changes need a new build ID. Only never-delivered outputs may be deleted and rebuilt.
 - **Kernel identity is pinned.**
   - `rebuild.sh` fixes the build timestamp, user and host, so `uname -v` is reproducible. RTBench matches its module by `uname -r` + `uname -v`.
-  - `CONFIG_MODVERSIONS` is off and vermagic is identical across builds, so a module for the wrong build loads and corrupts memory. After a new kernel, rebuild the RTBench bundle for every supported kernel (`tools/rk1-rtbench/board/build.sh SDK KSRC KOUT [KSRC KOUT ...]`) and build external drivers against that tree.
+  - `CONFIG_MODVERSIONS` is off and vermagic is identical across builds, so a module for the wrong build loads and corrupts memory. After a new kernel, rebuild the RTBench bundle for every supported kernel (`tools/rk1-rtbench/board/build.sh SDK KSRC KOUT [KSRC KOUT ...]`) and make its module-build kit (`modkit` step or `tools/build_rk1_modkit.py OUT KSRC KOUT`); external drivers are built with the kit whose `uname -v` matches the board.
   - Tuning (from `20261218-2036`): `rebuild.sh` adds `kernel/tuning/<name>.cfg` for names in `kernel/TUNING` (empty = delivered kernel) or `RK1_TUNING="o2 jump-label"`, and asserts every line of `rt.fragment` and those files against `.config`. Tuning names appear in `uname -v` (`#1+o2+jump-label ...`) and the RTBench module name. A tuned kernel changes struct layouts, so it needs a full image build and its own RTBench module; never swap only `Image`.
   - The 1327 kernel output was cleaned; use `tmp/rk1-20261207-1327/kernel-rebuild-rtb` (byte-identical `Image`).
 - **Real-time features (from `20261218-1635`).** Timer softirqs run in per-CPU `ktimers` threads (SCHED_FIFO 1, patch 0010; `rebuild.sh` asserts it; RTBench ≥1.4.0 raises `ktimers`, not `ksoftirqd`). `rk1-cpuidle.service` applies `/etc/rk1/cpuidle.conf` (default: A76 cores never enter cpu-sleep); test it with `configs/rk1/cpuidle-test.py`, since QEMU stalls once idle states are used.
@@ -75,5 +73,6 @@ From the repository root with `RK1_WORK=$PWD/tmp/rk1-$ID`, `RK1_DELIVERY=$PWD/de
 
 - **RTBench.** Analysis: `tmp/rk1-rtbench-venv/bin/python tools/rk1-rtbench/tests/test_analysis.py` (system python skips the paramiko job tests). End-to-end: `tools/rk1-rtbench/tests/e2e_qemu.py OUT [IMAGE - ROOTFS]` and `e2e_isolcpus.py OUT`, with `/usr/sbin` on PATH, ~8 min each; default image is 1327 with initrd. `e2e_qemu.py` pulls `eth0` and `eth1` for 2 s each and checks the report flags exactly those cases.
 - **Windows packages.** Rebuild with `python3 tools/build_rk1_sysroot_pkg.py NEW_DIR` (reproducible). Test on Linux with pwsh (`tmp/winsdk-inputs/pwsh`), Arm GNU 11.3 and Ninja; test the Windows binaries under Wine (`tmp/sp-test/wine-tpl.sh`). Minimum CMake 3.13.
+- **Module-build kits.** `tools/build_rk1_modkit.py` tests every kit it makes: unpacked read-only, `rk1_hello` and `rk1_rtbench` built with it equal the full-tree builds (and the RTBench bundle's module). Kits are reproducible: two trees of one kernel give identical tarballs. Needs `CROSS_COMPILE` with the kernel's GCC (SDK or kernel toolchain).
 - **Device tree reproducibility.** `tmp/dtb-repro/build-dtb.sh KERNEL_GIT BATCH_KERNEL_DIR WORKDIR` (host gcc only).
 - **QEMU hygiene.** Afterwards check `pgrep -a qemu-system` for leftover VMs; don't use `pkill -f` (it can match your own shell). Strip ANSI escapes from serial output (`grep` colours matches). With `init=/bin/bash` the root is read-only; mount a tmpfs before writing.

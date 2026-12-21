@@ -1,0 +1,10 @@
+# Relocatable: paths are relative to this file (pkg-config 0.29+ / pkgconf).
+prefix=${pcfiledir}/../..
+libdir=${prefix}/@MBDDF_INSTALL_LIBDIR@
+includedir=${prefix}/include
+
+Name: MB_DDF
+Description: Shared-memory publish/subscribe (DDS-style) library for RK1
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lMB_DDF -pthread
+Cflags: -I${includedir} -std=c++17 -pthread
