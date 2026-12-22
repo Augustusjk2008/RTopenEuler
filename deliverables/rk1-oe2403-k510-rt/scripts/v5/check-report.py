@@ -5,7 +5,9 @@ import hashlib
 import itertools
 import json
 from pathlib import Path
+import re
 
+DATA_TAG = b'<script id="rtb-data" type="application/json">'
 SCENARIOS = "idle idle-nodeep cpu memory sched udp disk mixed burst".split()
 BACKENDS = ["hard", "soft", "rt"]
 PRESET = dict(scenarios=SCENARIOS, backends=BACKENDS, periods_us=[1000], seconds=30, repeats=1,
@@ -19,10 +21,28 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def inspect(report, version):
+def archive_html(raw, data, target):
+    """Keep the original offline viewer and remove connection details from its JSON."""
+    before, tag, rest = raw.partition(DATA_TAG)
+    _, end, after = rest.partition(b"</script>")
+    require(tag and end, "archiving requires an RTBench HTML report")
+    meta = data["meta"]
+    meta.pop("host", None)
+    meta.pop("job_id", None)
+    env = meta["env"]
+    env["cmdline"] = re.sub(r"\bandroidboot\.serialno=\S+\s*", "", env["cmdline"])
+    # Match RTBench's inline JSON escaping so a label cannot terminate the script element.
+    body = (json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
+    result = before + tag + body.encode() + end + after
+    with target.open("xb") as output:
+        output.write(result)
+    return result
+
+
+def inspect(report, version, save_html=None):
     raw = report.read_bytes()
-    tag = b'<script id="rtb-data" type="application/json">'
-    body = raw.split(tag, 1)[1].split(b"</script>", 1)[0] if tag in raw else raw
+    body = raw.split(DATA_TAG, 1)[1].split(b"</script>", 1)[0] if DATA_TAG in raw else raw
     d = json.loads(body)
     meta = d["meta"]
     env = meta["env"]
@@ -77,6 +97,9 @@ def inspect(report, version):
             if short > 0:
                 row["unaccounted_periods"] = short
             result[f"{cluster}.{be}.{sc}"] = row
+    if save_html:
+        raw = archive_html(raw, d, save_html)
+        report = save_html
     return dict(report=report.name, sha256=hashlib.sha256(raw).hexdigest(), version=version, run_id=meta["run_id"],
                 kernel_release=env["kernel_release"], kernel_version=env["kernel_version"],
                 desktop=meta["desktop_version"], timer_thread=thread, cases=27,
@@ -89,8 +112,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--version", choices=("v4", "v5"), default="v5")
+    parser.add_argument("--save-html", type=Path, help="save a new HTML copy without host, job ID or board serial")
     args = parser.parse_args()
-    stats = inspect(args.report, args.version)
+    try:
+        stats = inspect(args.report, args.version, args.save_html)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
     print(json.dumps(stats, indent=2))
     if stats["eth0_changes"] or stats["eth0_down_seconds"]:
         raise SystemExit("GMAC1 link events during the test")

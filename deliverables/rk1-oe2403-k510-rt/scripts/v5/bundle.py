@@ -1,4 +1,4 @@
-"""Package the pinned RTBench desktop with both binaries from this V5 rootfs."""
+"""Export pinned RTBench sources or package the desktop with binaries from the V5 rootfs."""
 import hashlib
 import json
 from pathlib import Path
@@ -56,6 +56,41 @@ def v5_help():
     return guide.encode()
 
 
+def desktop_files():
+    files = {"README.md": v5_help()}
+    for path in git("ls-tree", "-r", "--name-only", PIN, DESKTOP).decode().splitlines():
+        rel = path.removeprefix(DESKTOP)
+        if rel.startswith("board-bundle/"):
+            continue
+        data = git("show", PIN + ":" + path)
+        if rel == "rtbench/__init__.py":
+            data = data.replace(b'__version__ = "1.5.0"', b'__version__ = "1.5.0-V5"')
+        if rel == "web/app.js":
+            data = (data.decode().replace("b.module_compatible || b.module_present",
+                                          "b.module_compatible && !b.module_present")
+                    .replace("b.module_present ? '已加载' : '与板上内核匹配'", "'与板上内核匹配'")
+                    .replace("'与板上内核不同：只测实时线程路径，不标记睡眠状态'",
+                             "b.module_present ? '请先卸载旧探针' : '内核不匹配，测试将停止'")).encode()
+            check("测试将停止".encode() in data, "RTBench probe message changed")
+        files[rel] = guarded_job(data) if rel == "rtbench/job.py" else data
+    return files
+
+
+def export_sources(dest):
+    """Materialize the V5 desktop and matching board sources without building an image."""
+    files = {"desktop/" + name: data for name, data in desktop_files().items()}
+    for name in ("build.sh", "rtbench.cpp", "rtbench_abi.h", "kmod/Makefile", "kmod/rk1_rtbench.c"):
+        files["board/" + name] = git("show", PIN + ":" + PREFIX + "board/" + name)
+    dest.mkdir(parents=True, exist_ok=False)
+    for name, data in files.items():
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        if path.suffix == ".sh" or path.name == "rk1_rtbench.py":
+            path.chmod(0o755)
+    print("RTBench 1.5.0-V5 sources", PIN, dest)
+
+
 def main(bundle, kernel):
     image = bundle / "rockdev/rootfs.img"
     runtime = bundle / "runtime"
@@ -77,22 +112,7 @@ def main(bundle, kernel):
                                   vermagic=magic)], source_revision=PIN,
                     files={k: hashlib.sha256(v).hexdigest() for k, v in binaries.items()})
     (runtime / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    files = {"README.md": v5_help()}
-    for path in git("ls-tree", "-r", "--name-only", PIN, DESKTOP).decode().splitlines():
-        rel = path.removeprefix(DESKTOP)
-        if rel.startswith("board-bundle/"):
-            continue
-        data = git("show", PIN + ":" + path)
-        if rel == "rtbench/__init__.py":
-            data = data.replace(b'__version__ = "1.5.0"', b'__version__ = "1.5.0-V5"')
-        if rel == "web/app.js":
-            data = (data.decode().replace("b.module_compatible || b.module_present",
-                                          "b.module_compatible && !b.module_present")
-                    .replace("b.module_present ? '已加载' : '与板上内核匹配'", "'与板上内核匹配'")
-                    .replace("'与板上内核不同：只测实时线程路径，不标记睡眠状态'",
-                             "b.module_present ? '请先卸载旧探针' : '内核不匹配，测试将停止'")).encode()
-            check("测试将停止".encode() in data, "RTBench probe message changed")
-        files[rel] = guarded_job(data) if rel == "rtbench/job.py" else data
+    files = desktop_files()
     for name in ("manifest.json", *binaries):
         files["board-bundle/" + name] = (runtime / name).read_bytes()
     title = "RK1-RTBench-1.5.0-V5"
@@ -110,4 +130,12 @@ def main(bundle, kernel):
 
 
 if __name__ == "__main__":
-    main(*map(Path, sys.argv[1:]))
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: bundle.py BUNDLE KERNEL_BUILD | --sources NEW_DIRECTORY")
+    if sys.argv[1] == "--sources":
+        try:
+            export_sources(Path(sys.argv[2]))
+        except FileExistsError as error:
+            raise SystemExit("Choose a new source directory: " + sys.argv[2]) from error
+    else:
+        main(*map(Path, sys.argv[1:]))
