@@ -1,0 +1,76 @@
+## build.ps1 release with set(RK1_DEPLOY_MB_DDF OFF) in config/user-libraries.cmake
+==== RK1 build ====
+ProjectRoot:  $REPO/tmp/apptpl/work/off
+Config:       Release
+ProjectName:  rk1_app
+Sysroot:      $REPO/tmp/sp-test/install/rk1-sysroot
+Compiler:     $REPO/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc
+BuildTool:    $REPO/tmp/winsdk-inputs/ninja/linux/ninja (Ninja)
+BuildDir:     $REPO/tmp/apptpl/work/off/build/aarch64/app/Release
+cmake -S $REPO/tmp/apptpl/work/off -B $REPO/tmp/apptpl/work/off/build/aarch64/app/Release -G Ninja -DCMAKE_MAKE_PROGRAM=$REPO/tmp/winsdk-inputs/ninja/linux/ninja -DCMAKE_TOOLCHAIN_FILE=$REPO/tmp/sp-test/install/rk1-sysroot/rk1-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DRK1_PROJECT_NAME=rk1_app
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: $REPO/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: $REPO/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (0.8s)
+-- Generating done (0.0s)
+-- Build files have been written to: $REPO/tmp/apptpl/work/off/build/aarch64/app/Release
+[0/2] Re-checking globbed directories...
+[1/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/hardware.cpp.o
+[2/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/heap_count.cpp.o
+[3/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/watchdog.cpp.o
+[4/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/commands.cpp.o
+[5/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/logging.cpp.o
+[6/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/dds_thread.cpp.o
+[7/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/periodic_task.cpp.o
+[8/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/recorder.cpp.o
+[9/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/gateway.cpp.o
+[10/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/motor_loop.cpp.o
+[11/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/startup.cpp.o
+[12/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/status.cpp.o
+[13/18] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[14/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/report.cpp.o
+[15/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/thread.cpp.o
+[16/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/process.cpp.o
+[17/18] Linking CXX executable rk1_app
+==== 检查能否在板子上运行 ====
+[通过] $REPO/tmp/apptpl/work/off/build/aarch64/app/Release/rk1_app
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+Built: $REPO/tmp/apptpl/work/off/build/aarch64/app/Release/rk1_app
+
+## libs/lib after the build: (empty)
+## readelf -d (NEEDED MB_DDF, run paths)
+ 0x0000000000000001 (NEEDED)             Shared library: [libMB_DDF.so.1]
+
+## on the 20261222-0355 board image (QEMU)
+== OFF build, MB_DDF not installed
+./rk1_app: error while loading shared libraries: libMB_DDF.so.1: cannot open shared object file: No such file or directory
+exit 127
+== install.sh
+installed /usr/local/lib64/libMB_DDF.so.1.1.0
+	libMB_DDF.so.1 (libc6,AArch64) => /usr/local/lib64/libMB_DDF.so.1
+configuration: built-in defaults (128 MiB segment, 1 MiB per topic); see /etc/mb_ddf/dds.ini.example
+== OFF build, MB_DDF installed
+	libMB_DDF.so.1 => /usr/local/lib64/libMB_DDF.so.1 (0x0000007f88e80000)
+exit 0
+2026-12-22 09:12:45.077 [INFO] MB_DDF 1.1.0, shared memory layout 0x5003, checksums by hardware
+2026-12-22 09:12:51.209 [INFO] recorded 2909 control cycles to /data/off/rk1_app.sdl, lost 0
+[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.
+== OFF build in /data/app next to lib/libMB_DDF.so.1 from an ON deployment
+libMB_DDF.so.1
+	libMB_DDF.so.1 => /usr/local/lib64/libMB_DDF.so.1 (0x0000007fb1186000)
+   the ON build in the same folder:
+	libMB_DDF.so.1 => /data/app/lib/libMB_DDF.so.1 (0x0000007f9e6d9000)
+removed libMB_DDF from /usr/local/lib64
+0

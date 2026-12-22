@@ -1,0 +1,4 @@
+#!/bin/bash
+# pack.sh: rebuild the package and refresh work/proj (keeps the build folder), then build it with the project scripts
+cd $REPO && rm -rf tmp/apptpl/out0 tmp/apptpl/work/new && python3 tools/build_rk1_full_template.py tmp/apptpl/out0 >/dev/null && mkdir -p tmp/apptpl/work/new && python3 -I -m zipfile -e tmp/apptpl/out0/rk1-app-template-full.zip tmp/apptpl/work/new && rsync -a --checksum --delete --exclude build --exclude compile_commands.json --exclude .vscode/launch.json --exclude libs/lib tmp/apptpl/work/new/rk1-app-template-full/ tmp/apptpl/work/proj/ && rm -rf tmp/apptpl/work/new
+for c in ${@:-debug release}; do tmp/apptpl/ps.sh $PWD/tmp/apptpl/work/proj build.ps1 $c > tmp/apptpl/build-$c.log 2>&1; echo "build $c exit $?  warnings: $(grep -c -i 'warning:' tmp/apptpl/build-$c.log)"; done

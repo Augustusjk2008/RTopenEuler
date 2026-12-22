@@ -1,0 +1,106 @@
+--- on the other side: set 33, sent only into its own segment
+cmd://motor/setpoint #5: 33.0 deg
+--- topics of the other side
+topic                                messages   ring KiB
+log://events                              105       1024
+cmd://motor/setpoint                        5       1024
+rt://motor/actuator                      3963       1024
+telemetry://motor/status                  201       1024
+rt://motor/sensor                        5698       1024
+angle   29.6 /   33.0 deg  output  0.00  cycles 3869  missed 6291
+event: 2026-12-22 09:04:45.698 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 133
+A exit 0
+B exit 0
+--- UDP link n1 -> n2: 617 packets in 62 s (both rt:// topics together are 2000 messages/s)
+--- A
+2026-12-22 09:04:36.252 [INFO] gateway: domain 1, UDP port 15000, peer 10.9.0.2
+2026-12-22 09:04:36.360 [INFO]   rt-control       FIFO          80  5
+2026-12-22 09:04:36.423 [WARN] rt-control: 4 more log entries suppressed
+2026-12-22 09:04:36.424 [INFO] cmd://motor/setpoint #1: new target 90 deg from the built-in demo
+2026-12-22 09:04:37.435 [WARN] rt-control: 16 more log entries suppressed
+2026-12-22 09:04:38.445 [WARN] rt-control: 10 more log entries suppressed
+2026-12-22 09:04:38.622 [INFO] cmd://motor/setpoint #2: new target 0 deg from the built-in demo
+2026-12-22 09:04:39.455 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:04:40.458 [WARN] rt-control: 6 more log entries suppressed
+2026-12-22 09:04:40.805 [INFO] cmd://motor/setpoint #3: new target 90 deg from the built-in demo
+2026-12-22 09:04:41.185 [INFO] cmd://motor/setpoint #4: new target 33 deg from process 19877
+2026-12-22 09:04:41.490 [WARN] rt-control: 6 more log entries suppressed
+2026-12-22 09:04:42.526 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:04:43.531 [WARN] rt-control: 6 more log entries suppressed
+2026-12-22 09:04:44.566 [WARN] rt-control: 10 more log entries suppressed
+2026-12-22 09:04:45.585 [WARN] rt-control: 15 more log entries suppressed
+2026-12-22 09:04:46.632 [WARN] rt-control: 16 more log entries suppressed
+2026-12-22 09:04:47.641 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:04:48.695 [WARN] rt-control: 17 more log entries suppressed
+2026-12-22 09:04:49.712 [WARN] rt-control: 4 more log entries suppressed
+2026-12-22 09:04:50.811 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:04:51.890 [WARN] rt-control: 7 more log entries suppressed
+2026-12-22 09:04:52.911 [WARN] rt-control: 3 more log entries suppressed
+2026-12-22 09:04:53.914 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:04:54.952 [WARN] rt-control: 18 more log entries suppressed
+2026-12-22 09:04:55.978 [WARN] rt-control: 9 more log entries suppressed
+2026-12-22 09:04:56.979 [WARN] rt-control: 7 more log entries suppressed
+2026-12-22 09:04:57.997 [WARN] rt-control: 5 more log entries suppressed
+2026-12-22 09:04:59.016 [WARN] rt-control: 15 more log entries suppressed
+2026-12-22 09:05:00.054 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:05:01.130 [WARN] rt-control: 17 more log entries suppressed
+2026-12-22 09:05:02.190 [WARN] rt-control: 6 more log entries suppressed
+2026-12-22 09:05:03.208 [WARN] rt-control: 17 more log entries suppressed
+2026-12-22 09:05:04.241 [WARN] rt-control: 14 more log entries suppressed
+2026-12-22 09:05:05.270 [WARN] rt-control: 19 more log entries suppressed
+2026-12-22 09:05:06.332 [WARN] rt-control: 16 more log entries suppressed
+2026-12-22 09:05:07.684 [WARN] rt-control: 1 more log entries suppressed
+2026-12-22 09:05:08.723 [WARN] rt-control: 4 more log entries suppressed
+2026-12-22 09:05:09.808 [WARN] rt-control: 10 more log entries suppressed
+2026-12-22 09:05:10.824 [WARN] rt-control: 1 more log entries suppressed
+2026-12-22 09:05:13.691 [WARN] rt-control: 1 more log entries suppressed
+2026-12-22 09:05:14.708 [WARN] rt-control: 17 more log entries suppressed
+2026-12-22 09:05:15.828 [WARN] rt-control: 5 more log entries suppressed
+2026-12-22 09:05:16.719 [WARN] rt-control: 7 more log entries suppressed
+[INFO] rt-control      5    80     11058   29097 |   1522 241007  241007 |  58040   58040 |     0      0       0
+--- B
+2026-12-22 09:04:35.528 [INFO] gateway: domain 2, UDP port 15000, peer 10.9.0.1
+2026-12-22 09:04:35.660 [INFO]   rt-control       FIFO          80  5
+2026-12-22 09:04:35.737 [WARN] rt-control: 8 more log entries suppressed
+2026-12-22 09:04:35.741 [INFO] cmd://motor/setpoint #1: new target 90 deg from the built-in demo
+2026-12-22 09:04:36.479 [INFO] cmd://motor/setpoint #2: new target 90 deg from process 19817
+2026-12-22 09:04:36.789 [WARN] rt-control: 10 more log entries suppressed
+2026-12-22 09:04:37.811 [WARN] rt-control: 12 more log entries suppressed
+2026-12-22 09:04:38.632 [INFO] cmd://motor/setpoint #3: new target 0 deg from process 19817
+2026-12-22 09:04:38.851 [WARN] rt-control: 6 more log entries suppressed
+2026-12-22 09:04:39.858 [WARN] rt-control: 9 more log entries suppressed
+2026-12-22 09:04:40.810 [INFO] cmd://motor/setpoint #4: new target 90 deg from process 19817
+2026-12-22 09:04:40.868 [WARN] rt-control: 9 more log entries suppressed
+2026-12-22 09:04:41.183 [INFO] cmd://motor/setpoint #5: new target 33 deg from process 19877
+2026-12-22 09:04:41.870 [WARN] rt-control: 8 more log entries suppressed
+2026-12-22 09:04:42.888 [WARN] rt-control: 3 more log entries suppressed
+2026-12-22 09:04:43.938 [WARN] rt-control: 2 more log entries suppressed
+2026-12-22 09:04:44.984 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:04:46.034 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:04:47.039 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:04:48.043 [WARN] rt-control: 12 more log entries suppressed
+2026-12-22 09:04:49.229 [WARN] rt-control: 12 more log entries suppressed
+2026-12-22 09:04:50.278 [WARN] rt-control: 12 more log entries suppressed
+2026-12-22 09:04:51.307 [WARN] rt-control: 7 more log entries suppressed
+2026-12-22 09:04:52.356 [WARN] rt-control: 3 more log entries suppressed
+2026-12-22 09:04:53.382 [WARN] rt-control: 3 more log entries suppressed
+2026-12-22 09:04:54.400 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:04:55.433 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:04:56.447 [WARN] rt-control: 14 more log entries suppressed
+2026-12-22 09:04:57.543 [WARN] rt-control: 5 more log entries suppressed
+2026-12-22 09:04:58.550 [WARN] rt-control: 2 more log entries suppressed
+2026-12-22 09:04:59.557 [WARN] rt-control: 17 more log entries suppressed
+2026-12-22 09:05:00.599 [WARN] rt-control: 9 more log entries suppressed
+2026-12-22 09:05:01.753 [WARN] rt-control: 13 more log entries suppressed
+2026-12-22 09:05:02.827 [WARN] rt-control: 7 more log entries suppressed
+2026-12-22 09:05:03.867 [WARN] rt-control: 15 more log entries suppressed
+2026-12-22 09:05:04.896 [WARN] rt-control: 19 more log entries suppressed
+2026-12-22 09:05:05.928 [WARN] rt-control: 22 more log entries suppressed
+2026-12-22 09:05:07.008 [WARN] rt-control: 5 more log entries suppressed
+2026-12-22 09:05:08.046 [WARN] rt-control: 3 more log entries suppressed
+2026-12-22 09:05:09.053 [WARN] rt-control: 10 more log entries suppressed
+2026-12-22 09:05:10.170 [WARN] rt-control: 2 more log entries suppressed
+2026-12-22 09:05:13.642 [WARN] rt-control: 1 more log entries suppressed
+2026-12-22 09:05:14.647 [WARN] rt-control: 11 more log entries suppressed
+2026-12-22 09:05:15.865 [WARN] rt-control: 4 more log entries suppressed
+[INFO] rt-control      5    80     12603   28195 |   1365 240617  240617 |  92210   92210 |     0      0       0
