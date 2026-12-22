@@ -1,4 +1,4 @@
-# User data archived from the original workspace.
+# Local workspaces and assistant settings.
 /tmp/
 AGENTS.md
 CLAUDE.md
@@ -18,11 +18,12 @@ CLAUDE.md
 /rt-patches/kernel-rt-srpm/
 
 # Build output, disk images, and compressed release artifacts.
-**/build/
-**/openeuler_gcc_arm64le/
+build/
+openeuler_gcc_arm64le/
 *.img
 *.img.xz
-!*.img.xz.sha256sum
+*.img.gz
+*.img.zst
 *.iso
 *.qcow2
 *.rpm
@@ -55,9 +56,13 @@ CLAUDE.md
 **/modules.builtin*
 **/vmlinux
 **/vmlinux.*
-**/*.ko
-**/*.dtb
-**/*.dtb.*
+*.ko
+*.mod.c
+.tmp_versions/
+*.dtb
+*.dtb.*
+!*.dtb.sha256
+!*.dtb.sha256sum
 **/arch/*/boot/Image
 **/arch/*/boot/Image.*
 
@@ -68,14 +73,33 @@ CLAUDE.md
 *~
 .cache/
 .ccache/
+.venv/
 __pycache__/
 *.py[co]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.DS_Store
+Thumbs.db
 .env
 .env.*
+!.env.example
 
+# RK1 private inputs and local RTBench sessions. Keep curated validation
+# records, checksums, source code and templates visible to Git.
+rk1-initial.hash
+known_hosts
+known_hosts.old
+ssh_host_*_key
+/RK1-RTBench/
+/runs/
+/tools/rk1-rtbench/desktop/runs/
+/tools/rk1-rtbench/desktop/known_hosts.*
+/tools/rk1-rtbench/desktop/rk1-rtbench-*.html
+**/runs/*/job.json
+**/runs/*/job-events.jsonl
 
-# irtos-1.1 release: assets are attached to the GitHub release, only notes and checksums are tracked
+# irtos-1.1 release assets are attached to the GitHub release.
 /deliverables/irtos-1.1/*
 !/deliverables/irtos-1.1/RELEASE-NOTES.md
 !/deliverables/irtos-1.1/SHA256SUMS
