@@ -1,0 +1,7 @@
+e1b240732ab79c29bb22cb7ab750afec36e2cace9a0a936243aaa3c8a22d68af  Linux-hosted Arm GNU 11.3, build.ps1 debug
+4d8ccd94c00c99cd0ef4e529c0d1ca1a41164669c6ff0bfbeb96b4aa6220b81c  Linux-hosted Arm GNU 11.3, build.ps1 release (run in vmtest.json, gateway.txt)
+2a9d0e86dba91883a6334638941a34c6e862e08396bffe4c19366fdb8e410774  Windows-hosted Arm GNU 11.3 under Wine, Debug (debugged in gdbtest.json)
+7e0ea6adfdcafc7d8944c2f7089402af3e2d17790adfd51de0a8162b860fa3cb  Windows-hosted Arm GNU 11.3 under Wine, Release
+32d040cbb0f03075caa6760fb8e4d1d43a2692bc853b7f224ce1db70d5f0c532  RK1_DEPLOY_MB_DDF OFF, release (deploy-off.txt)
+b04ceade804b3fafede8aab78a71d792e906f0cb68df501ab9c6b97c095b973a  libMB_DDF.so.1 copied from the sysroot package (= published MB_DDF 1.1.0)
+840a2a2a8168660047cdd28a1ff9324f157fb208b623d3a58e17884f35801e44  mbddf-killed-waiter/killwait.cpp built for the board

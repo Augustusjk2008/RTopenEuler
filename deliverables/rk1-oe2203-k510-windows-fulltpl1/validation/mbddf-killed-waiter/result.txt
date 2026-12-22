@@ -1,0 +1,17 @@
+GNU C Library (GNU libc) stable release version 2.34.
+5.10.0-rk1-rt62
+== waiting subscriber killed by SIGKILL (debugger stop, crash)
+OK   sent 20 of 20, received 20
+HANG sent 1 of 20, received 1
+   segment removed, once more:
+OK   sent 20 of 20, received 20
+== waiting subscriber ended by SIGTERM without a handler (redeploy)
+OK   sent 20 of 20, received 20
+HANG sent 1 of 20, received 1
+   segment removed, once more:
+OK   sent 20 of 20, received 20
+total 131076
+drwxrwxrwt  2 root root        80 Dec 22 08:44 .
+drwxr-xr-x 11 root root      2740 Jan  1  1970 ..
+-rw-r--r--  1 root root 134217728 Dec 22 08:44 MB_DDF_V2_SHM
+-rw-r--r--  1 root root        32 Dec 22 08:44 sem.MB_DDF_V2_SHM_sem

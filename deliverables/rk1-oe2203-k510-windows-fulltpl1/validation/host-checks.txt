@@ -1,0 +1,42 @@
+# Host checks (x86-64 Linux, g++ 13.3.0): native builds of the final sources with MB_DDF 1.1.0 compiled from tools/mb_ddf
+
+## strict warnings: -Wall -Wextra -pedantic -Wshadow -Wconversion (scripts/nb.sh): no warnings
+
+## ThreadSanitizer, session 1 (scripts/native_session.sh: main program 9 s + set + monitor + dump)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## ThreadSanitizer, session 2 (scripts/native_session.sh: main program 9 s + set + monitor + dump)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## AddressSanitizer + UndefinedBehaviorSanitizer (scripts/native_session.sh: main program 9 s + set + monitor + dump)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## building blocks (scripts/limits.cpp)
+histogram: n 10002 p50 6 p99.9 901 max 7000000
+queue: 2,000,000 items in order, sum 2000001000000
+log: 6 lines, last: [WARN] [drain:49] t: 995 more log entries suppressed
+log: 6 lines after 10 more in the same second (summary waits)
+log: final drain: [WARN] [drain:49] t: 10 more log entries suppressed
+log: next second: 13 lines, last: [WARN] [drain:49] t: 2 more log entries suppressed
+periodic: calls 219, missed 2, shortest gap after the overrun 2.4 ms, heap 0
+all checks passed
+
+## record limit: copy of the final sources with kRecordLimit = 3'000, host build, 6 s run
+exit 0
+rk1_app.sdl has reached its limit of 3000 records, recording stops
+recorded 3000 control cycles to rk1_app.sdl, lost 0
+rk1_app.sdl: 3000 records, fields: t_sample_ns sequence setpoint_deg angle_deg rate_dps torque input_stale saturated
+dump from 2998, 5 asked: 2 records, sequences [2999, 3000]
+
+
+## main program stopped (SIGSTOP, like all-stop at a breakpoint) while another process publishes to a topic it waits on
+main stopped
+set 10: exit 0 after 24 ms
+set 20: exit 0 after 33 ms
+set 30: exit 0 after 33 ms
+main continued
+main received:
+cmd://motor/setpoint #9: new target 10 deg from process 2398305
+cmd://motor/setpoint #10: new target 20 deg from process 2398309
+cmd://motor/setpoint #11: new target 30 deg from process 2398313
+watchdog alarms: 0
