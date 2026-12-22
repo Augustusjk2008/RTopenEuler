@@ -42,7 +42,7 @@ using MessageCallback = std::function<void(const void* data, size_t size, uint64
  * @brief 同步读取策略
  *
  * Blocking 使用 RingBuffer::wait_for_message，可按 timeout_us 超时或无限等待。
- * Polling 只检查当前是否存在未读数据，不等待、不睡眠、不进入 pthread_cond_wait。
+ * Polling 只检查当前是否存在未读数据，不等待、不睡眠。
  */
 enum class ReadStrategy {
     Blocking,
@@ -143,7 +143,7 @@ public:
      * @param latest 是否读取最新消息（默认true）
      * @return 实际读取的消息大小（0表示无消息）
      *
-     * Polling 路径不会调用 wait_for_message，不会进入 pthread_cond_wait。
+     * Polling 路径不会调用 wait_for_message，不会睡眠。
      */
     size_t poll(void* data, size_t size, bool latest = true);
 

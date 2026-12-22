@@ -1,0 +1,117 @@
+# Host checks of the MB_DDF 1.2.0 source: x86-64 Linux, g++ 13.3.0, 12 CPUs, normal user (no real-time priorities)
+
+## functional suite (mbddf_selftest)
+native
+    RESULT functional: 24 passed, 0 failed
+    [exit 0]
+    reports of the sanitizer: 0
+tsan
+    RESULT functional: 24 passed, 0 failed
+    [exit 0]
+    reports of the sanitizer: 0
+asan
+    RESULT functional: 24 passed, 0 failed
+    [exit 0]
+    reports of the sanitizer: 0
+
+## programs that wait or publish are killed at random moments for 20 s; one waiter without a timeout and one publisher must not notice (src/stress/stress.cpp wait)
+native
+    OK    killed 5659 waiters and 1142 publishers; survivor read 11590093 messages (worst delay 4.64 ms), survivor wrote 18592 (worst publish 4.64 ms); notify word: generation 11590027, flags 0
+    [exit 0]
+    reports of the sanitizer: 0
+tsan
+    OK    killed 1706 waiters and 367 publishers; survivor read 6519567 messages (worst delay 12.98 ms), survivor wrote 18419 (worst publish 7.02 ms); notify word: generation 6554837, flags 0
+    [exit 0]
+    reports of the sanitizer: 0
+asan
+    OK    killed 2626 waiters and 568 publishers; survivor read 5928764 messages (worst delay 8.06 ms), survivor wrote 18319 (worst publish 4.89 ms); notify word: generation 5963133, flags 0
+    [exit 0]
+    reports of the sanitizer: 0
+
+## a reader blocked without a timeout: unsubscribed by another thread, shared by two threads, its slot reused, its thread cancelled (src/unsub/unsub.cpp)
+native
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    [exit 0]
+    reports of the sanitizer: 0
+asan
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    [exit 0]
+    reports of the sanitizer: 0
+
+## many threads log at once, with and without the topic lock, while others change settings and flush; every line comes out once or is counted as dropped (src/stress/stress.cpp log)
+native, with fork()
+    OK    queued 13137600 + direct 0 lines; came out 8116826, reported dropped 5020774, damaged 0, lines of the library 6 of 6; 28 forks, 0 children failed
+    [exit 0]
+    reports of the sanitizer: 0
+native, normal threads write directly
+    OK    queued 12828200 + direct 2380852 lines; came out 7034863, reported dropped 8174189, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    [exit 0]
+    reports of the sanitizer: 0
+tsan
+    OK    queued 4485340 + direct 918637 lines; came out 1607618, reported dropped 3796359, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    [exit 0]
+    reports of the sanitizer: 0
+
+## the program ends with 100 lines in the queue (src/stress/exitlog.cpp)
+native
+    exitlog-native plain: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0]
+    reports of the sanitizer: 0
+native, no DDSCore: no output thread was started
+    exitlog-native nodds: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0]
+    reports of the sanitizer: 0
+tsan
+    exitlog-tsan plain: 12 runs, 0 with an error, 0 with lines missing
+    [exit 0]
+    reports of the sanitizer: 0
+asan
+    exitlog-asan plain: 12 runs, 0 with an error, 0 with lines missing
+    [exit 0]
+    reports of the sanitizer: 0
+
+## the program returns from main() while its terminal is stuck: if a thread waits for the terminal, the end waits too, with both versions (src/exitstall/exitstall.cpp)
+1.1.0
+    normal  still running after 10 s; the terminal is read again: ended 0.0 s later, exit code 0
+    quiet   ended after 0.5 s, exit code 0
+    [exit 0]
+1.2.0
+    normal  still running after 10 s; the terminal is read again: ended 0.0 s later, exit code 0
+    queued  still running after 10 s; the terminal is read again: ended 0.0 s later, exit code 0
+    nodds   still running after 10 s; the terminal is read again: ended 0.0 s later, exit code 0
+    quiet   ended after 0.5 s, exit code 0
+    [exit 0]
+
+## the new tests must fail on faulty code
+the final self-test with the 1.1.0 library (test 22 blocks there, so the run ends with it)
+    [16] FAIL  recovery: publisher killed                 2274.4 ms
+           a publisher died just before its wake-up call; the next message does not wake the waiting reader
+    [21] FAIL  logging while the console is stalled       3848.5 ms
+           a publisher was blocked by another thread that waited for the console with the topic locked
+    FAIL  log queue: order, overflow, long lines: no result after 60 s, aborting
+    [exit 3]
+only the last test (24), with the 1.1.0 library
+    [01] FAIL  recovery: waiting subscriber killed         311.5 ms
+           cannot create subscriber
+    RESULT functional: 0 passed, 1 failed
+    [exit 1]
+1.2.0 with one line changed: a publisher ignores the mark left by another one that died while waking (src/ignore-waking-flag.patch)
+    [16] FAIL  recovery: publisher killed                 2286.5 ms
+           a publisher died just before its wake-up call; the next message does not wake the waiting reader
+    RESULT functional: 23 passed, 1 failed
+    [exit 1]
+
+## speed, 1.1.0 and 1.2.0 with the default build options, three runs each in turn (mbddf_perf --quick, normal priority, table CRC); median of the round trip in us, messages per second
+    version   64 B blocking 1 KiB blocking         64 B      1 KiB     16 KiB     64 KiB
+    1.1.0              12.3           20.0      2455671     382312      28934       7310
+    1.1.0              12.2           19.9      2550756     386058      29568       7474
+    1.1.0              12.1           19.7      2610574     387802      29487       7476
+    1.2.0              11.3           19.1      1986028     368120      29045       7318
+    1.2.0              11.2           18.8      2122533     374095      29720       7475
+    1.2.0              11.4           18.9      2023825     376502      29687       7461

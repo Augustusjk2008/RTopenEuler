@@ -45,7 +45,7 @@ inline constexpr float kSetpointLimitDeg = 170.0F;
 
 // ------------------------------------------------------------------ Topic
 // 名字必须是“域://地址”，总长不超过 63 字节。
-// rt:// 开头的只在实时线程之间使用：普通线程可以用 poll() 旁听，但不要在上面阻塞等待（原因见 docs/guide.md 第 3 节）。
+// rt:// 开头的只由实时线程发布；普通线程用 poll() 旁听，不在上面等待（原因见 docs/guide.md 第 3 节）。
 inline constexpr char kTopicSensor[] = "rt://motor/sensor";
 inline constexpr char kTopicActuator[] = "rt://motor/actuator";
 inline constexpr char kTopicSetpoint[] = "cmd://motor/setpoint";

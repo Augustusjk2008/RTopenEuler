@@ -39,6 +39,7 @@ QuietScope::~QuietScope() { Logger::instance().set_level(kLevel); }
 void start_event_topic() {
     auto publisher = MB_DDF::DDS::DDSCore::instance().create_publisher(cfg::kTopicEvents);
     if (!publisher) return;
+    // 回调总在普通线程里运行：实时线程的日志由 MB_DDF 的 mbddf-log 线程写出，也由它调用这里
     Logger::instance().add_callback([publisher](LogLevel level, const std::string& line) {
         // 发布失败时库自己也会写日志，又会进到这里：用标志挡住，免得没完没了地递归
         static thread_local bool busy = false;

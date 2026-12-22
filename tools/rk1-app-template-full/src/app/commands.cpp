@@ -39,8 +39,7 @@ int command_monitor(int seconds) {
                     topic.ring_buffer_size / 1024);
     }
 
-    // 这个工具随时可能被 Ctrl+C 或关窗口结束，所以全部用 poll()，不用回调和阻塞读：
-    // 等待中的进程被强行结束，会影响以后在同一 Topic 上发布的程序（见 startup.h）。
+    // 两个 Topic 在一个循环里轮流看，用 poll() 就够了，不必各开一个回调线程
     const auto status_reader = dds.create_reader_after_current_sequence(cfg::kTopicStatus);
     const auto event_reader = dds.create_reader_after_current_sequence(cfg::kTopicEvents);
     if (!status_reader || !event_reader) return 1;

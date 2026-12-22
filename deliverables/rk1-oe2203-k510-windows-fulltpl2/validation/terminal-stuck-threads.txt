@@ -1,0 +1,91 @@
+The template on the board image, nobody reads its output any more, SIGTERM; 3 s later (scripts/where.sh: Debug program of the Windows tools, gdbserver, gdb.exe):
+threads left: ['dds-setpoint', 'dds-status', 'mbddf-log', 'recorder', 'rk1_app', 'watchdog']
+exit code 4 after 20.3 s (includes the time the debugger held it)
+
+The main thread is in status.stop() (main.cpp:130); loop.stop() before it stopped the real-time threads and wrote 0 to the actuator.
+
+Thread 6 (Thread 8447.8456 "watchdog"):
+#0  clock_nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  std::this_thread::sleep_for<long, std::ratio<1l, 1000l> > (__rtime=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/thread:401
+#3  app::Watchdog::run (this=...) at D:/work/proj/src/app/watchdog.cpp:49
+#4  operator() (__closure=...) at D:/work/proj/src/app/watchdog.cpp:41
+#5  std::__invoke_impl<void, app::Watchdog::start(const rt::ThreadPlan&)::<lambda()>&>(std::__invoke_other, struct {...} &) (__f=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:60
+#6  std::__invoke_r<void, app::Watchdog::start(const rt::ThreadPlan&)::<lambda()>&>(struct {...} &) (__fn=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:110
+#7  std::_Function_handler<void(), app::Watchdog::start(const rt::ThreadPlan&)::<lambda()> >::_M_invoke(const std::_Any_data &) (__functor=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:291
+#8  std::function<void ()>::operator()() const (this=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:622
+#9  rt::Thread::entry (self=...) at D:/work/proj/src/rt/thread.cpp:72
+#10 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#11 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+
+Thread 5 (Thread 8447.8451 "dds-setpoint"):
+#0  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  pthread_mutex_lock () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  __gthread_mutex_lock (__mutex=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/aarch64-linux-gnu/bits/gthr-default.h:749
+#3  std::mutex::lock (this=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_mutex.h:100
+#4  std::lock_guard<std::mutex>::lock_guard (this=..., __m=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_mutex.h:159
+#5  MB_DDF::Debug::Logger::write_line (this=..., level=..., formatted=..., with_callbacks=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:351
+#6  MB_DDF::Debug::Logger::log (this=..., level=..., message=..., file=..., line=..., function=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:232
+#7  MB_DDF::Debug::Logger::LogLine::~LogLine (this=..., __in_chrg=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:290
+#8  app::StatusReporter::on_setpoint (this=..., message=...) at D:/work/proj/src/app/status.cpp:108
+#9  operator() (__closure=..., message=...) at D:/work/proj/src/app/status.cpp:24
+#10 std::__invoke_impl<void, app::StatusReporter::start()::<lambda(const MB_DDF::DDS::LocalMessageView&)>&, const MB_DDF::DDS::LocalMessageView&>(std::__invoke_other, struct {...} &) (__f=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:60
+#11 std::__invoke_r<void, app::StatusReporter::start()::<lambda(const MB_DDF::DDS::LocalMessageView&)>&, const MB_DDF::DDS::LocalMessageView&>(struct {...} &) (__fn=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:110
+#12 std::_Function_handler<void(const MB_DDF::DDS::LocalMessageView&), app::StatusReporter::start()::<lambda(const MB_DDF::DDS::LocalMessageView&)> >::_M_invoke(const std::_Any_data &, const MB_DDF::DDS::LocalMessageView &) (__functor=..., __args#0=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:291
+#13 MB_DDF::DDS::Subscriber::worker_loop() () from D:\work\proj\libs\lib\libMB_DDF.so.1
+#14 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libstdc++.so.6
+#15 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+
+Thread 4 (Thread 8447.8450 "dds-status"):
+#0  write () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  _IO_file_write () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#3  _IO_do_write () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#4  _IO_file_sync () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#5  fflush () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#6  std::ostream::flush() () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libstdc++.so.6
+#7  MB_DDF::Debug::Logger::write_line (this=..., level=..., formatted=..., with_callbacks=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:357
+#8  MB_DDF::Debug::Logger::log (this=..., level=..., message=..., file=..., line=..., function=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:232
+#9  MB_DDF::Debug::Logger::LogLine::~LogLine (this=..., __in_chrg=...) at D:/tc/rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h:290
+#10 app::StatusReporter::on_status (this=..., data=..., size=...) at D:/work/proj/src/app/status.cpp:85
+#11 operator() (__closure=..., data=..., size=...) at D:/work/proj/src/app/status.cpp:21
+#12 std::__invoke_impl<void, app::StatusReporter::start()::<lambda(void const*, std::size_t, uint64_t)>&, void const*, long unsigned int, long unsigned int>(std::__invoke_other, struct {...} &) (__f=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:60
+#13 std::__invoke_r<void, app::StatusReporter::start()::<lambda(void const*, std::size_t, uint64_t)>&, void const*, long unsigned int, long unsigned int>(struct {...} &) (__fn=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:110
+#14 std::_Function_handler<void(void const*, long unsigned int, long unsigned int), app::StatusReporter::start()::<lambda(void const*, std::size_t, uint64_t)> >::_M_invoke(const std::_Any_data &, const void *&&, unsigned long &&, unsigned long &&) (__functor=..., __args#0=..., __args#1=..., __args#2=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:291
+#15 MB_DDF::DDS::Subscriber::worker_loop() () from D:\work\proj\libs\lib\libMB_DDF.so.1
+
+Thread 3 (Thread 8447.8449 "recorder"):
+#0  clock_nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  std::this_thread::sleep_for<long, std::ratio<1l, 1000l> > (__rtime=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/thread:401
+#3  app::Recorder::run (this=...) at D:/work/proj/src/app/recorder.cpp:73
+#4  operator() (__closure=...) at D:/work/proj/src/app/recorder.cpp:64
+#5  std::__invoke_impl<void, app::Recorder::start(const string&)::<lambda()>&>(std::__invoke_other, struct {...} &) (__f=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:60
+#6  std::__invoke_r<void, app::Recorder::start(const string&)::<lambda()>&>(struct {...} &) (__fn=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/invoke.h:110
+#7  std::_Function_handler<void(), app::Recorder::start(const string&)::<lambda()> >::_M_invoke(const std::_Any_data &) (__functor=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:291
+#8  std::function<void ()>::operator()() const (this=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/std_function.h:622
+#9  rt::Thread::entry (self=...) at D:/work/proj/src/rt/thread.cpp:72
+#10 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#11 ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+
+Thread 2 (Thread 8447.8448 "mbddf-log"):
+#0  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  ?? () from D:\work\proj\libs\lib\libMB_DDF.so.1
+#3  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#4  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+
+Thread 1 (Thread 8447.8447 "rk1_app"):
+#0  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#1  ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+#2  std::thread::join() () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libstdc++.so.6
+#3  MB_DDF::DDS::Subscriber::unsubscribe() () from D:\work\proj\libs\lib\libMB_DDF.so.1
+#4  MB_DDF::DDS::Subscriber::~Subscriber() () from D:\work\proj\libs\lib\libMB_DDF.so.1
+#5  std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release (this=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/shared_ptr_base.h:158
+#6  std::__shared_count<(__gnu_cxx::_Lock_policy)2>::~__shared_count (this=..., __in_chrg=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/shared_ptr_base.h:733
+#7  std::__shared_ptr<MB_DDF::DDS::Subscriber, (__gnu_cxx::_Lock_policy)2>::~__shared_ptr (this=..., __in_chrg=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/shared_ptr_base.h:1183
+#8  std::__shared_ptr<MB_DDF::DDS::Subscriber, (__gnu_cxx::_Lock_policy)2>::reset (this=...) at D:/tc/rk1-sysroot/sysroot/usr/include/c++/10.3.1/bits/shared_ptr_base.h:1301
+#9  app::StatusReporter::stop (this=...) at D:/work/proj/src/app/status.cpp:45
+#10 (anonymous namespace)::run (seconds=..., gateway_options=...) at D:/work/proj/src/main.cpp:130
+#11 main (argc=..., argv=...) at D:/work/proj/src/main.cpp:184
+[Inferior 1 (process 8447) detached]

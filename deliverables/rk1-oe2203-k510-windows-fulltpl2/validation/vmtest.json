@@ -1,0 +1,367 @@
+{
+ "deploy_and_run": {
+  "exit": 0,
+  "library_uploaded": true,
+  "threads": {
+   "rk1_app": "normal 0 0-3",
+   "mbddf-log": "normal 0 0-3",
+   "recorder": "normal 0 3",
+   "dds-status": "normal 0 2",
+   "dds-setpoint": "normal 0 2",
+   "tmr-status": "FIFO 30 1",
+   "dds-actuator": "FIFO 75 6",
+   "rt-sensor": "FIFO 85 4",
+   "rt-control": "FIFO 80 5"
+  },
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5869,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5867,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "crc": "hardware",
+  "recorded_lost": [
+   "5966",
+   "0"
+  ],
+  "read_back_ok": true,
+  "exit_shown": true,
+  "version": "MB_DDF 1.2.0, shared memory layout 0x5004,",
+  "left_running": "0",
+  "took_s": 40
+ },
+ "realtime_threads_write_nothing": {
+  "exit": "0",
+  "held": "held rt-sensor 60 times for 20.0 ms",
+  "stale_lines": {
+   "lines": 6,
+   "shortest_gap_s": 1.063,
+   "times_in_last_line": 61
+  },
+  "write_calls_by_thread": {
+   "dds-setpoint": 22,
+   "dds-status": 46,
+   "mbddf-log": 18,
+   "recorder": 84,
+   "rk1_app": 76
+  },
+  "from_realtime_threads": 0,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 20658,
+    "missed": 1212,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 21845,
+    "missed": 23,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "took_s": 38
+ },
+ "kill9_then_restart": {
+  "exit": 0,
+  "segment_removed": true,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5864,
+    "missed": 4,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5864,
+    "missed": 1,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "took_s": 28
+ },
+ "kill9_while_segment_in_use": {
+  "exit": 0,
+  "kept_and_named": [
+   "is kept, in use by: 31547 rk1_app"
+  ],
+  "watchdog": [],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5868,
+    "missed": 0,
+    "heap": 0,
+    "faults": 92,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5861,
+    "missed": 5,
+    "heap": 0,
+    "faults": 102,
+    "preempted": 0
+   }
+  },
+  "monitor_still_running": true,
+  "monitor_shows_the_second_run": true,
+  "after_stopping_the_other_program": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "took_s": 41
+ },
+ "program_with_mbddf_1_1_0_running": {
+  "old_program": [
+   "cmd://motor/setpoint #1: 5.0 deg",
+   "topic                                messages   ring KiB"
+  ],
+  "exit": 1,
+  "seconds": 2.6,
+  "messages": [
+   "[INFO] shared memory /dev/shm/MB_DDF_V2_SHM is kept, in use by: 32201 old_app",
+   "[ERROR] DDS version mismatch: expected 0x5004, found 0x5003. Stop all MB_DDF processes and remove the old shared memory segment (or reboot) before starting this version.",
+   "[ERROR] Topic registry invalid",
+   "[ERROR] start-up failed, see the messages above"
+  ],
+  "after_stopping_it": {
+   "exit": 0,
+   "segment_removed": true,
+   "loops": {
+    "rt-sensor": {
+     "cpu": 4,
+     "prio": 85,
+     "cycles": 4860,
+     "missed": 0,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    },
+    "rt-control": {
+     "cpu": 5,
+     "prio": 80,
+     "cycles": 4857,
+     "missed": 0,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    }
+   }
+  },
+  "took_s": 34
+ },
+ "watchdog_ends_a_stuck_program": {
+  "exit": "3",
+  "watchdog": [
+   "[watchdog] no progress for 2 s: rt-control. The thread hangs (device access, a lock, an endless loop), or another real-time thread occupies its CPU. Ending the program."
+  ],
+  "next_run": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "took_s": 35
+ },
+ "signals": {
+  "INT": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Interrupt",
+   "next_run_exit": 0
+  },
+  "TERM": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Terminated",
+   "next_run_exit": 0
+  },
+  "HUP": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Hangup",
+   "next_run_exit": 0
+  },
+  "Ctrl+C on the terminal": {
+   "exit": "0",
+   "report": true
+  },
+  "SSH connection lost": {
+   "left_running": "0",
+   "log": "2"
+  },
+  "took_s": 117
+ },
+ "terminal_stuck": {
+  "terminal_recovers": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 1014,
+   "ended_after_s": 0.7,
+   "report": true,
+   "cycles_missed_heap_faults": [
+    11118,
+    0,
+    0,
+    0
+   ],
+   "exit": 0
+  },
+  "SIGTERM": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 1015,
+   "loops_stopped_after_s": 0.0,
+   "ended_after_s": 10.5,
+   "exit": 4,
+   "last_line": [
+    "2026-12-23 01:26:00.820 [INFO] angle   89.8 ->   90.0 deg, output  0.05 | missed 0, wake-up 396/396 us, total 794/794 us"
+   ]
+  },
+  "rt_control_hangs": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 1010,
+   "ended_after_s": 3.9,
+   "exit": 3,
+   "last_line": [
+    "2026-12-23 01:26:25.141 [INFO] angle   89.8 ->   90.0 deg, output  0.05 | missed 0, wake-up 338/338 us, total 978/978 us"
+   ]
+  },
+  "next_run_exit": 0,
+  "took_s": 75
+ },
+ "stop_time": {
+  "ms_from_SIGTERM_to_exit": 887,
+  "script_waits_ms": 3000,
+  "took_s": 18
+ },
+ "other_processes": {
+  "set": [
+   0,
+   "cmd://motor/setpoint #6: 45.0 deg"
+  ],
+  "monitor": [
+   0,
+   [
+    "topic                                messages   ring KiB",
+    "log://events                                1       1024",
+    "cmd://motor/setpoint                        6       1024",
+    "rt://motor/actuator                     10900       1024",
+    "telemetry://motor/status                  110       1024",
+    "rt://motor/sensor                       10899       1024",
+    "angle   44.3 /   45.0 deg  output  0.05  cycles 11266  missed 27"
+   ],
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 14266  missed 27"
+  ],
+  "seen_by_main": [
+   "new target 45 deg from process 4722"
+  ],
+  "usage": "usage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\nusage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\n       ./rk1_app set DEGREES (-170 to 170) | monitor [SECONDS] | dump FILE [FIRST [COUNT]]",
+  "dump": [
+   0,
+   3,
+   [
+    "angle_deg",
+    "input_stale",
+    "rate_dps",
+    "saturated",
+    "sequence",
+    "setpoint_deg",
+    "t_sample_ns",
+    "torque"
+   ]
+  ],
+  "md5_matches_md5sum": true,
+  "took_s": 33
+ },
+ "monitor_killed_many_times": {
+  "main_exit": 0,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 24637,
+    "missed": 216,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 1
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 24696,
+    "missed": 151,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "took_s": 33
+ },
+ "only_one_instance": {
+  "second_exit": 1,
+  "message": [
+   "[ERROR] rk1_app is already running on this board"
+  ],
+  "first_exit": 0,
+  "took_s": 33
+ },
+ "ordinary_user": {
+  "exit": 0,
+  "warnings": [
+   "Failed to set subscriber worker thread scheduling policy=1, priority=75: Operation not permitted",
+   "cannot block CPU deep sleep (/dev/cpu_dma_latency): Permission denied",
+   "dds-actuator: running with normal priority",
+   "memory is not locked (run as root), page faults may delay real-time threads",
+   "rt-control: real-time scheduling not permitted (run as root), using normal priority",
+   "rt-sensor: real-time scheduling not permitted (run as root), using normal priority"
+  ],
+  "took_s": 17
+ },
+ "started_from_another_directory": {
+  "exit": 0,
+  "record_path": [
+   "/data/app/rk1_app.sdl,"
+  ],
+  "files": [
+   "ls: cannot access '/root/rk1_app.log': No such file or directory",
+   "ls: cannot access '/root/rk1_app.sdl': No such file or directory",
+   "/data/app/rk1_app.log",
+   "/data/app/rk1_app.log.1",
+   "/data/app/rk1_app.sdl"
+  ],
+  "took_s": 14
+ }
+}

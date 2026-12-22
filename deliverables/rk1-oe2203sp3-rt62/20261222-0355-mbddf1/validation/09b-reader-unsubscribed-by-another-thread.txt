@@ -1,0 +1,11 @@
+$ cd /data/t && for v in 1.1.0 1.2.0; do for m in unsub shared reuse cancel; do echo "$v $(LD_LIBRARY_PATH=lib-$v ./unsub-$v $m 2>&1)"; done; done
+1.1.0 unsub  20 rounds: the reader ended every time
+1.1.0 shared 20 rounds: the reader ended every time
+1.1.0 reuse  20 rounds: the reader ended every time
+1.1.0 cancel 20 rounds: the thread ended every time, the next reader worked
+1.2.0 unsub  20 rounds: the reader ended every time
+1.2.0 shared 20 rounds: the reader ended every time
+1.2.0 reuse  20 rounds: the reader ended every time
+1.2.0 cancel 20 rounds: the thread ended every time, the next reader worked
+
+[exit 0, 17 s]

@@ -116,9 +116,13 @@ RingBuffer::RingBuffer(void* buffer, size_t size, const RegistryLock& registry_l
             }
             std::atomic_thread_fence(std::memory_order_release);
             header_->magic_number = RingHeader::MAGIC;
-        } else if (sync_->magic != RingSyncState::MAGIC || !sync_state_usable()) {
+        } else if (sync_->magic != RingSyncState::MAGIC || !Sync::mutex_is_usable(sync_->write_mutex)) {
             LOG_WARN << "RingBuffer sync state invalid, reinitializing";
-            if (!initialize_sync_state()) {
+            // 只是写锁不可用时只重建写锁：可能有线程正在等待，notify_word 要保留。
+            const bool ok = sync_->magic == RingSyncState::MAGIC
+                                ? Sync::init_process_shared_mutex(sync_->write_mutex, true)
+                                : initialize_sync_state();
+            if (!ok) {
                 LOG_ERROR << "RingBuffer sync reinit failed";
                 throw std::runtime_error("RingBuffer sync reinit failed");
             }
@@ -135,35 +139,11 @@ RingBuffer::RingBuffer(void* buffer, size_t size, const RegistryLock& registry_l
 
 bool RingBuffer::initialize_sync_state() {
     new (sync_) RingSyncState();
-
-    Sync::ClockKind clock_kind = Sync::ClockKind::Monotonic;
-    if (!Sync::init_process_shared_mutex(sync_->write_mutex, true) ||
-        !Sync::init_process_shared_mutex(sync_->notify_mutex, true) ||
-        !Sync::init_process_shared_cond(sync_->notify_cond, clock_kind)) {
+    if (!Sync::init_process_shared_mutex(sync_->write_mutex, true)) {
         return false;
     }
-
-    sync_->clock_kind = static_cast<uint32_t>(clock_kind);
-    sync_->generation.store(0, std::memory_order_release);
-    sync_->waiter_count.store(0, std::memory_order_release);
     sync_->magic = RingSyncState::MAGIC;
     return true;
-}
-
-bool RingBuffer::sync_state_usable() {
-    return Sync::mutex_is_usable(sync_->write_mutex) &&
-           Sync::mutex_is_usable(sync_->notify_mutex);
-}
-
-bool RingBuffer::reinitialize_sync_state_guarded(const char* reason) {
-    RegistryGuard guard(registry_lock_);
-    if (!guard.acquired()) {
-        LOG_ERROR << "RingBuffer sync reinit failed, registry lock acquire failed";
-        return false;
-    }
-
-    LOG_WARN << "RingBuffer sync state invalid, reinitializing: " << reason;
-    return initialize_sync_state();
 }
 
 RingBuffer::WriteLock::WriteLock(RingBuffer* rb)
@@ -862,60 +842,30 @@ RingBuffer::WaitResult RingBuffer::wait_for_message_result(SubscriberState* subs
         return WaitResult::MessageAvailable;
     }
 
-    if (sync_->magic != RingSyncState::MAGIC || !sync_state_usable()) {
-        reinitialize_sync_state_guarded("wait_for_message startup probe failed");
-        return WaitResult::Error;
-    }
-
-    if (!Sync::lock_mutex(sync_->notify_mutex)) {
-        reinitialize_sync_state_guarded("wait_for_message lock failed");
-        return WaitResult::Error;
-    }
-
-    if (has_message()) {
-        Sync::unlock_mutex(sync_->notify_mutex);
-        return WaitResult::MessageAvailable;
-    }
-
     // 截止时间只计算一次，虚假唤醒不会把等待时间拉长。
-    const auto clock_kind = static_cast<Sync::ClockKind>(sync_->clock_kind);
-    const timespec deadline = Sync::make_abs_timeout(timeout_ms, clock_kind);
-
-    WaitResult outcome = WaitResult::Timeout;
-    bool unlock_required = true;
-    bool sync_reinitialized = false;
-    sync_->waiter_count.fetch_add(1, std::memory_order_acq_rel);
-    while (!has_message()) {
-        int rc = 0;
-        if (timeout_ms == 0) {
-            rc = pthread_cond_wait(&sync_->notify_cond, &sync_->notify_mutex);
-        } else {
-            rc = pthread_cond_timedwait(&sync_->notify_cond, &sync_->notify_mutex, &deadline);
+    const timespec deadline = Sync::monotonic_deadline(timeout_ms);
+    auto& notify_word = sync_->notify_word;  // 用法见 RingSyncState
+    for (;;) {
+        uint32_t word = notify_word.load(std::memory_order_acquire);
+        if (has_message()) {
+            return WaitResult::MessageAvailable;
         }
-        if (rc == ETIMEDOUT) {
-            break;
+        if ((word & RingSyncState::WAITING) == 0) {
+            if (!notify_word.compare_exchange_strong(word, word | RingSyncState::WAITING, std::memory_order_acq_rel,
+                                                     std::memory_order_relaxed)) {
+                continue;
+            }
+            word |= RingSyncState::WAITING;
         }
-        if (rc == EOWNERDEAD) {
-            pthread_mutex_consistent(&sync_->notify_mutex);
-            continue;
+        const int error = Sync::futex_wait(notify_word, word, timeout_ms == 0 ? nullptr : &deadline);
+        if (error == ETIMEDOUT) {
+            return has_message() ? WaitResult::MessageAvailable : WaitResult::Timeout;
         }
-        if (rc != 0) {
-            LOG_ERROR << "pthread_cond_wait failed: " << strerror(rc);
-            unlock_required = false;
-            outcome = WaitResult::Error;
-            sync_reinitialized =
-                reinitialize_sync_state_guarded("wait_for_message cond wait failed");
-            break;
+        if (error != 0 && error != EAGAIN && error != EINTR) {
+            LOG_ERROR << "futex wait failed: " << strerror(error);
+            return WaitResult::Error;
         }
     }
-    const bool available = has_message();
-    if (!sync_reinitialized) {
-        sync_->waiter_count.fetch_sub(1, std::memory_order_acq_rel);
-    }
-    if (unlock_required) {
-        Sync::unlock_mutex(sync_->notify_mutex);
-    }
-    return available ? WaitResult::MessageAvailable : outcome;
 }
 
 bool RingBuffer::empty() const {
@@ -940,8 +890,9 @@ RingBuffer::Statistics RingBuffer::get_statistics() const {
     Statistics stats;
     stats.current_sequence = header_->current_sequence.load(std::memory_order_acquire);
     stats.total_messages = stats.current_sequence;
-    stats.notify_generation = sync_->generation.load(std::memory_order_acquire);
-    stats.waiting_subscribers = sync_->waiter_count.load(std::memory_order_acquire);
+    const uint32_t notify_word = sync_->notify_word.load(std::memory_order_acquire);
+    stats.notify_generation = notify_word / RingSyncState::GENERATION;
+    stats.waiting_subscribers = (notify_word & RingSyncState::WAITING) != 0 ? 1 : 0;
     
     // 计算可用空间（write_pos 是绝对偏移，环内位置需取模）
     const uint64_t write_pos = header_->write_pos.load(std::memory_order_acquire);
@@ -1030,21 +981,17 @@ bool RingBuffer::find_next_valid_message(size_t start_pos, size_t& out_pos) cons
 
 void RingBuffer::notify_subscribers() {
     header_->notification_count.fetch_add(1, std::memory_order_acq_rel);
-    sync_->generation.fetch_add(1, std::memory_order_acq_rel);
 
-    const uint32_t waiters = sync_->waiter_count.load(std::memory_order_acquire);
-    if (waiters == 0) {
-        return;
-    }
-
-    Sync::MutexGuard guard(&sync_->notify_mutex);
-    if (!guard.locked()) {
-        return;
-    }
-
-    const int rc = pthread_cond_broadcast(&sync_->notify_cond);
-    if (rc != 0) {
-        LOG_ERROR << "pthread_cond_broadcast failed: " << strerror(rc);
+    constexpr uint32_t flags = RingSyncState::WAITING | RingSyncState::WAKING;
+    auto& notify_word = sync_->notify_word;
+    uint32_t word = notify_word.load(std::memory_order_relaxed);
+    uint32_t next = 0;
+    do {
+        next = (word & ~flags) + RingSyncState::GENERATION + ((word & flags) != 0 ? RingSyncState::WAKING : 0);
+    } while (!notify_word.compare_exchange_weak(word, next, std::memory_order_acq_rel, std::memory_order_relaxed));
+    if ((word & flags) != 0) {
+        Sync::futex_wake_all(notify_word);
+        notify_word.fetch_and(~RingSyncState::WAKING, std::memory_order_acq_rel);
     }
 }
 

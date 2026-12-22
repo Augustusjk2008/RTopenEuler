@@ -11,7 +11,6 @@
 #include "messages.h"
 #include "rt/latency.h"
 #include "rt/periodic_task.h"
-#include "rt/rt_log.h"
 
 #include <atomic>
 #include <cstdint>
@@ -32,7 +31,6 @@ public:
 
     bool start();
     void stop();
-    void drain_logs(bool final = false);           // 主循环定期调用，输出实时线程的日志
     Report report() const;
     msg::ActuatorCommand last_command() const;     // 任何线程都可以调用
 
@@ -55,17 +53,18 @@ private:
 
     // 只由采样线程使用
     std::uint32_t sample_sequence_{0};
-    rt::RtLog sensor_log_{"rt-sensor"};
+    bool sample_published_{true};
 
     // 只由控制线程使用
     msg::SensorSample sample_{};
     bool have_sample_{false};
     bool stale_{false};
     std::uint32_t stale_count_{0};
+    std::int64_t next_stale_log_ns_{0};
     float setpoint_deg_{0.0F};
     float integral_{0.0F};
     std::uint32_t command_sequence_{0};
-    rt::RtLog control_log_{"rt-control"};
+    bool command_published_{true};
 
     // 回调线程写，其他线程读
     rt::LatencyHistogram callback_latency_;

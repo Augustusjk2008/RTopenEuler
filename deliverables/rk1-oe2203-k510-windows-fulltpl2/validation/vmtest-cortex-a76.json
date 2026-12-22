@@ -1,0 +1,36 @@
+{
+ "kill9_while_segment_in_use": {
+  "exit": 0,
+  "kept_and_named": [
+   "is kept, in use by: 596 rk1_app"
+  ],
+  "watchdog": [],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5828,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5825,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "monitor_still_running": true,
+  "monitor_shows_the_second_run": true,
+  "after_stopping_the_other_program": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "took_s": 41
+ }
+}

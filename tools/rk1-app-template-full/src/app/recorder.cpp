@@ -68,7 +68,7 @@ void Recorder::run() {
     for (int i = 1; !stop_.load(std::memory_order_relaxed); ++i) {
         drain();
         if (i % 100 == 0) writer_.flush();  // 约每秒写一次盘
-        // 每 10 ms 取一批，而不是阻塞等每一条：rt:// 上不能有普通线程在等待。
+        // 每 10 ms 取一批，而不是阻塞等每一条：实时线程发布时就不必唤醒它。
         // Topic 的环形缓冲区默认 1 MiB，能存下十秒以上的数据，偶尔晚一点也不会丢。
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

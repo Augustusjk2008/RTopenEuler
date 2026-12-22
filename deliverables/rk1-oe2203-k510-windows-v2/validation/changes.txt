@@ -1,0 +1,40 @@
+Before: rk1-oe2203-k510-windows (MB_DDF 1.1.0). Now: rk1-oe2203-k510-windows-v2 (MB_DDF 1.2.0).
+
+## rk1-sysroot-oe2203sp3-k5.10.zip: 2565 files before, 2565 now
+only before: 1
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1.1.0
+only now: 1
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1.2.0
+different: 13
+    rk1-sysroot/README.md
+    rk1-sysroot/manifest.json
+    rk1-sysroot/rk1-toolchain.cmake
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/DDS/DDSCore.h
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/DDS/ProcessSharedSync.h
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/DDS/RingBuffer.h
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/DDS/Subscriber.h
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/Debug/Logger.h
+    rk1-sysroot/sysroot/usr/local/lib/cmake/MB_DDF/MB_DDFConfigVersion.cmake
+    rk1-sysroot/sysroot/usr/local/lib/cmake/MB_DDF/MB_DDFTargets-noconfig.cmake
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1
+    rk1-sysroot/sysroot/usr/local/lib/pkgconfig/MB_DDF.pc
+identical: 2551
+
+## rk1-app-template.zip: 18 files before, 18 now
+only before: 0
+only now: 0
+different: 2
+    rk1-app-template/README.md
+    rk1-app-template/config/user-libraries.cmake
+identical: 16
+
+## SHA-256
+fdf69521a9ccbe2ba834a1f90722f609f93892351805368f15714641012655f9  rk1-sysroot-oe2203sp3-k5.10.zip
+91e2455bd1fe37feacabec8f82fc5353a0b3b8b2218fc6c850235bde84596287  rk1-app-template.zip
+## SHA-256, built again from the same inputs
+fdf69521a9ccbe2ba834a1f90722f609f93892351805368f15714641012655f9  rk1-sysroot-oe2203sp3-k5.10.zip
+91e2455bd1fe37feacabec8f82fc5353a0b3b8b2218fc6c850235bde84596287  rk1-app-template.zip
+## SHA-256, built again from the same inputs
+fdf69521a9ccbe2ba834a1f90722f609f93892351805368f15714641012655f9  rk1-sysroot-oe2203sp3-k5.10.zip
+91e2455bd1fe37feacabec8f82fc5353a0b3b8b2218fc6c850235bde84596287  rk1-app-template.zip

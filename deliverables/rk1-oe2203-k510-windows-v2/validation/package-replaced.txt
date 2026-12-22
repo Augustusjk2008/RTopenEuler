@@ -1,0 +1,26 @@
+The sysroot package under an existing project (2 source files) is replaced by another version, with the file dates a zip unpacked on Windows has;
+how many objects does the next build compile again?
+
+## this package, CMake 4.5.1
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0
+
+## this package, CMake 3.13.5
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0
+
+## the same headers and library, but rk1-toolchain.cmake as in rk1-oe2203-k510-windows (no RK1_SYSROOT_PACKAGE), CMake 4.5.1
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 0, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 0, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0

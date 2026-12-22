@@ -53,9 +53,10 @@ public:
      */
     static DDSCore& instance();
 
-    // 版本号，用于共享内存布局升级。0x5003：注册锁改为 robust 互斥锁、消息头增加
-    // 绝对偏移、环形头部增加覆盖检测字段；与旧版本进程不能共用同一段共享内存。
-    static const uint32_t VERSION = 0x00005003;
+    // 版本号，用于共享内存布局升级；版本号不同的进程不能共用同一段共享内存。
+    // 0x5003：注册锁改为 robust 互斥锁、消息头增加绝对偏移、环形头部增加覆盖检测字段。
+    // 0x5004：新消息通知由 pthread 条件变量改为 futex。
+    static const uint32_t VERSION = 0x00005004;
 
     /**
      * @brief 创建指定Topic的发布者

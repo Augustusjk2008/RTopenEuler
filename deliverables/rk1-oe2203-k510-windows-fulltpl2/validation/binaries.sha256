@@ -1,0 +1,7 @@
+b7b288d75bfed4de2d2a08119c73c838c2243687c2748af70dbc9fababb20611  rk1-app-template-full.zip
+2382986e4f3a34faf4eba9be0e0dd223bb3cd879f38a133cff4ed6e05670e465  Linux-hosted Arm GNU 11.3, build.ps1 debug
+06269c9ee5e28426352bd50d18e7b2b18032ec17a7b87c481ffa21f9fc938fca  Linux-hosted Arm GNU 11.3, build.ps1 release (run in vmtest*.json, gateway.txt)
+d808dff4ca4c00e123c52eb76fd366903cc65508e19022d1326365328a69e57b  Windows-hosted Arm GNU 11.3 under Wine, Debug (debugged in gdbtest.json)
+7b152f52a0f23d138416df7e012d4a15026e9224779e614bc88baa555746d441  Windows-hosted Arm GNU 11.3 under Wine, Release
+9c95ebc47e5ae70c6102ca195f6c796b2deeaef74bd2cfc11b859b3e7ce7c491  RK1_DEPLOY_MB_DDF OFF, release (deploy-off.txt)
+e21019f885bd12cdf05c063cca2eb3743c8f5122228296217a8a8e765566d2f3  libMB_DDF.so.1 copied from the sysroot package (= published MB_DDF 1.2.0)

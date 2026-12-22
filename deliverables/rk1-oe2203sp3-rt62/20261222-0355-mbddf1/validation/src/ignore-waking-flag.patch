@@ -1,0 +1,11 @@
+--- a/MB_DDF/DDS/RingBuffer.cpp
++++ b/MB_DDF/DDS/RingBuffer.cpp
+@@ -982,7 +982,7 @@
+ void RingBuffer::notify_subscribers() {
+     header_->notification_count.fetch_add(1, std::memory_order_acq_rel);
+ 
+-    constexpr uint32_t flags = RingSyncState::WAITING | RingSyncState::WAKING;
++    constexpr uint32_t flags = RingSyncState::WAITING;
+     auto& notify_word = sync_->notify_word;
+     uint32_t word = notify_word.load(std::memory_order_relaxed);
+     uint32_t next = 0;
