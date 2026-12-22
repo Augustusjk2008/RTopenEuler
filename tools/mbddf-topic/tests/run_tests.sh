@@ -1,0 +1,89 @@
+#!/bin/bash
+# run_tests.sh OUT [--asan]
+#
+# Builds MB_DDF (from ../mb_ddf), the examples and the self-test into OUT (a folder outside this tree) and runs:
+#   1. the definitions of docs/mbddf-topic-framework.md against the header and the example (check_doc.py);
+#   2. image and event types that the library must refuse to compile (compile_fail.sh);
+#   3. topic_selftest;
+#   4. topic_selftest with the smallest ring, where publishing a 4 KiB image fails;
+#   5. the two-process test: one reader process and one writer process, 3 s.
+# --asan builds with the address and undefined-behaviour sanitizers. Needs cmake (3.16 or newer), g++ and python3.
+#
+# Limits, so that a mistake cannot take the machine down:
+#   JOBS      compilers that run at a time (default 3); never unlimited;
+#   TASK_CAP  how far the number of processes and threads of this user may grow while the tests run (default 2000,
+#             ulimit -u). The tests themselves need fewer than 100; the margin is for other programs of the same user,
+#             which count as well. A program that runs away gets "Resource temporarily unavailable" and fails;
+#   every test program runs under timeout, one after the other; the only two that run together are step 5.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); LIB=$(dirname "$HERE"); REPO=$(cd "$LIB/../.." && pwd)
+[ $# -ge 1 ] || { echo "usage: run_tests.sh OUT [--asan]"; exit 2; }
+mkdir -p "$1" || exit 2
+OUT=$(cd "$1" && pwd); MODE=${2:-}
+case "$OUT/" in "$LIB"/*) echo "OUT must be outside $LIB"; exit 2;; esac
+JOBS=${JOBS:-3}
+case "$JOBS" in ''|*[!0-9]*|0) echo "JOBS must be a number from 1 up"; exit 2;; esac
+if [ "$(id -u)" != 0 ]; then   # the limit does not apply to root (the board): there the fixed structure of the tests is the guard
+  CAP=$(( $(ps -L -u "$(id -u)" --no-headers | wc -l) + ${TASK_CAP:-2000} ))
+  NOW=$(ulimit -S -u)
+  if [ "$NOW" = unlimited ] || [ "$CAP" -lt "$NOW" ]; then ulimit -S -u "$CAP" || echo "note: could not limit the number of tasks"; fi
+fi
+FLAGS="-O2 -g"
+if [ "$MODE" = --asan ]; then
+  FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer"
+  export ASAN_OPTIONS=alloc_dealloc_mismatch=0
+fi
+FAILED=""
+fail() { echo "    FAILED: $1"; FAILED="$FAILED $1"; }
+
+echo "== build (JOBS=$JOBS)"
+cmake -S "$LIB" -B "$OUT/build" -DCMAKE_BUILD_TYPE=Check -DCMAKE_CXX_FLAGS="$FLAGS" -DMBDDF_TOPIC_BUILD_TESTS=ON \
+      -DMB_DDF_SOURCE_DIR="$REPO/tools/mb_ddf" > "$OUT/configure.log" 2>&1 || { tail -20 "$OUT/configure.log"; exit 1; }
+cmake --build "$OUT/build" -j "$JOBS" > "$OUT/build.log" 2>&1 || { grep -E -A4 'error|Error' "$OUT/build.log" | head -60; exit 1; }
+echo "    built: $(cd "$OUT/build" && ls topic_selftest state_writer state_reader event_demo | tr '\n' ' ')"
+
+echo "== 1 definitions of the document"
+if [ -f "$REPO/docs/mbddf-topic-framework.md" ]; then
+  python3 -I "$HERE/check_doc.py" "$REPO/docs/mbddf-topic-framework.md" "$LIB/include/mbddf_topic.h" "$LIB/examples/device_state.h" || fail "document"
+else
+  echo "    skipped: docs/mbddf-topic-framework.md is not here"
+fi
+
+echo "== 2 types that must not compile"
+"$HERE/compile_fail.sh" "$REPO/tools/mb_ddf" || fail "compile_fail"
+
+NAME=MB_DDF_SELFTEST_topic_$$
+clean() { rm -f /dev/shm/$NAME* /dev/shm/sem.$NAME* /tmp/_$NAME.*; }
+trap clean EXIT
+printf '[dds]\nshared_memory_mib = 16\ndefault_topic_ring_kib = 64\n' > "$OUT/dds-test.ini"
+printf '[dds]\nshared_memory_mib = 1\ndefault_topic_ring_kib = 9\n' > "$OUT/dds-small.ini"
+
+echo "== 3 self-test"
+MB_DDF_SHM_NAME=/$NAME timeout 300 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" > "$OUT/selftest.txt" 2>&1 || fail "self-test"
+cat "$OUT/selftest.txt"
+
+echo; echo "== 4 self-test with the smallest ring"
+MB_DDF_SHM_NAME=/${NAME}_s timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-small.ini" small-ring > "$OUT/small-ring.txt" 2>&1 || fail "small ring"
+cat "$OUT/small-ring.txt"
+
+echo; echo "== 5 two processes: a writer at full speed, a reader that falls behind now and then (3 s)"
+MB_DDF_SHM_NAME=/$NAME timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" stress-reader local://selftest/stress 4 > "$OUT/stress-reader.txt" 2>&1 &
+READER=$!
+sleep 0.3
+MB_DDF_SHM_NAME=/$NAME timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" stress-writer local://selftest/stress 3 > "$OUT/stress-writer.txt" 2>&1
+WRITER_RC=$?
+wait $READER; READER_RC=$?
+cat "$OUT/stress-writer.txt" "$OUT/stress-reader.txt"
+if [ $WRITER_RC -eq 0 ] && [ $READER_RC -eq 0 ]; then
+  echo "    [ok]         every image the reader got was a complete one, although it lost messages many times"
+else
+  echo "    [UNEXPECTED] writer exit $WRITER_RC, reader exit $READER_RC"; fail "two processes"
+fi
+
+if [ "$MODE" = --asan ]; then
+  REPORTS=$(cat "$OUT"/selftest.txt "$OUT"/small-ring.txt "$OUT"/stress-*.txt | grep -c -E 'ERROR: AddressSanitizer|runtime error|LeakSanitizer' || true)
+  echo; echo "== sanitizer reports: $REPORTS"; [ "$REPORTS" = 0 ] || fail "sanitizer"
+fi
+echo
+if [ -z "$FAILED" ]; then echo "ALL PASSED"; exit 0; fi
+echo "FAILED:$FAILED"; exit 1
