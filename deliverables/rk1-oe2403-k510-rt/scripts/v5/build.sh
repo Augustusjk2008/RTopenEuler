@@ -31,6 +31,7 @@ case "$RK1_TASK" in
     kernel) bitbake -c deploy linux-openeuler-rt ;;
     uboot) bitbake -c configure u-boot-rockchip; bitbake -c deploy u-boot-rockchip ;;
     rootfs) bitbake openeuler-image ;;
+    rootfs-v5.1) bitbake -R /home/openeuler/rk1/yocto/conf/v5.1-stage.inc openeuler-image ;;
     graph) bitbake -g openeuler-image ;;
     all)
         bitbake -c configure u-boot-rockchip

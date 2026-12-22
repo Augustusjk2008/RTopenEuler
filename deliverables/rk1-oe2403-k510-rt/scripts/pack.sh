@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Only regular files in a new output directory. Never write a block device.
-if [[ ${1:-} == --v5 ]]; then
+if [[ ${1:-} == --v5 || ${1:-} == --v5.1 ]]; then
     source "$(dirname "$0")/v5/env.sh"
-    profile=v5
+    profile=${1#--}
     layout=rk1-base-v5
     boot_flags="ro cgroup.memory=nokmem net.ifnames=0"
     lockfile=$work/build.lock
@@ -52,7 +52,16 @@ e2fsck -fn "$input/rootfs.ext4"
 cp --reflink=never --sparse=never "$input/rootfs.ext4" "$media/rootfs.img"
 e2fsck -fy "$media/rootfs.img"
 resize2fs "$media/rootfs.img" 512M
-if [[ $profile == v5 ]]; then
+if [[ $profile == v5 || $profile == v5.1 ]]; then
+    # The two profiles share a deploy directory. Check the actual image before packing.
+    policy=/etc/systemd/system/user@0.service.d/90-rk1-delegate.conf
+    if [[ $profile == v5.1 ]]; then
+        debugfs -R "cat $policy" "$media/rootfs.img" |
+            cmp - <(printf '[Service]\nDelegate=\nDelegate=pids memory\n') ||
+            fail 'Expected the V5.1 CPU policy. Run scripts/v5/build.sh rootfs-v5.1'
+    elif debugfs -R "stat $policy" "$media/rootfs.img" 2>/dev/null | grep -q '^Inode:'; then
+        fail 'Found a V5.1 rootfs. Use --v5.1 or rebuild the V5 rootfs'
+    fi
     # Even a privileged application must not write to the bare mountpoint.
     flags=$(debugfs -R 'stat /data' "$media/rootfs.img" | awk '/Flags:/ {print $NF}')
     [[ $flags =~ ^0x[[:xdigit:]]+$ ]] || fail 'Missing /data mountpoint'
@@ -94,11 +103,11 @@ test "$(dd if=loader.bin bs=1 skip=21 count=4 status=none | rev)" = 3588
 "$tools/afptool" -pack ./ ../images/update.raw.img
 "$tools/rkImageMaker" -RK3588 loader.bin ../images/update.raw.img ../images/update.img -os_type:androidos
 mv ../images/update.raw.img "$tmp/"
-if [[ $profile == v5 ]]; then
+if [[ $profile == v5 || $profile == v5.1 ]]; then
     "$scripts/verify.sh" "$dest"
     python3 "$scripts/bundle.py" "$dest" "$kernel"
     (cd "$dest" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)
-    echo "Verified V5 bundle $dest"
+    echo "Verified ${profile^^} bundle $dest"
 else
     "$here/verify.sh" "$dest"
 fi

@@ -42,6 +42,15 @@ python rk1_v5_rootfs() {
     if list((etc / "ssh").glob("ssh_host_*")) or (root / "root/.ssh/authorized_keys").exists():
         bb.fatal("Unexpected SSH keys in the image")
 
+    # V5.1 resets the inherited controller list before omitting CPU delegation.
+    delegate = d.getVar("RK1_V5_ROOT_DELEGATE")
+    if delegate:
+        template = root / unitdir.lstrip("/") / "user@.service"
+        if "Delegate=pids memory cpu" not in template.read_text().splitlines():
+            bb.fatal("Unexpected user@.service delegation policy")
+        write(units / "user@0.service.d/90-rk1-delegate.conf",
+              "[Service]\nDelegate=\nDelegate=" + delegate + "\n")
+
     # The V5 WKS and Rockchip parameter file share this PARTUUID.
     root_id = "3708741d-9c5e-5128-a6ca-2422d04819b7"
     data_id = "58156ea8-1351-5719-b97d-04837aed7899"
