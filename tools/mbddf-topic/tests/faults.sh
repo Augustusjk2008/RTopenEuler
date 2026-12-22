@@ -1,0 +1,37 @@
+#!/bin/bash
+# faults.sh OUT [NAME...]
+#
+# The self-test must notice a wrong library. For each fault of faults.py (or only the named ones) this builds the
+# self-test with a copy of mbddf_topic.h that has that one fault and runs it; the run must fail. OUT is the folder
+# of an earlier run_tests.sh OUT (its MB_DDF build is used again; nothing is rebuilt but the self-test).
+#
+# Strictly one after the other: one compiler, then one test program (under timeout). About 15 s per fault.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); LIB=$(dirname "$HERE"); REPO=$(cd "$LIB/../.." && pwd)
+[ $# -ge 1 ] && [ -f "$1/build/mb_ddf/libMB_DDF.so" ] || { echo "usage: faults.sh OUT [NAME...]   (OUT from run_tests.sh, without --asan)"; exit 2; }
+OUT=$(cd "$1" && pwd); shift
+MBDDF=$OUT/build/mb_ddf; WORK=$OUT/faults; mkdir -p "$WORK"
+NAMES=${*:-$(python3 -I "$HERE/faults.py" "$LIB/include/mbddf_topic.h")} || exit 2
+printf '[dds]\nshared_memory_mib = 16\ndefault_topic_ring_kib = 64\n' > "$WORK/dds-test.ini"
+printf '[dds]\nshared_memory_mib = 1\ndefault_topic_ring_kib = 9\n' > "$WORK/dds-small.ini"
+TOTAL=0; MISSED=""
+for NAME in $NAMES; do
+  TOTAL=$((TOTAL + 1)); D=$WORK/$NAME; rm -rf "$D"; mkdir -p "$D"
+  python3 -I "$HERE/faults.py" "$LIB/include/mbddf_topic.h" "$NAME" "$D/mbddf_topic.h" || exit 2
+  if ! g++ -std=c++17 -O1 -I"$D" -I"$LIB/examples" -I"$LIB/tests" -I"$REPO/tools/mb_ddf" "$HERE/topic_selftest.cpp" \
+         -L"$MBDDF" -lMB_DDF -Wl,-rpath,"$MBDDF" -pthread -o "$D/topic_selftest" 2> "$D/build.log"; then
+    echo "  $NAME: does not compile (see $D/build.log)"; MISSED="$MISSED $NAME"; continue
+  fi
+  SHM=MB_DDF_SELFTEST_fault_$$
+  MB_DDF_SHM_NAME=/$SHM timeout 120 "$D/topic_selftest" "$WORK/dds-test.ini" > "$D/selftest.txt" 2>&1; A=$?
+  MB_DDF_SHM_NAME=/${SHM}_s timeout 60 "$D/topic_selftest" "$WORK/dds-small.ini" small-ring > "$D/small-ring.txt" 2>&1; B=$?
+  rm -f /dev/shm/$SHM* /dev/shm/sem.$SHM* /tmp/_$SHM.*
+  if [ $A -ne 0 ] || [ $B -ne 0 ]; then
+    echo "  $NAME: noticed ($(cat "$D/selftest.txt" "$D/small-ring.txt" | grep -c UNEXPECTED) checks, exit $A/$B)"
+  else
+    echo "  $NAME: NOT NOTICED"; MISSED="$MISSED $NAME"
+  fi
+done
+echo
+if [ -z "$MISSED" ]; then echo "all $TOTAL faults were noticed"; exit 0; fi
+echo "not noticed:$MISSED"; exit 1
