@@ -44,17 +44,13 @@ struct GatewayOptions {
     std::uint16_t port{0};
 };
 
-// 主循环：等结束信号，顺带做不急的事。
-void wait_until_stopped(const sigset_t& stop_signals, int seconds, app::MotorLoop& loop, const app::StatusReporter& status,
-                        MB_DDF::DDS::Publisher& setpoint_pub) {
+// 主循环：等结束信号，顺带做不急的事。返回收到的信号；时间到了返回 0。
+int wait_until_stopped(const sigset_t& stop_signals, int seconds, const app::StatusReporter& status,
+                       MB_DDF::DDS::Publisher& setpoint_pub) {
     const std::int64_t end = rt::now_ns() + std::int64_t{seconds} * 1'000'000'000;
     for (int tick = 0; seconds == 0 || rt::now_ns() < end; ++tick) {
         const timespec timeout{0, 50'000'000};
-        if (const int signal = sigtimedwait(&stop_signals, nullptr, &timeout); signal > 0) {
-            LOG_INFO << "stopping: " << strsignal(signal);
-            return;
-        }
-        loop.drain_logs();
+        if (const int signal = sigtimedwait(&stop_signals, nullptr, &timeout); signal > 0) return signal;
 
         // 演示用的目标值：每 2 秒在 0 和 90 度之间切换。收到其他进程发来的目标后就不再发
         if (tick % 40 == 0 && !status.external_setpoint_seen()) {
@@ -62,12 +58,13 @@ void wait_until_stopped(const sigset_t& stop_signals, int seconds, app::MotorLoo
             setpoint_pub.publish(&setpoint, sizeof setpoint);
         }
     }
+    return 0;
 }
 
 int run(int seconds, const GatewayOptions& gateway_options) {
     // 结束信号由主循环统一处理。在创建任何线程之前屏蔽，所有线程都会继承：
     // Ctrl+C 是 SIGINT，重新部署时脚本发 SIGTERM，SSH 断开是 SIGHUP。
-    // 一定要这样正常退出：等待消息时被直接杀掉，会影响以后的运行（见 app/startup.h）。
+    // 这样才能让执行器回到安全状态，写完数据记录和日志，再显示报告。
     sigset_t stop_signals;
     sigemptyset(&stop_signals);
     for (const int signal : {SIGINT, SIGTERM, SIGHUP}) sigaddset(&stop_signals, signal);
@@ -110,6 +107,7 @@ int run(int seconds, const GatewayOptions& gateway_options) {
         ok = gateway != nullptr;
     }
     ok = watchdog.start(cfg::kWatchdogThread) && ok;
+    int stop_signal = 0;
     if (ok) {
         rt::print_threads();
         if (seconds > 0) {
@@ -117,19 +115,21 @@ int run(int seconds, const GatewayOptions& gateway_options) {
         } else {
             LOG_INFO << "running, press Ctrl+C to stop";
         }
-        wait_until_stopped(stop_signals, seconds, loop, status, *setpoint_pub);
+        stop_signal = wait_until_stopped(stop_signals, seconds, status, *setpoint_pub);
     } else {
         LOG_ERROR << "start-up failed, see the messages above";
     }
 
-    // 停止：先停产生数据的，后停消费的
+    // 停止：先停控制，让执行器回到安全状态，再停其余的。在那之前不写日志：终端可能正堵着（例如按了 Ctrl+S），
+    // 写日志要等它恢复。终端一直不恢复时，看门狗 10 秒后结束进程。
     watchdog.begin_shutdown();
     {
         const app::QuietScope quiet;
-        gateway.reset();
         loop.stop();
+        gateway.reset();
         status.stop();
     }
+    if (stop_signal != 0) LOG_INFO << "stopped: " << strsignal(stop_signal);
     recorder.stop();
     if (ok) app::print_report(loop.report());
     app::stop_event_topic();

@@ -18,16 +18,33 @@
 #include <cstdarg>
 #include <functional>
 #include <mutex>
+#include <new>
 #include <thread>
 
+#include <linux/futex.h>
+#include <sys/ptrace.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 
 #ifndef MBDDF_EXPECTED_VERSION
 #define MBDDF_EXPECTED_VERSION ""
 #endif
 
 namespace dds = MB_DDF::DDS;
+using MB_DDF::Debug::LogLevel;
+using MB_DDF::Debug::Logger;
 using tu::now_ns;
+
+// Counts the calling thread's C++ heap allocations, in this program and in libMB_DDF.so.
+// Not inlined: GCC would warn about free() on memory from operator new.
+static thread_local uint64_t t_allocations = 0;
+__attribute__((noinline)) void* operator new(std::size_t size) {
+    ++t_allocations;
+    if (void* p = std::malloc(size != 0 ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+__attribute__((noinline)) void operator delete(void* p) noexcept { std::free(p); }
+__attribute__((noinline)) void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 static std::string g_config, g_example;
 static bool g_verbose = false;
@@ -127,7 +144,45 @@ static int role_main(int argc, char** argv) {
         std::fflush(stdout);
         for (uint32_t i = 0;; ++i) publish_seq(w, i, size_t(arg(4, 1024)));
     }
+    if (role == "pub-traced") {  // publish one message under the parent's control, see kill_on_wake()
+        auto w = core().create_writer(argv[3]);
+        if (!w) return 4;
+        if (ptrace(PTRACE_TRACEME, 0, nullptr, nullptr) != 0) return 5;
+        raise(SIGSTOP);
+        return publish_seq(w, 1, 64) ? 0 : 6;
+    }
+    if (role == "wait") {  // wait <topic>: a callback subscriber that waits for messages until killed
+        auto r = core().create_reader_after_current_sequence(argv[3], true, [](const void*, size_t, uint64_t) {});
+        if (!r) return 4;
+        tu::sleep_ms(50);  // its worker thread is waiting by now
+        std::printf("READY\n");
+        std::fflush(stdout);
+        for (;;) tu::sleep_ms(1000);
+    }
     return 2;
+}
+
+// Kills a "pub-traced" process at the worst moment: its message is visible, and it is about to make the
+// system call that wakes the waiting subscribers. Returns false when it ended without such a call.
+static bool kill_on_wake(tu::Child& c) {
+    int status = 0;
+    bool about_to_wake = false;
+    while (waitpid(c.pid, &status, 0) == c.pid && WIFSTOPPED(status)) {
+        if (WSTOPSIG(status) == SIGSTOP) {
+            ptrace(PTRACE_SETOPTIONS, c.pid, nullptr, PTRACE_O_TRACESYSGOOD | PTRACE_O_EXITKILL);
+        } else if (WSTOPSIG(status) == (SIGTRAP | 0x80)) {
+            __ptrace_syscall_info info{};
+            ptrace(PTRACE_GET_SYSCALL_INFO, c.pid, sizeof info, &info);
+            about_to_wake = info.op == PTRACE_SYSCALL_INFO_ENTRY && info.entry.nr == SYS_futex && info.entry.args[1] == FUTEX_WAKE;
+        }
+        if (about_to_wake) {
+            kill(c.pid, SIGKILL);
+        } else {
+            ptrace(PTRACE_SYSCALL, c.pid, nullptr, nullptr);
+        }
+    }
+    close(c.out);
+    return about_to_wake;
 }
 
 // ------------------------------------------------------------------ tests
@@ -231,6 +286,22 @@ static bool t_checksum() {
     return true;
 }
 
+// A thread that waits for one message without a timeout. It shares ownership of everything it uses: when a test
+// fails, the thread is still there after the test has returned.
+struct BlockedReader {
+    explicit BlockedReader(const char* topic) : reader(core().create_reader_after_current_sequence(topic)) {}
+    static void start(const std::shared_ptr<BlockedReader>& self) {
+        std::thread([self] {
+            self->reader->read_blocking(self->buf.data(), self->buf.size(), 0, false);
+            self->ended = true;
+        }).detach();
+        tu::sleep_ms(30);  // it is waiting by now
+    }
+    std::shared_ptr<dds::Subscriber> reader;
+    std::vector<uint8_t> buf = std::vector<uint8_t>(256);
+    std::atomic<bool> ended{false};
+};
+
 static bool t_blocking() {
     auto w = core().create_writer("selftest://block");
     auto r = core().create_reader("selftest://block");
@@ -250,6 +321,17 @@ static bool t_blocking() {
     late.join();
     EXPECT(n == 48, "blocking read returned %d (expected 48 bytes)", n);
     EXPECT(woke < 1000, "blocking read woke after %.1f ms", woke);
+
+    // A reader that waits without a timeout and is unsubscribed by another thread ends with the next message.
+    auto b = std::make_shared<BlockedReader>("selftest://block");
+    EXPECT(b->reader, "cannot create the second reader");
+    BlockedReader::start(b);
+    b->reader->unsubscribe();
+    for (uint32_t seq = 4; seq < 204 && !b->ended; ++seq) {
+        publish_seq(w, seq, 48);
+        tu::sleep_ms(5);
+    }
+    EXPECT(b->ended, "a blocked reader that another thread unsubscribed is still blocked after 200 more messages");
     note("times out after %.0f ms; wakes %.1f ms after a publish delayed by 30 ms", waited, woke);
     return true;
 }
@@ -465,6 +547,26 @@ static bool t_killed_publisher() {
     const size_t got = r->poll(buf.data(), buf.size(), true);
     EXPECT(got == 64 && tu::check_payload(buf.data(), got, info) && info.seq == 4000000000u,
            "the reader did not get the new message (%zu bytes, seq %u)", got, info.seq);
+
+    // A publisher that dies just before it wakes the waiting reader: the next message wakes the reader.
+    auto b = std::make_shared<BlockedReader>("selftest://killed-waking");
+    EXPECT(b->reader, "cannot create the waiting reader");
+    BlockedReader::start(b);
+    auto t = tu::spawn({"--config", g_config, "--role", "pub-traced", "selftest://killed-waking"});
+    if (!kill_on_wake(t)) {
+        note("not checked: a publisher killed just before its wake-up call (no ptrace)");
+        return true;
+    }
+    auto next = core().create_writer("selftest://killed-waking");
+    EXPECT(next, "cannot create the next writer");
+    const bool slept = !b->ended;
+    {
+        QuietLog quiet;
+        EXPECT(publish_seq(next, 2, 64), "publishing after a publisher died just before its wake-up call failed");
+    }
+    for (int i = 0; i < 200 && !b->ended; ++i) tu::sleep_ms(10);
+    EXPECT(b->ended, "a publisher died just before its wake-up call; the next message does not wake the waiting reader");
+    note("publisher killed just before its wake-up call%s; the next message woke the reader", slept ? "" : " (the reader was not asleep)");
     return true;
 }
 
@@ -585,6 +687,246 @@ static bool t_crc_interop() {
     return true;
 }
 
+// Standard output and standard error become a full pipe that nobody reads until read_all(): a terminal
+// stopped with Ctrl+S, or an SSH session whose network is gone.
+class StalledConsole {
+public:
+    StalledConsole() {
+        std::fflush(stdout);
+        int fds[2];
+        if (pipe2(fds, O_CLOEXEC) != 0) return;
+        saved_out_ = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 3);
+        saved_err_ = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
+        const std::string fill(4096, ' ');
+        fcntl(fds[1], F_SETFL, O_NONBLOCK);
+        while (write(fds[1], fill.data(), fill.size()) > 0) {
+        }
+        while (write(fds[1], fill.data(), 1) > 0) {
+        }
+        fcntl(fds[1], F_SETFL, 0);
+        dup2(fds[1], STDOUT_FILENO);
+        dup2(fds[1], STDERR_FILENO);
+        close(fds[1]);
+        read_end_ = fds[0];
+    }
+    ~StalledConsole() {
+        if (read_end_ < 0) return;
+        dup2(saved_out_, STDOUT_FILENO);
+        dup2(saved_err_, STDERR_FILENO);
+        close(saved_out_);
+        close(saved_err_);
+        close(read_end_);
+    }
+    bool ready() const { return read_end_ >= 0; }
+
+    // The console works again: everything written to it, until it has been quiet for 300 ms.
+    std::string read_all() {
+        std::string text;
+        pollfd pfd{read_end_, POLLIN, 0};
+        while (poll(&pfd, 1, 300) > 0) {
+            char buf[4096];
+            const ssize_t n = read(read_end_, buf, sizeof buf);
+            if (n <= 0) break;
+            text.append(buf, size_t(n));
+        }
+        return text;
+    }
+
+private:
+    int read_end_{-1}, saved_out_{-1}, saved_err_{-1};
+};
+
+static size_t count_of(const std::string& text, const std::string& what) {
+    size_t n = 0;
+    for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + what.size())) ++n;
+    return n;
+}
+
+static bool t_log_stalled() {
+    auto w = core().create_writer("selftest://log");
+    auto w2 = core().create_writer("selftest://log");
+    EXPECT(w && w2, "cannot create writers");
+    const std::vector<uint8_t> too_big(1u << 20);  // larger than the ring: publish() logs an error
+    std::atomic<bool> realtime{false}, own_line{false}, library_line{false}, finished{false}, locked{false}, published{false};
+    bool own_in_time = false, library_in_time = false, published_in_time = false;
+    std::string text;
+    {
+        StalledConsole console;
+        EXPECT(console.ready(), "cannot replace the console: %s", std::strerror(errno));
+        std::vector<std::thread> threads;
+        threads.emplace_back([] { LOG_WARN << "line from an ordinary thread"; });
+        tu::sleep_ms(50);  // it is waiting for the console now, with the logger's lock held
+        threads.emplace_back([&] {
+            realtime = tu::pin_thread(-1, 80);
+            if (realtime) {
+                LOG_WARN << "line from a real-time thread";
+                own_line = true;
+                w->publish(too_big.data(), too_big.size());
+                library_line = true;
+            }
+            finished = true;
+        });
+        threads.emplace_back([&] {
+            auto m = w->begin_message(16);
+            locked = true;
+            LOG_WARN << "line from a thread that holds the write lock";
+            m.cancel();
+        });
+        for (int i = 0; i < 3000 && !locked; ++i) tu::sleep_ms(1);
+        threads.emplace_back([&] {
+            const uint32_t x = 1;
+            published = w2->publish(&x, sizeof x);
+        });
+        for (int i = 0; i < 3000 && !(finished && published); ++i) tu::sleep_ms(1);
+        own_in_time = own_line;
+        library_in_time = library_line;
+        published_in_time = published;
+        text = console.read_all();
+        for (auto& t : threads) t.join();
+        text += console.read_all();
+    }
+    EXPECT(published_in_time, "a publisher was blocked by another thread that waited for the console with the topic locked");
+    EXPECT(count_of(text, "line from an ordinary thread") == 1 && count_of(text, "line from a thread that holds") == 1,
+           "the lines of ordinary threads did not come out once each");
+    if (!realtime) {
+        note("no permission for real-time priorities: only the topic lock was checked");
+        return true;
+    }
+    EXPECT(own_in_time, "a real-time thread was blocked by its log line while the console was stalled");
+    EXPECT(library_in_time, "a real-time thread was blocked in publish() by the library's log line");
+    EXPECT(count_of(text, "line from a real-time thread") == 1 && count_of(text, "message too large") == 1,
+           "the lines of the real-time thread did not come out once each");
+    note("real-time threads and holders of a topic lock went on while the console was stalled; all 4 lines came out later");
+    return true;
+}
+
+static bool t_log_queue() {
+    auto w = core().create_writer("selftest://log-queue");
+    EXPECT(w, "cannot create writer");
+    std::mutex mu;
+    std::vector<std::string> lines;
+    std::atomic<bool> gate{false};
+    auto& logger = Logger::instance();
+    logger.flush();
+    logger.set_console_enabled(false);
+    logger.add_callback([&](LogLevel, const std::string& line) {
+        while (!gate) tu::sleep_ms(1);  // the output thread is stuck here while lines pile up
+        std::lock_guard<std::mutex> lock(mu);
+        lines.push_back(line);
+    });
+    // A thread that holds a topic's write lock uses the queue whatever its priority, so this needs no root.
+    const int n = 600;  // the queue holds 512
+    uint64_t allocations = 0;
+    {
+        auto m = w->begin_message(16);
+        const uint64_t before = t_allocations;
+        for (int i = 0; i < n; ++i) LOG_WARN << "queued line " << i << ' ' << 0.5 * i << " end";
+        allocations = t_allocations - before;
+        gate = true;
+        m.cancel();
+    }
+    logger.flush();
+    std::string chinese = "x";
+    for (int i = 0; i < 200; ++i) chinese += "\xe5\xad\x97";
+    LOG_WARN << chinese;
+    {
+        auto m = w->begin_message(16);
+        LOG_WARN << chinese;
+        m.cancel();
+    }
+    logger.flush();
+    logger.clear_callbacks();
+    logger.set_console_enabled(true);
+
+    std::lock_guard<std::mutex> lock(mu);
+    int received = 0, dropped = 0, last = -1;
+    bool ordered = true;
+    std::vector<std::string> texts;
+    for (const auto& line : lines) {
+        int i = 0;
+        const size_t at = line.find("queued line "), report = line.find(" log lines dropped"), x = line.find(chinese.substr(0, 4));
+        if (at != std::string::npos && std::sscanf(line.c_str() + at, "queued line %d", &i) == 1) {
+            ordered = ordered && i > last && line.compare(line.size() - 4, 4, " end") == 0;
+            last = i;
+            ++received;
+        } else if (report != std::string::npos) {
+            dropped += std::atoi(line.c_str() + line.rfind(' ', report - 1) + 1);
+        } else if (x != std::string::npos) {
+            texts.push_back(line.substr(x));
+        }
+    }
+    EXPECT(ordered, "queued lines came out damaged or in another order");
+    EXPECT(received + dropped == n && dropped > 0, "%d lines written, %d came out and %d were reported dropped", n, received, dropped);
+    EXPECT(allocations == 0, "%llu heap allocations for %d queued lines", (unsigned long long)allocations, n);
+    EXPECT(texts.size() == 2 && texts[0] == chinese, "a long line from an ordinary thread was changed");
+    EXPECT(texts[1] == chinese.substr(0, 1 + 78 * 3) + "...", "a long queued line was cut to %zu bytes: ...%s", texts[1].size(),
+           texts[1].substr(texts[1].size() > 12 ? texts[1].size() - 12 : 0).c_str());
+    note("%d of %d lines came out in order, %d reported dropped, no heap allocation", received, n, dropped);
+    return true;
+}
+
+static bool t_log_callback() {
+    // The library logs inside publish() at DEBUG level. A callback that publishes every line, those included,
+    // must not keep itself going, neither in an ordinary thread nor in the output thread.
+    auto events = core().create_writer("selftest://log-events");
+    auto data = core().create_writer("selftest://log-data");
+    EXPECT(events && data, "cannot create writers");
+    auto& logger = Logger::instance();
+    std::atomic<int> calls{0};
+    logger.flush();
+    logger.set_console_enabled(false);
+    logger.add_callback([&](LogLevel, const std::string& line) {
+        static thread_local bool busy = false;
+        ++calls;
+        if (busy) return;
+        busy = true;
+        events->publish(line.data(), line.size());
+        busy = false;
+    });
+    LOG_SET_LEVEL_DEBUG();
+    for (uint32_t i = 0; i < 20; ++i) {
+        data->publish(&i, sizeof i);  // two DEBUG lines, which this thread writes after publish() has released the lock
+        auto m = data->begin_message(16);
+        LOG_WARN << "line";
+        tu::sleep_ms(2);  // still holding the lock: the output thread takes the line and calls the callback
+        m.cancel();
+    }
+    logger.flush();
+    const int early = calls;
+    tu::sleep_ms(200);
+    const int late = calls;
+    LOG_SET_LEVEL_WARN();
+    logger.flush();
+    logger.clear_callbacks();
+    logger.set_console_enabled(true);
+    EXPECT(early == late, "a callback that publishes keeps producing log lines: %d calls, 200 ms later %d", early, late);
+    EXPECT(early >= 60, "only %d calls for 60 lines", early);
+    note("20 log lines and 20 messages at DEBUG level caused %d callbacks, then none", early);
+    return true;
+}
+
+static bool t_killed_waiter() {
+    const char* topic = "selftest://killed-waiter";
+    for (int i = 0; i < 3; ++i) {
+        auto c = tu::spawn({"--config", g_config, "--role", "wait", topic});
+        EXPECT(tu::wait_for(c, "READY", 15000), "subscriber process did not start: %s", c.text.c_str());
+        kill(c.pid, SIGKILL);
+        tu::wait_exit(c, 5000);
+    }
+    std::atomic<uint32_t> got{0};
+    auto s = core().create_reader_after_current_sequence(topic, true, [&](const void*, size_t, uint64_t) { ++got; });
+    EXPECT(s, "cannot create subscriber");
+    tu::sleep_ms(20);  // it is waiting now
+    auto c = tu::spawn({"--config", g_config, "--role", "pub", topic, "200", "64"});
+    const int rc = tu::wait_exit(c, 10000);
+    for (int i = 0; i < 500 && got < 200; ++i) tu::sleep_ms(10);
+    s.reset();
+    EXPECT(rc == 0, "publish() did not return after waiting subscribers had been killed (publisher process: %d)", rc);
+    EXPECT(got == 200, "the subscriber received %u of 200 messages", got.load());
+    note("3 waiting subscribers killed; a new publisher and a new subscriber exchanged 200 messages");
+    return true;
+}
+
 // ------------------------------------------------------------------ main
 int main(int argc, char** argv) {
     std::vector<std::string> args(argv + 1, argv + argc);
@@ -635,12 +977,16 @@ int main(int argc, char** argv) {
         {"SystemTimer 10 ms period", t_timer},
         {"CRC32 instructions match the table", t_crc_match},
         {"CRC32 implementations interoperate", t_crc_interop},
+        {"logging while the console is stalled", t_log_stalled},
+        {"log queue: order, overflow, long lines", t_log_queue},
+        {"log callback that publishes messages", t_log_callback},
+        {"recovery: waiting subscriber killed", t_killed_waiter},
     };
 
     // Watchdog: a hung test (for example a lock that is never recovered) fails the run instead of blocking it.
-    std::atomic<uint64_t> deadline{0};
-    std::atomic<const char*> current{""};
-    std::thread([&] {
+    static std::atomic<uint64_t> deadline{0};  // static: the thread outlives main()
+    static std::atomic<const char*> current{""};
+    std::thread([] {
         for (;;) {
             tu::sleep_ms(200);
             const uint64_t d = deadline.load();

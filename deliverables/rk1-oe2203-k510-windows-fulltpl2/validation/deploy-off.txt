@@ -1,0 +1,42 @@
+## build.ps1 release with set(RK1_DEPLOY_MB_DDF OFF) in config/user-libraries.cmake, after a build with ON
+==== RK1 build ====
+ProjectRoot:  $REPO/tmp/mbddf-1.2.0/tpl/off-proj
+Config:       Release
+ProjectName:  rk1_app
+Sysroot:      $REPO/tmp/mbddf-1.2.0/sp/install/rk1-sysroot
+Compiler:     $REPO/tmp/arm-gnu-11.3/linux/arm-gnu-toolchain-11.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc
+BuildTool:    $REPO/tmp/winsdk-inputs/ninja/linux/ninja (Ninja)
+BuildDir:     $REPO/tmp/mbddf-1.2.0/tpl/off-proj/build/aarch64/app/Release
+cmake -S $REPO/tmp/mbddf-1.2.0/tpl/off-proj -B $REPO/tmp/mbddf-1.2.0/tpl/off-proj/build/aarch64/app/Release -G Ninja -DCMAKE_MAKE_PROGRAM=$REPO/tmp/winsdk-inputs/ninja/linux/ninja -DCMAKE_TOOLCHAIN_FILE=$REPO/tmp/mbddf-1.2.0/sp/install/rk1-sysroot/rk1-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DRK1_PROJECT_NAME=rk1_app
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: $REPO/tmp/mbddf-1.2.0/tpl/off-proj/build/aarch64/app/Release
+[0/2] Re-checking globbed directories...
+[1/2] Linking CXX executable rk1_app
+==== 检查能否在板子上运行 ====
+[通过] $REPO/tmp/mbddf-1.2.0/tpl/off-proj/build/aarch64/app/Release/rk1_app
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+Built: $REPO/tmp/mbddf-1.2.0/tpl/off-proj/build/aarch64/app/Release/rk1_app
+
+## libs/lib after the build: (empty)
+## SHA-256 of the program: 9c95ebc47e5ae70c6102ca195f6c796b2deeaef74bd2cfc11b859b3e7ce7c491
+## readelf -d (NEEDED MB_DDF, run paths)
+ 0x0000000000000001 (NEEDED)             Shared library: [libMB_DDF.so.1]
+
+## on the 20261222-0355 board image (QEMU)
+== OFF build, MB_DDF not installed
+./rk1_app: error while loading shared libraries: libMB_DDF.so.1: cannot open shared object file: No such file or directory
+exit 127
+== install.sh
+installed /usr/local/lib64/libMB_DDF.so.1.2.0
+	libMB_DDF.so.1 (libc6,AArch64) => /usr/local/lib64/libMB_DDF.so.1
+configuration: built-in defaults (128 MiB segment, 1 MiB per topic); see /etc/mb_ddf/dds.ini.example
+== OFF build, MB_DDF installed
+	libMB_DDF.so.1 => /usr/local/lib64/libMB_DDF.so.1 (0x0000007f82f84000)
+exit 0
+2026-12-22 12:19:19.811 [INFO] MB_DDF 1.2.0, shared memory layout 0x5004, checksums by hardware
+2026-12-22 12:19:28.972 [INFO] recorded 5973 control cycles to /data/off/rk1_app.sdl, lost 0
+[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.
+== OFF build next to a lib/libMB_DDF.so.1 left by an earlier deployment
+	libMB_DDF.so.1 => /usr/local/lib64/libMB_DDF.so.1 (0x0000007f9a235000)
+removed libMB_DDF from /usr/local/lib64

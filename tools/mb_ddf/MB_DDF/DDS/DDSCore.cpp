@@ -406,6 +406,8 @@ std::optional<DDSConfig> DDSCore::configuration() const {
 }
 
 bool DDSCore::initialize_locked(const std::string& path, std::optional<size_t> shared_memory_override) {
+    // 实时线程的日志由它写出，见 Logger.h
+    Debug::Logger::instance().start_output_thread();
     if (runtime_state_ && runtime_state_->is_active()) {
         LOG_WARN << "already initialized, shared memory size: "
                  << runtime_state_->shm_manager->get_size();
@@ -471,6 +473,7 @@ bool DDSCore::initialize_locked(const std::string& path, std::optional<size_t> s
 }
 
 void DDSCore::shutdown() {
+    Debug::Logger::instance().flush();
     std::shared_ptr<RuntimeState> retired_state;
     {
         std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);

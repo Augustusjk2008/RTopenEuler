@@ -1,5 +1,6 @@
 #include "app/motor_loop.h"
 
+#include "MB_DDF/Debug/Logger.h"
 #include "app/dds_thread.h"
 #include "rt/clock.h"
 #include "rt/heap_count.h"
@@ -41,11 +42,14 @@ void MotorLoop::stop() {
     hardware_.write(0.0F);
     sensor_sub_.reset();
     setpoint_sub_.reset();
-    drain_logs(true);
+    MB_DDF::Debug::Logger::instance().flush();  // 等实时线程写的日志都输出，再显示报告
 }
 
 // ------------------------------------------------------------------ 以下三个函数在实时线程里运行：
-// 不分配内存、不用 LOG_*、不加锁等别的线程、不读写文件。
+// 不分配内存、不加锁等别的线程、不读写文件。
+//
+// LOG_* 可以直接用：在实时线程里它只把这一行放进 MB_DDF 的日志队列，由普通线程 mbddf-log 写到终端和文件。
+// 但循环每秒执行一千次，每次都写会把日志文件塞满，所以只在情况改变时写一行。
 
 void MotorLoop::sample() {
     msg::SensorSample sample{};
@@ -54,7 +58,9 @@ void MotorLoop::sample() {
     sample.sequence = ++sample_sequence_;
     sample.angle_deg = reading.angle_deg;
     sample.rate_dps = reading.rate_dps;
-    if (!sensor_pub_->publish(&sample, sizeof sample)) sensor_log_.error("publish failed");
+    const bool published = sensor_pub_->publish(&sample, sizeof sample);
+    if (!published && sample_published_) LOG_ERROR << "rt-sensor: publish failed";
+    sample_published_ = published;
 }
 
 void MotorLoop::control() {
@@ -66,9 +72,16 @@ void MotorLoop::control() {
     }
     if (!have_sample_) return;
 
-    // 2. 检查输入是否过期。只在刚过期时记一条，不是每周期都记
-    const bool stale = rt::now_ns() - sample_.t_sample_ns > cfg::kSensorTimeoutNs;
-    if (stale && !stale_) control_log_.warn("sensor data is stale, output set to 0; times so far:", ++stale_count_);
+    // 2. 检查输入是否过期。只在刚过期时写日志；反复过期时每秒最多一行，次数写在里面
+    const std::int64_t now = rt::now_ns();
+    const bool stale = now - sample_.t_sample_ns > cfg::kSensorTimeoutNs;
+    if (stale && !stale_) {
+        ++stale_count_;
+        if (now >= next_stale_log_ns_) {
+            LOG_WARN << "rt-control: sensor data is stale, output set to 0; times so far: " << stale_count_;
+            next_stale_log_ns_ = now + 1'000'000'000;
+        }
+    }
     stale_ = stale;
 
     // 3. 计算：PID，输出限幅，饱和或误差较大时不积分
@@ -94,7 +107,9 @@ void MotorLoop::control() {
     }
 
     // 4. 发布。小消息直接用 publish()：不分配内存，最多等同一 Topic 的其他发布者（这里没有）
-    if (!actuator_pub_->publish(&command, sizeof command)) control_log_.error("publish failed");
+    const bool published = actuator_pub_->publish(&command, sizeof command);
+    if (!published && command_published_) LOG_ERROR << "rt-control: publish failed";
+    command_published_ = published;
 }
 
 void MotorLoop::on_command(const void* data, std::size_t size, std::uint64_t t_publish_ns) {
@@ -120,11 +135,6 @@ void MotorLoop::on_command(const void* data, std::size_t size, std::uint64_t t_p
 }
 
 // ------------------------------------------------------------------ 以下在普通线程里调用
-
-void MotorLoop::drain_logs(bool final) {
-    sensor_log_.drain(final);
-    control_log_.drain(final);
-}
 
 msg::ActuatorCommand MotorLoop::last_command() const {
     msg::ActuatorCommand command{};

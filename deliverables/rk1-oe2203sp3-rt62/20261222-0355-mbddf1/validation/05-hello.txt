@@ -1,0 +1,22 @@
+$ cp /data/t/hello_mbddf /data/t/hello-direct /tmp && cd /tmp && (./hello_mbddf sub > hello-sub.txt 2>&1 &) && sleep 4 && ./hello-direct pub 5 && MB_DDF_CRC32=table ./hello_mbddf pub 3 && sleep 2 && pkill -x hello_mbddf; sleep 1; cat hello-sub.txt; rm -f /dev/shm/MB_DDF_V2_SHM /dev/shm/sem.MB_DDF_V2_SHM_sem /tmp/_MB_DDF_V2_SHM.init.lock; test $(grep -c received: hello-sub.txt) = 8
+2026-12-23 01:45:42.931 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+2026-12-23 01:45:43.181 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+2026-12-23 01:45:43.184 [INFO] [set_publisher:594] set_publisher 9267722705563081438 hello-direct
+2026-12-23 01:45:43.831 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+2026-12-23 01:45:43.932 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+2026-12-23 01:45:43.937 [INFO] [set_publisher:594] set_publisher 9554430353410438240 hello_mbddf
+2026-12-23 01:45:38.855 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+2026-12-23 01:45:41.146 [INFO] [zero_initialize_if_needed:139] Shared memory segment "/MB_DDF_V2_SHM" zero initialized
+2026-12-23 01:45:41.230 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+2026-12-23 01:45:41.232 [INFO] [register_topic:172] Registered topic: hello://world with ID: 1 at offset: 16448 (aligned size: 1048576)
+waiting on topic hello://world, Ctrl+C to quit
+received: hello 0
+received: hello 1
+received: hello 2
+received: hello 3
+received: hello 4
+received: hello 0
+received: hello 1
+received: hello 2
+
+[exit 0, 11 s]

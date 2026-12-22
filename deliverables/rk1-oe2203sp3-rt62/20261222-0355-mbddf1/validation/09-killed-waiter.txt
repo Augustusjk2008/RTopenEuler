@@ -1,0 +1,12 @@
+$ cd /data/t && ./kw.sh 1.1.0; ./kw.sh 1.2.0; LD_LIBRARY_PATH=lib-1.2.0 ./stress-1.2.0 wait 20
+1.1.0 SIGKILL: fresh: OK   sent 20 of 20, received 20
+1.1.0 SIGKILL: after 3 waiting subscribers were ended: HANG sent 1 of 20, received 1
+1.1.0 SIGTERM: fresh: OK   sent 20 of 20, received 20
+1.1.0 SIGTERM: after 3 waiting subscribers were ended: HANG sent 1 of 20, received 1
+1.2.0 SIGKILL: fresh: OK   sent 20 of 20, received 20
+1.2.0 SIGKILL: after 3 waiting subscribers were ended: OK   sent 20 of 20, received 20
+1.2.0 SIGTERM: fresh: OK   sent 20 of 20, received 20
+1.2.0 SIGTERM: after 3 waiting subscribers were ended: OK   sent 20 of 20, received 20
+OK    killed 1680 waiters and 361 publishers; survivor read 179688 messages (worst delay 17.14 ms), survivor wrote 7503 (worst publish 16.63 ms); notify word: generation 179689, flags 0
+
+[exit 0, 58 s]

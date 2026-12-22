@@ -4,9 +4,9 @@
 
 **适用读者**　在 Windows 上开发 RK1 应用程序的人员；工具链组、验收人员。
 
-**所属部门（项目分工）**　工具链组维护；应用开发人员使用。
+**主要内容**　组合与版本、两个压缩包、快速开始、更换旧版本、校验、检查记录。
 
-**主要内容**　组合与版本、两个压缩包、快速开始、校验、检查记录。
+> 本目录取代 `rk1-oe2203-k510-windows`：sysroot 包中的 MB_DDF 由 1.1.0 换成 1.2.0，实时线程可以直接写日志。
 
 ## 组合与版本
 
@@ -15,6 +15,7 @@
 | 板子用户空间 | openEuler 22.03 LTS SP3（glibc 2.34，libstdc++ 10.3.1） |
 | 内核 | Linux 5.10（sysroot 中的内核头文件与之一致） |
 | 编译器 | Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu（Windows 上另行安装，本目录不含） |
+| MB_DDF | 1.2.0（共享内存布局 `0x5004`） |
 
 ## 两个压缩包
 
@@ -28,6 +29,11 @@
 1. 解压 `rk1-sysroot-oe2203sp3-k5.10.zip` 到 `D:\tc\`，双击 `D:\tc\rk1-sysroot\setup.cmd`，再双击 `selftest.cmd`，看到“自检通过”；
 2. 解压 `rk1-app-template.zip`，把 `rk1-app-template` 复制为自己的工程（如 `D:\work\myapp`），按需编辑 `config\project.config.psd1`；
 3. 在工程目录运行 `build.bat debug` 编译，`debug.bat run` 传到板子运行，或用 VS Code 打开工程按 F5 调试。
+
+## 更换旧版本
+
+1. 关掉 VS Code，删掉原来的 `rk1-sysroot` 文件夹，把这一版解压到同一位置，再运行 `setup.cmd` 和 `selftest.cmd`。已有的工程不用改，下一次编译时会自动全部重新编译一次。
+2. 用到 MB_DDF 的程序：1.2.0 与 1.1.0 不能共用同一段共享内存，同一块板子上互相通信的程序要一起换。先在板子上停掉它们，用 `mb_ddf-1.2.0-rk1-aarch64` 包中的 `install.sh` 安装 1.2.0（程序自带 `lib/libMB_DDF.so.1` 的不用装），再重启板子，或者删除 `/dev/shm/MB_DDF_V2_SHM` 和 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
 
 ## 校验
 

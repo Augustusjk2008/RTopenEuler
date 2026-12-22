@@ -1,0 +1,30 @@
+$ cd /data && sha256sum mb_ddf-1.2.0-rk1-aarch64.tar.gz && tar -xzf mb_ddf-1.2.0-rk1-aarch64.tar.gz && ls -l mb_ddf-1.2.0-rk1-aarch64 mb_ddf-1.2.0-rk1-aarch64/lib mb_ddf-1.2.0-rk1-aarch64/tests && uname -a && nproc
+9eb812085059ef648206093150dae6d651303fe134236af2d499a1999e60f212  mb_ddf-1.2.0-rk1-aarch64.tar.gz
+mb_ddf-1.2.0-rk1-aarch64:
+total 48
+drwxrwxr-x 2 root root  4096 Dec 22 12:12 etc
+drwxrwxr-x 2 root root  4096 Dec 22 12:12 examples
+drwxrwxr-x 3 root root  4096 Dec 22 12:12 include
+-rwxr-xr-x 1 root root  1141 Dec  6 11:00 install.sh
+drwxrwxr-x 4 root root  4096 Dec 22 12:12 lib
+-rw-r--r-- 1 root root 18987 Dec 22 12:11 README.md
+drwxrwxr-x 2 root root  4096 Dec 22 12:12 tests
+-rwxr-xr-x 1 root root   425 Dec  6 11:00 uninstall.sh
+
+mb_ddf-1.2.0-rk1-aarch64/lib:
+total 524
+drwxrwxr-x 3 root root   4096 Dec 22 12:12 cmake
+lrwxrwxrwx 1 root root     14 Dec 22 12:12 libMB_DDF.so -> libMB_DDF.so.1
+lrwxrwxrwx 1 root root     18 Dec 22 12:12 libMB_DDF.so.1 -> libMB_DDF.so.1.2.0
+-rw-r--r-- 1 root root 526480 Dec 22 12:12 libMB_DDF.so.1.2.0
+drwxrwxr-x 2 root root   4096 Dec 22 12:12 pkgconfig
+
+mb_ddf-1.2.0-rk1-aarch64/tests:
+total 272
+-rwxr-xr-x 1 root root 134152 Dec 22 12:12 mbddf_perf
+-rwxr-xr-x 1 root root 135328 Dec 22 12:12 mbddf_selftest
+-rwxr-xr-x 1 root root   3566 Dec  6 11:00 run_tests.sh
+Linux rk1 5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC aarch64 aarch64 aarch64 GNU/Linux
+8
+
+[exit 0, 2 s]

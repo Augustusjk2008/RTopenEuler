@@ -1,0 +1,81 @@
+{
+ "install.sh": {
+  "exit": 0,
+  "output": [
+   "installed /usr/local/lib64/libMB_DDF.so.1.2.0",
+   "\tlibMB_DDF.so.1 (libc6,AArch64) => /usr/local/lib64/libMB_DDF.so.1"
+  ]
+ },
+ "kheaders (gcc.exe + rk1-c.rsp)": {
+  "exit": 0,
+  "output": [
+   "RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"
+  ]
+ },
+ "self-test hello-c (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C: glibc 2.34"
+  ]
+ },
+ "self-test hello-cxx (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C++17: thread and filesystem OK"
+  ]
+ },
+ "self-test cxx20 (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 C++20: sum 21, even 12"
+  ]
+ },
+ "self-test mbddf-demo (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "MB_DDF OK: 3 of 3 messages received",
+   "2026-12-23 01:31:31.909 [INFO] [unregister_subscriber:808] unregister_subscriber 13811496843524802529 p4"
+  ]
+ },
+ "self-test kheaders (cmake.exe + ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "RK1 kernel headers 5.10: CANFD_MAX_DLEN 64, IORING_OP_TEE 33"
+  ]
+ },
+ "base template project (Release, ninja.exe)": {
+  "exit": 0,
+  "output": [
+   "  argument 1: a",
+   "  argument 2: b",
+   "2026-12-23 01:31:45.316 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576",
+   "MB_DDF: 3 of 3 messages received"
+  ]
+ },
+ "base template project (Debug, mingw32-make.exe)": {
+  "exit": 0,
+  "output": [
+   "  argument 1: a",
+   "  argument 2: b",
+   "2026-12-23 01:31:54.401 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576",
+   "MB_DDF: 3 of 3 messages received"
+  ]
+ },
+ "debug.ps1 -Run -ProgramArgs \"one two\"": {
+  "exit": 0,
+  "output": [
+   "sftp> rename /data/pkgapp/lib/.libtwice.so.1.upload-aa8d40b2 /data/pkgapp/lib/libtwice.so.1",
+   "libs/ and user include: twice(5) = 10",
+   "argument 1: one",
+   "2026-12-22 12:32:20.027 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576",
+   "MB_DDF: 3 of 3 messages received",
+   "（程序退出码 0）"
+  ]
+ },
+ "on the board afterwards": {
+  "files": ".: lib rk1_app  lib: libtwice.so.1"
+ },
+ "kernel faults": {
+  "count": "0"
+ }
+}

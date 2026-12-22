@@ -1,0 +1,4 @@
+$ dmesg | grep -iE 'BUG:|WARNING: |Oops|hung task|rcu.*stall|segfault' || echo 'no kernel errors'; ls /dev/shm
+no kernel errors
+
+[exit 0, 2 s]

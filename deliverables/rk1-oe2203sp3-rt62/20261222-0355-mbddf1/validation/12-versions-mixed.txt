@@ -1,0 +1,11 @@
+$ cd /data/t && ./mix.sh
+segment created by 1.1.0: OK   sent 3 of 3, received 3
+then a 1.2.0 program:
+   2026-12-23 01:49:30.061 [ERROR] [operator():62] DDS version mismatch: expected 0x5004, found 0x5003. Stop all MB_DDF processes and remove the old shared memory segment (or reboot) before starting this version.
+   2026-12-23 01:49:30.063 [ERROR] [initialize_locked:450] Topic registry invalid
+segment created by 1.2.0: OK   sent 3 of 3, received 3
+then a 1.1.0 program:
+   2026-12-23 01:49:31.181 [ERROR] [operator():62] DDS version mismatch: expected 0x5003, found 0x5004. Stop all MB_DDF processes and remove the old shared memory segment (or reboot) before starting this version.
+   2026-12-23 01:49:31.187 [ERROR] [initialize_locked:448] Topic registry invalid
+
+[exit 0, 4 s]

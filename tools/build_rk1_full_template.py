@@ -9,7 +9,7 @@ Output (a new folder): rk1-app-template-full.zip, README.md, SHA256SUMS. Reprodu
 The template is the minimal template (tools/rk1-app-template/: build.ps1, debug.ps1, CMakeLists.txt,
 config, .vscode) with the files of tools/rk1-app-template-full/ on top. Scripts and build files exist
 only once, in the minimal template; REPLACED lists the few files the overlay may replace.
-It needs the sysroot package of deliverables/rk1-oe2203-k510-windows/ on the developer's PC.
+It needs the sysroot package of deliverables/rk1-oe2203-k510-windows-v2/ on the developer's PC.
 """
 import argparse
 import os

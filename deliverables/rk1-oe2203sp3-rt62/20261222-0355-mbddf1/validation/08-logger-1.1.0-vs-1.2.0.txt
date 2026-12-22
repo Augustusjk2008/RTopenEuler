@@ -1,0 +1,19 @@
+$ cd /data/t && for s in stall-app stall-lib inversion heap order order-paced flood; do for v in 1.1.0 1.2.0; do ./one.sh $v $s; done; done
+1.1.0 stall-app  returned while the console was stalled: NO; the call took 1005.834 ms
+1.2.0 stall-app  returned while the console was stalled: yes; the call took 0.906 ms
+1.1.0 stall-lib  returned while the console was stalled: NO; the call took 1002.773 ms
+1.2.0 stall-lib  returned while the console was stalled: yes; the call took 0.837 ms
+1.1.0 inversion  the real-time thread's line took, in 10 rounds (ms): 206.947 0.408 0.669 201.844 199.883 200.204 200.019 200.207 0.512 208.008
+1.2.0 inversion  the real-time thread's line took, in 10 rounds (ms): 0.727 0.184 0.156 0.116 0.204 0.106 0.077 0.118 0.100 0.120
+1.1.0 heap       a WARN line: 5.0 heap allocations per line
+1.1.0 heap       a line below the level: 0.0 heap allocations per line
+1.2.0 heap       a WARN line: 0.0 heap allocations per line
+1.2.0 heap       a line below the level: 0.0 heap allocations per line
+1.1.0 order      4 threads x 300 lines (2 real-time, 2 normal), pause 1 ms per 10 lines: 0 missing (reported dropped 0, from normal threads 0), 0 repeated, 0 out of order
+1.2.0 order      4 threads x 300 lines (2 real-time, 2 normal), pause 1 ms per 10 lines: 0 missing (reported dropped 0, from normal threads 0), 0 repeated, 0 out of order
+1.1.0 order      4 threads x 300 lines (2 real-time, 2 normal), pause 20 ms per 10 lines: 0 missing (reported dropped 0, from normal threads 0), 0 repeated, 0 out of order
+1.2.0 order      4 threads x 300 lines (2 real-time, 2 normal), pause 20 ms per 10 lines: 0 missing (reported dropped 0, from normal threads 0), 0 repeated, 0 out of order
+1.1.0 flood      3000 lines while the console was stalled: returned NO; printed 3000 + reported dropped 0 = 3000
+1.2.0 flood      3000 lines while the console was stalled: returned yes; printed 513 + reported dropped 2487 = 3000
+
+[exit 0, 61 s]

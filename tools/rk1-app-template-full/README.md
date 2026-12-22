@@ -22,7 +22,8 @@
 | `dds-setpoint` | 2 | 普通 | 观察者：显示目标值的序列号和是谁发的 |
 | `recorder` | 3 | 普通 | 每 10 ms 取一批指令，写入数据记录文件 |
 | `watchdog` | 1 | 普通 | 任一实时任务 2 秒没有进展，就报出它的名字并结束程序 |
-| 主线程 `rk1_app` | 0–3 | 普通 | 处理结束信号；输出实时线程的日志；每 2 秒发一个演示目标（0° 与 90° 交替），收到其他进程发来的目标后停发 |
+| `mbddf-log` | 0–3 | 普通 | MB_DDF 的日志输出线程：把实时线程写的日志写到终端和文件 |
+| 主线程 `rk1_app` | 0–3 | 普通 | 处理结束信号；每 2 秒发一个演示目标（0° 与 90° 交替），收到其他进程发来的目标后停发 |
 
 CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 核，普通线程都在 A55 核上；CPU 7 空着，留给新增的实时任务。线程表在 `src/app_config.h`。启动时程序打印每个线程实际的调度策略、优先级和可用 CPU，可以与线程表核对。
 
@@ -36,7 +37,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 | `telemetry://motor/status` | `tmr-status` | `dds-status`：回调；`rk1_app monitor`：`poll` |
 | `log://events` | 所有线程的告警和错误（经 Logger 的回调） | `rk1_app monitor`：`poll` |
 
-`rt://` 开头的 Topic 只在实时线程之间使用，普通线程只用 `poll()` 旁听，不在上面等待（原因见 `docs/guide.md` 第 3 节）。
+`rt://` 开头的 Topic 只由实时线程发布；普通线程用 `poll()` 旁听，不在上面等待（原因见 `docs/guide.md` 第 3 节）。
 
 ### 1.3 用到的 MB_DDF 接口
 
@@ -52,6 +53,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 | 定时器 | `SystemTimer::start`（CPU、策略、优先级、`user_data`）、`workerHandle` | `app/status.cpp` |
 | 计时 | `ChronoHelper::record_string`、`timingAverageReturn` | `app/status.cpp`、`app/report.cpp` |
 | 日志 | `Logger`：写文件、等级、回调；`LOG_BOX`、`LOG_SEPARATOR` | `app/logging.cpp`、`app/report.cpp` |
+| 实时线程里的日志 | `LOG_WARN`、`LOG_ERROR`；`Logger::flush` | `app/motor_loop.cpp` |
 | 数据记录 | `SelfDescribingLogWriter`（字段、位字段）、`SelfDescribingLogReader`（读回、导出 JSON） | `app/recorder.cpp`、`app/commands.cpp` |
 | 文件校验 | `MD5` | `app/recorder.cpp` |
 | 消息校验和 | `crc32_implementation_name`、`crc32_hardware_available`、`crc32_reflected_with` | `app/report.cpp` |
@@ -67,9 +69,9 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 | 按绝对时刻运行的周期任务，统计唤醒延迟、执行时间、错过的周期、堆分配、缺页和被抢占次数 | `rt/periodic_task.*` |
 | 锁定内存、调整 malloc、把普通线程限定在 A55 核、运行期间阻止深度睡眠、检查内核和调频、打印线程表 | `rt/process.*` |
 | 统计每个线程的堆分配 | `rt/heap_count.*` |
-| 不加锁的延迟直方图、一读一写的无锁队列、实时线程用的日志 | `rt/latency.h`、`rt/spsc_queue.h`、`rt/rt_log.h` |
+| 不加锁的延迟直方图 | `rt/latency.h` |
 | 看门狗 | `app/watchdog.*` |
-| 结束信号、只运行一个、清理上次残留的共享内存 | `main.cpp`、`app/startup.*` |
+| 结束信号、只运行一个、启动时重建共享内存 | `main.cpp`、`app/startup.*` |
 
 ## 2. 准备
 
@@ -77,7 +79,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 
 - Arm GNU Toolchain 11.3.rel1（aarch64-none-linux-gnu），它的 `bin` 已加入 PATH；
 - CMake 3.13 或更新版本，已加入 PATH；
-- RK1 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（在 `rk1-oe2203-k510-windows` 交付包中）：解压（例如到 `D:\tc\rk1-sysroot`），运行其中的 `setup.cmd` 和 `selftest.cmd`。包里有板子的头文件和库、MB_DDF 1.1.0、Ninja 和 gdbserver；
+- RK1 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（在 `rk1-oe2203-k510-windows-v2` 交付包中）：解压（例如到 `D:\tc\rk1-sysroot`），运行其中的 `setup.cmd` 和 `selftest.cmd`。包里有板子的头文件和库、MB_DDF 1.2.0、Ninja 和 gdbserver。电脑上已经有带 MB_DDF 1.1.0 的旧包时，先删掉旧的 `rk1-sysroot` 文件夹，再解压这一版；
 - Windows 自带的 OpenSSH 客户端（命令窗口中能运行 `ssh -V`）；
 - 推荐 VS Code 和它的 C/C++ 扩展。
 
@@ -100,7 +102,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
    ```
 
    第一次连接时输入一次板子的密码，以后不再需要。脚本编译 Release 版，把程序和 `lib/libMB_DDF.so.1` 传到板上的 `/data/app`，运行并显示输出：启动信息、每秒一行状态、最后的实时性报告和“（程序退出码 0）”。参数要加引号。
-4. 调试：用 VS Code 打开工程文件夹，按 F5。程序停在 `main` 的第一行，继续运行后输出显示在终端面板中。这时程序不带参数运行，一直到停止调试为止。停止调试会强行结束程序，下次启动时显示 `removed shared memory ... left by an earlier run`，这是正常的（见第 9 节）。
+4. 调试：用 VS Code 打开工程文件夹，按 F5。程序停在 `main` 的第一行，继续运行后输出显示在终端面板中。这时程序不带参数运行，一直到停止调试为止。停止调试会强行结束程序：数据记录和日志可能缺最后一小段，执行器也不会回到安全状态。下次启动不受影响。
 5. 程序运行时，在另一个命令窗口中：
 
    ```bat
@@ -119,7 +121,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 
 ## 4. 工程脚本
 
-脚本、`CMakeLists.txt` 和 `.vscode` 与 `rk1-oe2203-k510-windows` 交付包中的基础模板 `rk1-app-template` 完全相同，全部选项见那份模板的 README 和 `debug.ps1` 开头的说明。常用的：
+脚本、`CMakeLists.txt` 和 `.vscode` 与 `rk1-oe2203-k510-windows-v2` 交付包中的基础模板 `rk1-app-template` 完全相同，全部选项见那份模板的 README 和 `debug.ps1` 开头的说明。常用的：
 
 ```bat
 build.bat debug                        rem Debug 版：带调试信息，不优化
@@ -149,8 +151,8 @@ VS Code 中：Ctrl+Shift+B 编译 Debug 版；F5 编译、部署、启动 gdbser
 | 改控制算法 | `src/app/motor_loop.cpp` 的 `control()` |
 | 新增一个周期任务 | `rt::PeriodicTask`：`src/rt/periodic_task.h` 开头的用法，`MotorLoop::start()` 中的实例 |
 | 新增一个回调 | 实时回调照 `MotorLoop::start()`，普通回调照 `StatusReporter::start()`；创建后马上 `apply_plan()` |
-| 在实时线程里写日志 | `rt::RtLog`（`src/rt/rt_log.h`），由主循环调用 `drain()` 输出 |
-| 把实时线程的数据交给普通线程 | `rt::SpscQueue`（`src/rt/spsc_queue.h`），或像 `recorder` 那样从 Topic 上 `poll` |
+| 在实时线程里写日志 | 直接用 `LOG_WARN` 等宏，只在情况改变时写：`src/app/motor_loop.cpp` 的 `control()` |
+| 把实时线程的数据交给普通线程 | 发布到 Topic，普通线程像 `recorder` 那样 `poll`：`src/app/recorder.cpp` |
 | 启动和停止的顺序 | `src/main.cpp` 的 `run()` |
 | 在另一个进程中收发 Topic | `src/app/commands.cpp` |
 | 接到另一块板子 | `src/app/gateway.cpp`，运行 `rk1_app run 0 gateway 域号 对端IP 端口` |
@@ -172,7 +174,7 @@ VS Code 中：Ctrl+Shift+B 编译 Debug 版；F5 编译、部署、启动 gdbser
 
 启动时依次显示：
 
-- 共享内存的处理：`removed shared memory ... left by an earlier run`（上次没有正常结束，已删除重建），或 `is kept, in use by: ...`（有其他程序在用，保留）；
+- 共享内存的处理：`removed shared memory ... left by an earlier run`（以前运行留下的，已删除，由 MB_DDF 重新创建），或 `is kept, in use by: ...`（有其他程序在用，保留）；
 - MB_DDF 的版本、共享内存布局，消息校验和用 CPU 指令（`hardware`）还是查表（`table`），以及两种方式计算 1 KiB 的耗时；
 - 内核版本、是否 PREEMPT_RT、CPU 数和用户号。有不适合实时运行的地方会逐条告警，例如不是 root、调频不是 `performance`；
 - 线程表：每个线程实际的调度策略、优先级和可用 CPU。
@@ -216,14 +218,14 @@ angle   45.0 ->   45.0 deg, output  0.05 | missed 0, wake-up A/B us, total C/D u
 | 1 | 启动失败，或板上已有一个在运行 |
 | 2 | 命令行参数不对 |
 | 3 | 看门狗：有实时任务停住了 |
-| 4 | 结束时 10 秒内没能停下来 |
+| 4 | 结束时 10 秒内没能停下来（例如终端一直堵着） |
 
 ## 7. 改成自己的程序
 
 1. 复制模板，在 `config\project.config.psd1` 中改 `Project.Name`；`src/app_config.h` 中的日志和记录文件名一并改。
 2. 在 `src/app_config.h` 中定好线程表、周期和 Topic 名，在 `src/messages.h` 中定义消息。
 3. 在 `src/app/hardware.cpp` 中接真实设备。
-4. 把 `MotorLoop` 换成自己的算法，保留它的结构：发布者和订阅者在 `start()` 中先建好，循环里只用 `poll()` 和 `publish()`，日志用 `rt::RtLog`。
+4. 把 `MotorLoop` 换成自己的算法，保留它的结构：发布者和订阅者在 `start()` 中先建好，循环里只用 `poll()` 和 `publish()`，日志用 `LOG_*`，只在情况改变时写。
 5. 删掉不需要的部分：演示目标（`main.cpp` 的 `wait_until_stopped()` 中注明的几行）、网关（`app/gateway.*` 和 `main.cpp` 中用到它的几行）、小工具（`app/commands.*` 和 `main()` 中对应的分支）。删掉的文件不必从别处去掉：`src/` 下的源文件自动参与编译。
 6. 保留：结束信号的处理、`only_instance()`、`remove_unused_segment()`、`lock_memory()`、`confine_to_cpus()` 和看门狗。原因见 `docs/guide.md`。
 7. 每次改动后用 `debug.bat run` 看报告：错过的周期、堆分配和缺页都应为 0。
@@ -232,21 +234,23 @@ angle   45.0 ->   45.0 deg, output  0.05 | missed 0, wake-up A/B us, total C/D u
 
 在 `config\user-libraries.cmake` 中：
 
-- `RK1_USE_MB_DDF ON`：使用 sysroot 包中的 MB_DDF 1.1.0。本模板的代码都用到它，保持 ON。
+- `RK1_USE_MB_DDF ON`：使用 sysroot 包中的 MB_DDF 1.2.0。本模板的代码都用到它，保持 ON。要 1.2.0 或更新版本：实时线程直接用 `LOG_*` 写日志，更早的版本会让它们等终端和锁。
 - `RK1_DEPLOY_MB_DDF`：
   - `ON`（默认）：编译时把 sysroot 包中的 `libMB_DDF.so.1` 复制到 `libs\lib\`，部署时随程序传到板上程序目录的 `lib/`，板上不必安装 MB_DDF。复制出来的文件不必提交；
-  - `OFF`：用板上已经安装的 MB_DDF（`mb_ddf` 包的 `install.sh`，装在 `/usr/local/lib64`）。`libs\lib\` 中的那份随之删除。如果 `libs\lib\` 中还有别的 `.so`，还要删掉板上程序目录中残留的 `lib/libMB_DDF.so.1`，否则程序仍用它。
+  - `OFF`：用板上已经安装的 MB_DDF（`mb_ddf` 包的 `install.sh`，装在 `/usr/local/lib64`），同样要 1.2.0 或更新版本。`libs\lib\` 中的那份随之删除。如果 `libs\lib\` 中还有别的 `.so`，还要删掉板上程序目录中残留的 `lib/libMB_DDF.so.1`，否则程序仍用它。
 
-同一块板子上互相通信的程序，要用共享内存布局相同的 MB_DDF（启动时显示的 `shared memory layout`，1.0.0 与 1.1.0 都是 `0x5003`），以及同样的共享内存设置：`/etc/mb_ddf/dds.ini`（没有这个文件时用默认值：共享内存 128 MiB，每个 Topic 1 MiB）和环境变量 `MB_DDF_SHM_NAME`。
+同一块板子上互相通信的程序，要用共享内存布局相同的 MB_DDF（启动时显示的 `shared memory layout`：1.2.0 是 `0x5004`；1.0.0 和 1.1.0 是 `0x5003`，不能与 1.2.0 混用），以及同样的共享内存设置：`/etc/mb_ddf/dds.ini`（没有这个文件时用默认值：共享内存 128 MiB，每个 Topic 1 MiB）和环境变量 `MB_DDF_SHM_NAME`。
 
 ## 9. 常见问题
 
 - **编译时程序下面有黄色的“提示：需要 libMB_DDF.so.1”**：正常，见第 3 节。
+- **CMake 报 `Could not find a configuration file for package "MB_DDF" that is compatible with requested version "1.2"`**：电脑上装的还是带 MB_DDF 1.1.0 的旧 sysroot 包。按第 2 节换成新的，再编译。
 - **Release 版编译报 `stringop-overread` 之类的错误，Debug 版没有**：Release 版把编译器默认给出的告警当作错误，而 GCC 11 在 -O3 下对 `"文字" + std::string` 这类字符串拼接有已知的误报，改动同一文件中别处的代码也可能引出它。改写报错的那一行，例如 `LOG_INFO << "running for " << seconds << " s"` 分段输出；或者在 `config\user-libraries.cmake` 末尾加一行 `add_compile_options(-Wno-error=stringop-overread)`，让它只作为告警显示。
 - **`rk1_app is already running on this board`，退出码 1**：板上已经有一个在运行（另一个窗口启动的，或者调试会话中的）。用 `ssh root@192.168.137.100 "pgrep -a rk1_app"` 查看。`debug.bat` 部署时会先结束同一程序文件的旧进程。
-- **启动时显示 `removed shared memory ... left by an earlier run`**：上次运行没有正常结束（停止调试、崩溃、`kill -9`），这次把残留的共享内存删掉重建，正常。
-- **`[watchdog] no progress for 2 s: ...`，退出码 3**：列出的实时任务停住了。最常见的原因是之前有程序在等待消息时被强行结束，而这次启动时还有别的程序在用共享内存（启动时显示 `is kept, in use by: ...`），没能清理。结束板上所有使用 MB_DDF 的程序后再启动。原因见 `docs/guide.md` 第 3 节。
-- **`the program did not stop within 10 s`，退出码 4**：结束时有线程停住了，处理同上。
+- **启动时显示 `removed shared memory ... left by an earlier run`**：正常。共享内存在程序退出后仍然保留；每次启动时，如果没有其他程序在用，就删掉旧的，由 MB_DDF 重新创建。
+- **`DDS version mismatch`，退出码 1**：板上还有程序在用 MB_DDF 1.1.0 或更早的版本，它们的共享内存布局不同。结束它们再启动；要与它们互相通信，就把它们的 `libMB_DDF.so.1` 也换成 1.2.0。
+- **`[watchdog] no progress for 2 s: ...`，退出码 3**：列出的实时任务停住了：卡在设备读写或等锁上，进入了死循环，或者同一个 CPU 上有别的实时线程一直在运行。按 F5 调试，在 `src/app/watchdog.cpp` 输出这行信息的地方设断点，停下后看列出的线程停在哪一行。
+- **`the program did not stop within 10 s`，退出码 4**：结束时有线程停住了，处理同上。终端堵着（按了 Ctrl+S，或者在窗口里选中了文字）也会这样，这时执行器已经先回到安全状态。
 - **启动时一串告警：`real-time scheduling not permitted`、`memory is not locked` 等**：不是以 root 运行。程序照常运行，但没有实时优先级、内存不锁定，只适合调试功能。
 - **报告中 `missed` 不为 0，或延迟很大**：先看启动时的告警（不是 PREEMPT_RT 内核、调频不是 `performance`）；确认板上没有其他实时程序占用 CPU 4–6；看 `loop body` 是否接近周期。
 - **改了 `messages.h` 后其他程序收不到数据**：用到这个结构的所有程序都要重新编译、部署；长度不符的消息会被丢弃（报告中的 `unexpected size`）。

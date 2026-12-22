@@ -6,6 +6,13 @@
  * 
  * 实现了一个线程安全的日志系统，支持多种日志级别、文件输出、
  * 自定义输出回调和流式日志记录。采用单例模式确保全局唯一性。
+ *
+ * LOG_INFO 等宏可以在实时线程里使用。普通线程的日志由它自己写到终端和文件；以下两种线程
+ * 不能等终端和文件，日志只放进一个定长的无锁队列，由普通优先级的输出线程 mbddf-log 写出：
+ *  - 实时线程（SCHED_FIFO、SCHED_RR、SCHED_DEADLINE）；
+ *  - 正持有跨进程锁的线程（例如零拷贝发布期间），否则其他进程要陪它一起等。
+ * 放进队列不加锁、不分配内存、不读写文件。队列有 512 行，满时丢弃并计数，丢了多少行会写在日志里；
+ * 每行最多保留 240 字节的正文，更长的截断并以 "..." 结尾。
  */
 
 #pragma once
@@ -22,6 +29,8 @@
 #include <unordered_map>
 #include <functional>
 #include <atomic>
+#include <cstddef>
+#include <streambuf>
 
 namespace MB_DDF {
 namespace Debug {
@@ -58,12 +67,30 @@ enum class LogLevel {
     OFF       ///< 关闭级别，不输出任何日志
 };
 
+/// 日志队列，见 Logger.cpp
+namespace Detail {
+constexpr std::size_t kQueuedText = 240;  ///< 队列中一行正文的最大字节数
+class __attribute__((visibility("hidden"))) LogOutput;  ///< 输出线程
+
+/// 调用线程的日志是否必须走队列
+bool must_queue_log() noexcept;
+/// 把一行放进队列；不加锁、不分配内存、不等待
+void queue_log(LogLevel level, const char* text, std::size_t size, int line, const char* function) noexcept;
+/// 输出线程没有运行而队列里有日志时，由调用者（普通线程）代为写出
+void write_orphaned_logs();
+
+/// 调用线程取得、释放了一把跨进程锁。两者之间它的日志走队列；释放最后一把之后，普通线程立即把它们写出。
+void shared_lock_acquired() noexcept;
+void shared_lock_released();
+}
+
 /**
  * @class Logger
  * @brief 线程安全的日志记录器类，采用单例模式实现
  * 
  * 提供多级别日志记录功能，支持控制台输出、文件输出和自定义回调输出。
  * 使用单例模式确保全局唯一性，内部使用互斥锁保证线程安全。
+ * 实时线程不使用这把锁，见文件开头。
  */
 class Logger {
 public:
@@ -95,7 +122,6 @@ public:
      * 此操作是线程安全的。
      */
     void set_level(LogLevel level) {
-        std::lock_guard<std::mutex> lock(mutex_);
         level_.store(level, std::memory_order_release);
     }
 
@@ -104,6 +130,9 @@ public:
      * @param callback 回调函数，接收日志级别和格式化消息
      *
      * 可以添加多个回调函数，每次日志输出时都会调用所有已注册的回调。
+     * 普通线程的日志在该线程中调用回调；走队列的日志由输出线程，或恰好在写出队列的普通线程调用。
+     * 所以回调不会在实时线程中运行，可以加锁、读写文件。
+     * 回调里再写日志（包括在回调里发布消息时库写的日志）要自己防止递归；其中走队列的只写到终端和文件，不再调用回调。
      * 此操作是线程安全的。
      */
     void add_callback(OutputCallback callback) {
@@ -130,8 +159,7 @@ public:
      * 此操作是线程安全的。
      */
     void set_timestamp_enabled(bool enabled) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        enable_timestamp_ = enabled;
+        enable_timestamp_.store(enabled, std::memory_order_relaxed);
     }
 
     /**
@@ -141,8 +169,7 @@ public:
      * 控制日志输出是否使用ANSI颜色代码。此操作是线程安全的。
      */
     void set_color_enabled(bool enabled) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        enable_color_ = enabled;
+        enable_color_.store(enabled, std::memory_order_relaxed);
     }
 
     /**
@@ -152,8 +179,7 @@ public:
      * 控制日志输出是否包含[函数名:行号]信息。此操作是线程安全的。
      */
     void set_function_line_enabled(bool enabled) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        enable_function_line_ = enabled;
+        enable_function_line_.store(enabled, std::memory_order_relaxed);
     }
 
     /**
@@ -164,8 +190,7 @@ public:
      * 此操作是线程安全的。
      */
     void set_console_enabled(bool enabled) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        enable_console_ = enabled;
+        enable_console_.store(enabled, std::memory_order_relaxed);
     }
 
     /**
@@ -192,13 +217,135 @@ public:
      * - 控制台（WARN及以上级别输出到stderr，其他输出到stdout）
      * - 文件（如果已设置文件输出）
      * - 自定义回调函数
+     *
+     * 在实时线程中调用时只放进队列，由输出线程写出。
      */
     void log(LogLevel level, const std::string& message, 
              const char* file, int line, const char* function) {
         if (!should_log(level)) return;
 
-        std::string formatted = format_message(level, message, file, line, function);
-        
+        if (Detail::must_queue_log()) {
+            Detail::queue_log(level, message.data(), message.size(), line, function);
+            return;
+        }
+        Detail::write_orphaned_logs();
+        write_line(level, format_message(level, message, file, line, function));
+    }
+
+    /**
+     * @brief 启动输出线程 mbddf-log（普通优先级，CPU 亲和性与调用者相同）；已在运行时什么也不做
+     *
+     * DDSCore::initialize() 会调用。不使用 DDSCore 的程序请在创建实时线程之前自己调用一次；
+     * 没有输出线程时，队列里的日志要等普通线程写下一条日志、调用 flush() 或进程正常退出时才写出。
+     */
+    void start_output_thread();
+
+    /**
+     * @brief 等待此前放进队列的日志写出；在普通线程中调用
+     *
+     * 输出线程卡在终端、文件或回调里时，约 1 秒后放弃。
+     *
+     * 用于实时线程停止之后、_exit() 之前等场合。进程正常退出（从 main 返回或调用 exit）时
+     * 会自动写出；被信号杀死或调用 _exit() 时，尚未写出的日志会丢失。
+     */
+    void flush();
+
+    bool should_log(LogLevel level) const {
+        return level >= level_.load(std::memory_order_acquire) && level != LogLevel::OFF;
+    }
+
+    /**
+     * @class LogLine
+     * @brief 一行日志：日志宏创建它，用 << 写入内容，析构时输出
+     *
+     * 文字先放在对象内的定长缓冲区里，所以实时线程写日志全程不分配内存。普通线程写满后转入
+     * std::string，长度不限；走队列的日志写满后忽略多出的部分。
+     * 符号不导出，库和应用各用自己编译的一份：以后改动本类不影响已经编译好的程序。
+     */
+    class __attribute__((visibility("hidden"))) LogLine {
+    public:
+        /**
+         * @brief 构造函数
+         * @param logger Logger实例引用
+         * @param level 日志级别
+         * @param file 源文件名
+         * @param line 源文件行号
+         * @param function 函数名
+         */
+        LogLine(Logger& logger, LogLevel level,
+                const char* file, int line, const char* function)
+            : logger_(logger), level_(level),
+              file_(file), line_(line), function_(function),
+              buffer_(Detail::must_queue_log()), stream_(&buffer_) {}
+
+        LogLine(const LogLine&) = delete;
+        LogLine& operator=(const LogLine&) = delete;
+
+        /// 输出收集到的内容；没有内容时不输出
+        ~LogLine() {
+            if (buffer_.empty()) return;
+            if (buffer_.queued()) {
+                Detail::queue_log(level_, buffer_.data(), buffer_.size(), line_, function_);
+            } else {
+                logger_.log(level_, buffer_.str(), file_, line_, function_);
+            }
+        }
+
+        /// 写入任意类型的数据
+        template <typename T>
+        LogLine& operator<<(T&& value) {
+            stream_ << std::forward<T>(value);
+            return *this;
+        }
+
+        /// 支持 std::endl、std::flush 等标准流操纵符
+        LogLine& operator<<(std::ostream& (*manip)(std::ostream&)) {
+            manip(stream_);
+            return *this;
+        }
+
+    private:
+        class __attribute__((visibility("hidden"))) Buffer : public std::streambuf {
+        public:
+            explicit Buffer(bool queued) : queued_(queued) { setp(local_, local_ + sizeof(local_)); }
+
+            bool queued() const { return queued_; }
+            bool empty() const { return size() == 0 && spill_.empty(); }
+            const char* data() const { return pbase(); }
+            std::size_t size() const { return static_cast<std::size_t>(pptr() - pbase()); }
+            std::string str() const { return spill_ + std::string(data(), size()); }
+
+        protected:
+            int_type overflow(int_type c) override {
+                if (queued_) return traits_type::eof();  // 之后写入的内容由流直接忽略
+                spill_.append(data(), size());
+                setp(local_, local_ + sizeof(local_));
+                if (traits_type::eq_int_type(c, traits_type::eof())) return traits_type::not_eof(c);
+                return sputc(traits_type::to_char_type(c));
+            }
+
+        private:
+            const bool queued_;
+            char local_[Detail::kQueuedText + 1];  // 多一个字节，queue_log() 由此得知内容超长
+            std::string spill_;
+        };
+
+        Logger& logger_;          ///< Logger实例引用
+        LogLevel level_;          ///< 日志级别
+        const char* file_;        ///< 源文件名
+        int line_;                ///< 源文件行号
+        const char* function_;    ///< 函数名
+        Buffer buffer_;           ///< 收集日志内容
+        std::ostream stream_;     ///< 向 buffer_ 写入的流
+    };
+
+    using LogStream = LogLine;    ///< 1.1.0 及更早版本中的名称
+
+private:
+    friend class Detail::LogOutput;
+
+    /// 输出一行：终端和文件在锁内，回调在锁外
+    void write_line(LogLevel level, const std::string& formatted, bool with_callbacks = true) {
         std::vector<OutputCallback> callbacks;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -215,7 +362,7 @@ public:
             if (file_.is_open()) {
                 file_ << formatted << std::endl;
             }
-            callbacks = callbacks_;
+            if (with_callbacks) callbacks = callbacks_;
         }
 
         // 用户回调可再次记录日志或修改回调列表。
@@ -224,82 +371,6 @@ public:
         }
     }
 
-    bool should_log(LogLevel level) const {
-        return level >= level_.load(std::memory_order_acquire) && level != LogLevel::OFF;
-    }
-
-    /**
-     * @class LogStream
-     * @brief 流式日志记录器，支持类似std::cout的链式操作
-     * 
-     * 提供流式接口用于构建日志消息，在析构时自动输出完整的日志。
-     * 支持各种数据类型的流式输入和标准流操纵符。
-     */
-    class LogStream {
-    public:
-        /**
-         * @brief 构造函数，初始化流式日志记录器
-         * @param logger Logger实例引用
-         * @param level 日志级别
-         * @param file 源文件名
-         * @param line 源文件行号
-         * @param function 函数名
-         * 
-         * 创建一个流式日志记录器实例，用于收集日志消息内容。
-         */
-        LogStream(Logger& logger, LogLevel level, 
-                  const char* file, int line, const char* function)
-            : logger_(logger), level_(level), 
-              file_(file), line_(line), function_(function) {}
-        
-        /**
-         * @brief 析构函数，输出收集到的日志消息
-         * 
-         * 在对象销毁时，如果消息缓冲区不为空，
-         * 则调用Logger的log方法输出完整的日志消息。
-         */
-        ~LogStream() {
-            if (!message_.str().empty()) {
-                logger_.log(level_, message_.str(), file_, line_, function_);
-            }
-        }
-        
-        /**
-         * @brief 流式输入操作符，支持任意类型的数据
-         * @tparam T 输入数据的类型
-         * @param value 要输入到日志流的值
-         * @return LogStream引用，支持链式操作
-         * 
-         * 使用完美转发将各种类型的数据添加到日志消息缓冲区中。
-         */
-        template <typename T>
-        LogStream& operator<<(T&& value) {
-            message_ << std::forward<T>(value);
-            return *this;
-        }
-        
-        /**
-         * @brief 流式操纵符支持
-         * @param manip 标准流操纵符函数指针
-         * @return LogStream引用，支持链式操作
-         * 
-         * 支持std::endl、std::flush等标准流操纵符的使用。
-         */
-        LogStream& operator<<(std::ostream& (*manip)(std::ostream&)) {
-            manip(message_);
-            return *this;
-        }
-
-    private:
-        Logger& logger_;          ///< Logger实例引用
-        LogLevel level_;          ///< 日志级别
-        const char* file_;        ///< 源文件名
-        int line_;                ///< 源文件行号
-        const char* function_;    ///< 函数名
-        std::ostringstream message_; ///< 消息缓冲区，用于收集日志内容
-    };
-
-private:
     /**
      * @brief 私有构造函数，实现单例模式
      * 
@@ -334,18 +405,19 @@ private:
      * @param file 源文件名（当前未使用）
      * @param line 源文件行号
      * @param function 函数名
+     * @param now 写日志的时刻
      * @return 格式化后的完整日志消息字符串
      * 
      * 根据配置决定是否包含时间戳，格式化日志消息包含时间戳（可选）、
      * 日志级别、函数名、行号和消息内容。
      */
     std::string format_message(LogLevel level, const std::string& message, 
-                              [[maybe_unused]]const char* file, int line, const char* function) {
+                              [[maybe_unused]]const char* file, int line, const char* function,
+                              std::chrono::system_clock::time_point now = std::chrono::system_clock::now()) {
         std::ostringstream ss;
         
         // 根据配置决定是否添加时间戳
         if (enable_timestamp_) {
-            auto now = std::chrono::system_clock::now();
             auto now_time = std::chrono::system_clock::to_time_t(now);
             auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                         now.time_since_epoch()) % 1000;
@@ -406,14 +478,19 @@ private:
         }
     }
 
+    // 库与应用共用一个 Logger 对象，它可能由按 1.1.0 或更早的头文件编译的应用创建：
+    // 以下成员的顺序、类型的大小和含义都不能改。
     std::mutex mutex_;                    ///< 互斥锁，保证线程安全
     std::atomic<LogLevel> level_;         ///< 当前日志级别
-    bool enable_timestamp_;               ///< 是否启用时间戳输出
-    bool enable_color_;                   ///< 是否启用彩色输出
-    bool enable_function_line_;           ///< 是否启用函数名和行号显示
-    bool enable_console_;                 ///< 是否启用控制台输出
+    std::atomic<bool> enable_timestamp_;  ///< 是否启用时间戳输出
+    std::atomic<bool> enable_color_;      ///< 是否启用彩色输出
+    std::atomic<bool> enable_function_line_; ///< 是否启用函数名和行号显示
+    std::atomic<bool> enable_console_;    ///< 是否启用控制台输出
     std::ofstream file_;                  ///< 日志文件输出流
     std::vector<OutputCallback> callbacks_; ///< 自定义输出回调函数列表
+
+    static_assert(sizeof(std::atomic<bool>) == sizeof(bool) && alignof(std::atomic<bool>) == alignof(bool),
+                  "the enable flags were plain bool up to 1.1.0");
 };
 
 /**
@@ -446,7 +523,7 @@ private:
 #define MB_DDF_LOG_STREAM(level) \
     for (bool _mb_ddf_log_once = MB_DDF::Debug::Logger::instance().should_log(level); \
          _mb_ddf_log_once; _mb_ddf_log_once = false) \
-        MB_DDF::Debug::Logger::LogStream(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
+        MB_DDF::Debug::Logger::LogLine(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
 
 #define LOG_TRACE MB_DDF_LOG_STREAM(MB_DDF::Debug::LogLevel::TRACE)
 
@@ -531,7 +608,7 @@ private:
 #define LOG_IF(level, condition) \
     for (bool _mb_ddf_log_once = (condition) && MB_DDF::Debug::Logger::instance().should_log(level); \
          _mb_ddf_log_once; _mb_ddf_log_once = false) \
-        MB_DDF::Debug::Logger::LogStream(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
+        MB_DDF::Debug::Logger::LogLine(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
 
 /**
  * @defgroup LoggerConfigMacros Logger配置宏定义

@@ -280,10 +280,12 @@ public:
     void unregister_subscriber(SubscriberState* subscriber);
     
     /**
-     * @brief 等待新消息（进程共享条件变量）
-     * @param subscriber 输入参数，订阅者状态结构体指针，包含读取位置和最后读取序列号
+     * @brief 等待新消息
+     * @param subscriber 输入参数，register_subscriber() 返回的订阅者状态结构体指针
      * @param timeout_ms 超时时间（毫秒），0表示无限等待
      * @return 有新消息返回true，超时返回false
+     *
+     * 等待期间不持有任何锁。等待中的进程可以随时被杀死，不影响发布者和其他订阅者。
      */
     bool wait_for_message(SubscriberState* subscriber, uint32_t timeout_ms = 0);
 
@@ -325,11 +327,6 @@ public:
     size_t available_data() const;
     
     /**
-     * @brief 通知所有订阅者有新消息
-     */
-    void notify_subscribers();
-    
-    /**
      * @brief 获取缓冲区统计信息
      */
     struct Statistics {
@@ -338,7 +335,7 @@ public:
         size_t available_space;       ///< 可用空间
         uint32_t active_subscribers;  ///< 活跃订阅者数
         uint64_t notify_generation;   ///< 通知代数
-        uint32_t waiting_subscribers; ///< 等待中的订阅者数量
+        uint32_t waiting_subscribers; ///< 有订阅者在等待新消息时为 1，否则为 0
         //所有订阅者的名字和ID
         std::vector<std::pair<uint64_t, std::string>> subscribers;
     };
@@ -368,17 +365,27 @@ private:
         SubscriberRegistry() : count(0) {}
     };
 
+    /**
+     * @struct RingSyncState
+     * @brief 写锁和新消息通知，存储在共享内存中
+     *
+     * notify_word 的低两位是标志，其余位是通知代数；等待者就睡在这个 futex 上。
+     * - 等待者：读出 notify_word，再检查有没有新消息；没有就置上 WAITING，按这个值睡下。其间有新的通知时
+     *   值已经改变，置位或睡眠不会成功，于是重新检查。
+     * - 发布者（持有写锁）：先发布消息，再把代数加一，同时把 WAITING 换成 WAKING；唤醒全部等待者之后清掉
+     *   WAKING。原来两个标志都没有时不必唤醒：没有人在等，或者他们已被上一次发布唤醒，只是还没有运行。
+     * 进程在任何一步被杀死，留下的标志只会让下一次发布多唤醒一次；不会漏掉唤醒，也不会让发布者等待。
+     */
     struct alignas(64) RingSyncState {
         static constexpr uint32_t MAGIC = 0x53594E43; // "SYNC"
-        pthread_mutex_t write_mutex;
-        pthread_mutex_t notify_mutex;
-        pthread_cond_t notify_cond;
-        std::atomic<uint64_t> generation;
-        std::atomic<uint32_t> waiter_count;
+        static constexpr uint32_t WAITING = 1;        ///< 有线程睡下或即将睡下
+        static constexpr uint32_t WAKING = 2;         ///< 发布者正在唤醒它们
+        static constexpr uint32_t GENERATION = 4;     ///< 代数的最低位
+        pthread_mutex_t write_mutex;         ///< 写锁（robust）
+        std::atomic<uint32_t> notify_word;   ///< 通知代数和标志
         uint32_t magic;
-        uint32_t clock_kind;
 
-        RingSyncState() : generation(0), waiter_count(0), magic(0), clock_kind(0) {}
+        RingSyncState() : notify_word(0), magic(0) {}
     };
 
     RingHeader* header_;                ///< 缓冲区头部指针
@@ -426,8 +433,9 @@ private:
                      const std::function<void(uint64_t)>& before_visible);
 
     bool initialize_sync_state();
-    bool sync_state_usable();
-    bool reinitialize_sync_state_guarded(const char* reason);
+
+    /// 唤醒正在等待新消息的订阅者。调用者持有写锁，消息已经可见。
+    void notify_subscribers();
     
     /**
      * @brief 检查是否可以写入指定大小的消息

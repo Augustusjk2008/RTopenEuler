@@ -180,14 +180,8 @@ void Subscriber::unsubscribe() {
         return;
     }
 
-    // 停止工作线程
+    // 停止工作线程。它每次最多等待 100 毫秒，随后结束
     running_.store(false);
-    
-    // 唤醒可能在条件变量中阻塞的线程，防止 join 挂死
-    if (callback_ || observer_callback_) {
-        LOG_DEBUG << "Subscriber " << subscriber_id_ << " " << subscriber_name_ << " notifies subscribers";
-        if (ring_buffer_) ring_buffer_->notify_subscribers();
-    }
 
     // 标记为未订阅
     subscribed_.store(false);

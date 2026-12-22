@@ -1,0 +1,2097 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-07 00:00:00.000000000 +1300
++++ b/CMakeLists.txt	2026-12-22 00:00:00.000000000 +1300
+@@ -4,7 +4,7 @@
+ #   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=$RK1_SDK_ROOT/rk1-toolchain.cmake
+ #   cmake --build build && cmake --install build --prefix out/stage --strip
+ cmake_minimum_required(VERSION 3.16)
+-project(MB_DDF VERSION 1.1.0 LANGUAGES CXX)
++project(MB_DDF VERSION 1.2.0 LANGUAGES CXX)
+ 
+ option(MBDDF_BUILD_TESTS "Build the board test suite (mbddf_selftest, mbddf_perf)" ON)
+ set(MBDDF_SHM_NAME "/MB_DDF_V2_SHM" CACHE STRING "Default shared memory name; MB_DDF_SHM_NAME overrides it at run time")
+diff -ruN a/MB_DDF/DDS/DDSCore.cpp b/MB_DDF/DDS/DDSCore.cpp
+--- a/MB_DDF/DDS/DDSCore.cpp	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/DDSCore.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -406,6 +406,8 @@
+ }
+ 
+ bool DDSCore::initialize_locked(const std::string& path, std::optional<size_t> shared_memory_override) {
++    // 实时线程的日志由它写出，见 Logger.h
++    Debug::Logger::instance().start_output_thread();
+     if (runtime_state_ && runtime_state_->is_active()) {
+         LOG_WARN << "already initialized, shared memory size: "
+                  << runtime_state_->shm_manager->get_size();
+@@ -471,6 +473,7 @@
+ }
+ 
+ void DDSCore::shutdown() {
++    Debug::Logger::instance().flush();
+     std::shared_ptr<RuntimeState> retired_state;
+     {
+         std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+diff -ruN a/MB_DDF/DDS/DDSCore.h b/MB_DDF/DDS/DDSCore.h
+--- a/MB_DDF/DDS/DDSCore.h	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/DDSCore.h	2026-12-22 00:00:00.000000000 +1300
+@@ -53,9 +53,10 @@
+      */
+     static DDSCore& instance();
+ 
+-    // 版本号，用于共享内存布局升级。0x5003：注册锁改为 robust 互斥锁、消息头增加
+-    // 绝对偏移、环形头部增加覆盖检测字段；与旧版本进程不能共用同一段共享内存。
+-    static const uint32_t VERSION = 0x00005003;
++    // 版本号，用于共享内存布局升级；版本号不同的进程不能共用同一段共享内存。
++    // 0x5003：注册锁改为 robust 互斥锁、消息头增加绝对偏移、环形头部增加覆盖检测字段。
++    // 0x5004：新消息通知由 pthread 条件变量改为 futex。
++    static const uint32_t VERSION = 0x00005004;
+ 
+     /**
+      * @brief 创建指定Topic的发布者
+diff -ruN a/MB_DDF/DDS/ProcessSharedSync.cpp b/MB_DDF/DDS/ProcessSharedSync.cpp
+--- a/MB_DDF/DDS/ProcessSharedSync.cpp	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/ProcessSharedSync.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -2,7 +2,11 @@
+ #include "MB_DDF/Debug/Logger.h"
+ 
+ #include <cerrno>
++#include <climits>
+ #include <cstring>
++#include <linux/futex.h>
++#include <sys/syscall.h>
++#include <unistd.h>
+ 
+ namespace MB_DDF {
+ namespace DDS {
+@@ -29,76 +33,57 @@
+     return ok;
+ }
+ 
+-bool init_process_shared_cond(pthread_cond_t& cond, ClockKind& clock_kind) {
+-    pthread_condattr_t attr;
+-    if (pthread_condattr_init(&attr) != 0) {
+-        return false;
+-    }
+-
+-    bool ok = pthread_condattr_setpshared(&attr, PTHREAD_PROCESS_SHARED) == 0;
+-    clock_kind = ClockKind::Monotonic;
+-    if (ok) {
+-        const int rc = pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+-        if (rc != 0) {
+-            LOG_WARN << "pthread cond CLOCK_MONOTONIC unsupported: " << strerror(rc);
+-            clock_kind = ClockKind::Realtime;
+-        }
+-    }
+-    if (ok) {
+-        ok = pthread_cond_init(&cond, &attr) == 0;
+-    }
+-
+-    pthread_condattr_destroy(&attr);
+-    return ok;
+-}
+-
+ bool mutex_is_usable(pthread_mutex_t& mutex) {
+     const int rc = pthread_mutex_trylock(&mutex);
+-    if (rc == 0) {
+-        unlock_mutex(mutex);
+-        return true;
+-    }
+     if (rc == EBUSY) {
+         return true;
+     }
++    if (rc != 0 && rc != EOWNERDEAD) {
++        LOG_WARN << "process-shared mutex unusable: " << strerror(rc);
++        return false;
++    }
++
++    Debug::Detail::shared_lock_acquired();
++    bool usable = true;
+     if (rc == EOWNERDEAD) {
+         LOG_WARN << "recovering robust mutex during startup probe";
+-        if (pthread_mutex_consistent(&mutex) == 0) {
+-            unlock_mutex(mutex);
+-            return true;
+-        }
++        usable = pthread_mutex_consistent(&mutex) == 0;
+     }
+-
+-    LOG_WARN << "process-shared mutex unusable: " << strerror(rc);
+-    return false;
++    unlock_mutex(mutex);
++    return usable;
+ }
+ 
+ bool lock_mutex(pthread_mutex_t& mutex) {
+     const int rc = pthread_mutex_lock(&mutex);
+-    if (rc == 0) {
+-        return true;
++    if (rc != 0 && rc != EOWNERDEAD) {
++        LOG_ERROR << "pthread_mutex_lock failed: " << strerror(rc);
++        return false;
+     }
++
++    Debug::Detail::shared_lock_acquired();
+     if (rc == EOWNERDEAD) {
+         LOG_WARN << "recovering robust mutex after owner death";
+-        return pthread_mutex_consistent(&mutex) == 0;
++        const int error = pthread_mutex_consistent(&mutex);
++        if (error != 0) {
++            LOG_ERROR << "pthread_mutex_consistent failed: " << strerror(error);
++            unlock_mutex(mutex);
++            return false;
++        }
+     }
+-
+-    LOG_ERROR << "pthread_mutex_lock failed: " << strerror(rc);
+-    return false;
++    return true;
+ }
+ 
+ void unlock_mutex(pthread_mutex_t& mutex) {
+     const int rc = pthread_mutex_unlock(&mutex);
++    Debug::Detail::shared_lock_released();
+     if (rc != 0) {
+         LOG_ERROR << "pthread_mutex_unlock failed: " << strerror(rc);
+     }
+ }
+ 
+-timespec make_abs_timeout(uint32_t timeout_ms, ClockKind clock_kind) {
++timespec monotonic_deadline(uint32_t timeout_ms) {
+     timespec ts{};
+-    const clockid_t clock_id =
+-        clock_kind == ClockKind::Monotonic ? CLOCK_MONOTONIC : CLOCK_REALTIME;
+-    clock_gettime(clock_id, &ts);
++    clock_gettime(CLOCK_MONOTONIC, &ts);
+     ts.tv_sec += timeout_ms / 1000;
+     ts.tv_nsec += static_cast<long>(timeout_ms % 1000) * 1000000L;
+     if (ts.tv_nsec >= 1000000000L) {
+@@ -108,16 +93,23 @@
+     return ts;
+ }
+ 
+-MutexGuard::MutexGuard(pthread_mutex_t* mutex) : mutex_(mutex), locked_(false) {
+-    if (mutex_) {
+-        locked_ = lock_mutex(*mutex_);
+-    }
++static_assert(sizeof(std::atomic<uint32_t>) == sizeof(uint32_t) && std::atomic<uint32_t>::is_always_lock_free,
++              "a futex word must be a plain 32-bit integer");
++
++int futex_wait(std::atomic<uint32_t>& word, uint32_t expected, const timespec* deadline) {
++    // syscall() 本身不是取消点，所以睡眠期间改为可以随时取消；其间只有这一次系统调用，在哪里中断都安全。
++    int cancel_type = PTHREAD_CANCEL_DEFERRED;
++    pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &cancel_type);
++    // 不带 FUTEX_PRIVATE_FLAG：等待者和唤醒者在不同的进程里。FUTEX_WAIT_BITSET 的超时是绝对时间。
++    const long rc = syscall(SYS_futex, reinterpret_cast<uint32_t*>(&word), FUTEX_WAIT_BITSET, expected,
++                            deadline, nullptr, FUTEX_BITSET_MATCH_ANY);
++    const int error = rc == 0 ? 0 : errno;
++    pthread_setcanceltype(cancel_type, &cancel_type);
++    return error;
+ }
+ 
+-MutexGuard::~MutexGuard() {
+-    if (locked_ && mutex_) {
+-        unlock_mutex(*mutex_);
+-    }
++void futex_wake_all(std::atomic<uint32_t>& word) noexcept {
++    syscall(SYS_futex, reinterpret_cast<uint32_t*>(&word), FUTEX_WAKE, INT_MAX, nullptr, nullptr, 0);
+ }
+ 
+ } // namespace Sync
+diff -ruN a/MB_DDF/DDS/ProcessSharedSync.h b/MB_DDF/DDS/ProcessSharedSync.h
+--- a/MB_DDF/DDS/ProcessSharedSync.h	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/ProcessSharedSync.h	2026-12-22 00:00:00.000000000 +1300
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <atomic>
+ #include <cstdint>
+ #include <pthread.h>
+ #include <time.h>
+@@ -8,32 +9,30 @@
+ namespace DDS {
+ namespace Sync {
+ 
+-enum class ClockKind : uint32_t {
+-    Monotonic = 0,
+-    Realtime = 1,
+-};
+-
+ bool init_process_shared_mutex(pthread_mutex_t& mutex, bool robust);
+-bool init_process_shared_cond(pthread_cond_t& cond, ClockKind& clock_kind);
+ bool mutex_is_usable(pthread_mutex_t& mutex);
++
++/// 加锁成功到 unlock_mutex() 返回之间，本线程的日志只进队列（见 Logger.h）：持锁时不等终端，
++/// 否则其他进程要陪它一起等。
+ bool lock_mutex(pthread_mutex_t& mutex);
+ void unlock_mutex(pthread_mutex_t& mutex);
+-timespec make_abs_timeout(uint32_t timeout_ms, ClockKind clock_kind);
+ 
+-class MutexGuard {
+-public:
+-    explicit MutexGuard(pthread_mutex_t* mutex);
+-    ~MutexGuard();
+-
+-    bool locked() const { return locked_; }
+-
+-    MutexGuard(const MutexGuard&) = delete;
+-    MutexGuard& operator=(const MutexGuard&) = delete;
+-
+-private:
+-    pthread_mutex_t* mutex_;
+-    bool locked_;
+-};
++/// 从现在起 timeout_ms 毫秒的截止时间（CLOCK_MONOTONIC）。
++timespec monotonic_deadline(uint32_t timeout_ms);
++
++/**
++ * @brief 在共享内存中的 word 上睡眠，直到被 futex_wake_all() 唤醒
++ * @param expected word 已经不等于它时立即返回 EAGAIN
++ * @param deadline CLOCK_MONOTONIC 绝对时间，nullptr 表示不限时
++ * @return 被唤醒返回 0，否则返回 EAGAIN、EINTR、ETIMEDOUT 等错误码
++ *
++ * 不用 pthread_cond_t：它在共享内存里记录等待者，等待中的进程被杀死后记录清不掉，以后的
++ * broadcast 会一直等这个不存在的等待者。futex 的等待者只记在内核里，进程结束时随之消失。
++ *
++ * 与 pthread_cond_wait() 一样是取消点：pthread_cancel() 能结束睡在这里的线程，所以不能标 noexcept。
++ */
++int futex_wait(std::atomic<uint32_t>& word, uint32_t expected, const timespec* deadline);
++void futex_wake_all(std::atomic<uint32_t>& word) noexcept;
+ 
+ } // namespace Sync
+ } // namespace DDS
+diff -ruN a/MB_DDF/DDS/RingBuffer.cpp b/MB_DDF/DDS/RingBuffer.cpp
+--- a/MB_DDF/DDS/RingBuffer.cpp	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/RingBuffer.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -116,9 +116,13 @@
+             }
+             std::atomic_thread_fence(std::memory_order_release);
+             header_->magic_number = RingHeader::MAGIC;
+-        } else if (sync_->magic != RingSyncState::MAGIC || !sync_state_usable()) {
++        } else if (sync_->magic != RingSyncState::MAGIC || !Sync::mutex_is_usable(sync_->write_mutex)) {
+             LOG_WARN << "RingBuffer sync state invalid, reinitializing";
+-            if (!initialize_sync_state()) {
++            // 只是写锁不可用时只重建写锁：可能有线程正在等待，notify_word 要保留。
++            const bool ok = sync_->magic == RingSyncState::MAGIC
++                                ? Sync::init_process_shared_mutex(sync_->write_mutex, true)
++                                : initialize_sync_state();
++            if (!ok) {
+                 LOG_ERROR << "RingBuffer sync reinit failed";
+                 throw std::runtime_error("RingBuffer sync reinit failed");
+             }
+@@ -135,37 +139,13 @@
+ 
+ bool RingBuffer::initialize_sync_state() {
+     new (sync_) RingSyncState();
+-
+-    Sync::ClockKind clock_kind = Sync::ClockKind::Monotonic;
+-    if (!Sync::init_process_shared_mutex(sync_->write_mutex, true) ||
+-        !Sync::init_process_shared_mutex(sync_->notify_mutex, true) ||
+-        !Sync::init_process_shared_cond(sync_->notify_cond, clock_kind)) {
++    if (!Sync::init_process_shared_mutex(sync_->write_mutex, true)) {
+         return false;
+     }
+-
+-    sync_->clock_kind = static_cast<uint32_t>(clock_kind);
+-    sync_->generation.store(0, std::memory_order_release);
+-    sync_->waiter_count.store(0, std::memory_order_release);
+     sync_->magic = RingSyncState::MAGIC;
+     return true;
+ }
+ 
+-bool RingBuffer::sync_state_usable() {
+-    return Sync::mutex_is_usable(sync_->write_mutex) &&
+-           Sync::mutex_is_usable(sync_->notify_mutex);
+-}
+-
+-bool RingBuffer::reinitialize_sync_state_guarded(const char* reason) {
+-    RegistryGuard guard(registry_lock_);
+-    if (!guard.acquired()) {
+-        LOG_ERROR << "RingBuffer sync reinit failed, registry lock acquire failed";
+-        return false;
+-    }
+-
+-    LOG_WARN << "RingBuffer sync state invalid, reinitializing: " << reason;
+-    return initialize_sync_state();
+-}
+-
+ RingBuffer::WriteLock::WriteLock(RingBuffer* rb)
+     : rb_(rb), locked_(false) {
+     if (Detail::before_visible_callback_active()) {
+@@ -862,60 +842,30 @@
+         return WaitResult::MessageAvailable;
+     }
+ 
+-    if (sync_->magic != RingSyncState::MAGIC || !sync_state_usable()) {
+-        reinitialize_sync_state_guarded("wait_for_message startup probe failed");
+-        return WaitResult::Error;
+-    }
+-
+-    if (!Sync::lock_mutex(sync_->notify_mutex)) {
+-        reinitialize_sync_state_guarded("wait_for_message lock failed");
+-        return WaitResult::Error;
+-    }
+-
+-    if (has_message()) {
+-        Sync::unlock_mutex(sync_->notify_mutex);
+-        return WaitResult::MessageAvailable;
+-    }
+-
+     // 截止时间只计算一次，虚假唤醒不会把等待时间拉长。
+-    const auto clock_kind = static_cast<Sync::ClockKind>(sync_->clock_kind);
+-    const timespec deadline = Sync::make_abs_timeout(timeout_ms, clock_kind);
+-
+-    WaitResult outcome = WaitResult::Timeout;
+-    bool unlock_required = true;
+-    bool sync_reinitialized = false;
+-    sync_->waiter_count.fetch_add(1, std::memory_order_acq_rel);
+-    while (!has_message()) {
+-        int rc = 0;
+-        if (timeout_ms == 0) {
+-            rc = pthread_cond_wait(&sync_->notify_cond, &sync_->notify_mutex);
+-        } else {
+-            rc = pthread_cond_timedwait(&sync_->notify_cond, &sync_->notify_mutex, &deadline);
+-        }
+-        if (rc == ETIMEDOUT) {
+-            break;
+-        }
+-        if (rc == EOWNERDEAD) {
+-            pthread_mutex_consistent(&sync_->notify_mutex);
+-            continue;
++    const timespec deadline = Sync::monotonic_deadline(timeout_ms);
++    auto& notify_word = sync_->notify_word;  // 用法见 RingSyncState
++    for (;;) {
++        uint32_t word = notify_word.load(std::memory_order_acquire);
++        if (has_message()) {
++            return WaitResult::MessageAvailable;
++        }
++        if ((word & RingSyncState::WAITING) == 0) {
++            if (!notify_word.compare_exchange_strong(word, word | RingSyncState::WAITING, std::memory_order_acq_rel,
++                                                     std::memory_order_relaxed)) {
++                continue;
++            }
++            word |= RingSyncState::WAITING;
+         }
+-        if (rc != 0) {
+-            LOG_ERROR << "pthread_cond_wait failed: " << strerror(rc);
+-            unlock_required = false;
+-            outcome = WaitResult::Error;
+-            sync_reinitialized =
+-                reinitialize_sync_state_guarded("wait_for_message cond wait failed");
+-            break;
++        const int error = Sync::futex_wait(notify_word, word, timeout_ms == 0 ? nullptr : &deadline);
++        if (error == ETIMEDOUT) {
++            return has_message() ? WaitResult::MessageAvailable : WaitResult::Timeout;
++        }
++        if (error != 0 && error != EAGAIN && error != EINTR) {
++            LOG_ERROR << "futex wait failed: " << strerror(error);
++            return WaitResult::Error;
+         }
+     }
+-    const bool available = has_message();
+-    if (!sync_reinitialized) {
+-        sync_->waiter_count.fetch_sub(1, std::memory_order_acq_rel);
+-    }
+-    if (unlock_required) {
+-        Sync::unlock_mutex(sync_->notify_mutex);
+-    }
+-    return available ? WaitResult::MessageAvailable : outcome;
+ }
+ 
+ bool RingBuffer::empty() const {
+@@ -940,8 +890,9 @@
+     Statistics stats;
+     stats.current_sequence = header_->current_sequence.load(std::memory_order_acquire);
+     stats.total_messages = stats.current_sequence;
+-    stats.notify_generation = sync_->generation.load(std::memory_order_acquire);
+-    stats.waiting_subscribers = sync_->waiter_count.load(std::memory_order_acquire);
++    const uint32_t notify_word = sync_->notify_word.load(std::memory_order_acquire);
++    stats.notify_generation = notify_word / RingSyncState::GENERATION;
++    stats.waiting_subscribers = (notify_word & RingSyncState::WAITING) != 0 ? 1 : 0;
+     
+     // 计算可用空间（write_pos 是绝对偏移，环内位置需取模）
+     const uint64_t write_pos = header_->write_pos.load(std::memory_order_acquire);
+@@ -1030,21 +981,17 @@
+ 
+ void RingBuffer::notify_subscribers() {
+     header_->notification_count.fetch_add(1, std::memory_order_acq_rel);
+-    sync_->generation.fetch_add(1, std::memory_order_acq_rel);
+-
+-    const uint32_t waiters = sync_->waiter_count.load(std::memory_order_acquire);
+-    if (waiters == 0) {
+-        return;
+-    }
+-
+-    Sync::MutexGuard guard(&sync_->notify_mutex);
+-    if (!guard.locked()) {
+-        return;
+-    }
+ 
+-    const int rc = pthread_cond_broadcast(&sync_->notify_cond);
+-    if (rc != 0) {
+-        LOG_ERROR << "pthread_cond_broadcast failed: " << strerror(rc);
++    constexpr uint32_t flags = RingSyncState::WAITING | RingSyncState::WAKING;
++    auto& notify_word = sync_->notify_word;
++    uint32_t word = notify_word.load(std::memory_order_relaxed);
++    uint32_t next = 0;
++    do {
++        next = (word & ~flags) + RingSyncState::GENERATION + ((word & flags) != 0 ? RingSyncState::WAKING : 0);
++    } while (!notify_word.compare_exchange_weak(word, next, std::memory_order_acq_rel, std::memory_order_relaxed));
++    if ((word & flags) != 0) {
++        Sync::futex_wake_all(notify_word);
++        notify_word.fetch_and(~RingSyncState::WAKING, std::memory_order_acq_rel);
+     }
+ }
+ 
+diff -ruN a/MB_DDF/DDS/RingBuffer.h b/MB_DDF/DDS/RingBuffer.h
+--- a/MB_DDF/DDS/RingBuffer.h	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/RingBuffer.h	2026-12-22 00:00:00.000000000 +1300
+@@ -280,10 +280,12 @@
+     void unregister_subscriber(SubscriberState* subscriber);
+     
+     /**
+-     * @brief 等待新消息（进程共享条件变量）
+-     * @param subscriber 输入参数，订阅者状态结构体指针，包含读取位置和最后读取序列号
++     * @brief 等待新消息
++     * @param subscriber 输入参数，register_subscriber() 返回的订阅者状态结构体指针
+      * @param timeout_ms 超时时间（毫秒），0表示无限等待
+      * @return 有新消息返回true，超时返回false
++     *
++     * 等待期间不持有任何锁。等待中的进程可以随时被杀死，不影响发布者和其他订阅者。
+      */
+     bool wait_for_message(SubscriberState* subscriber, uint32_t timeout_ms = 0);
+ 
+@@ -325,11 +327,6 @@
+     size_t available_data() const;
+     
+     /**
+-     * @brief 通知所有订阅者有新消息
+-     */
+-    void notify_subscribers();
+-    
+-    /**
+      * @brief 获取缓冲区统计信息
+      */
+     struct Statistics {
+@@ -338,7 +335,7 @@
+         size_t available_space;       ///< 可用空间
+         uint32_t active_subscribers;  ///< 活跃订阅者数
+         uint64_t notify_generation;   ///< 通知代数
+-        uint32_t waiting_subscribers; ///< 等待中的订阅者数量
++        uint32_t waiting_subscribers; ///< 有订阅者在等待新消息时为 1，否则为 0
+         //所有订阅者的名字和ID
+         std::vector<std::pair<uint64_t, std::string>> subscribers;
+     };
+@@ -368,17 +365,27 @@
+         SubscriberRegistry() : count(0) {}
+     };
+ 
++    /**
++     * @struct RingSyncState
++     * @brief 写锁和新消息通知，存储在共享内存中
++     *
++     * notify_word 的低两位是标志，其余位是通知代数；等待者就睡在这个 futex 上。
++     * - 等待者：读出 notify_word，再检查有没有新消息；没有就置上 WAITING，按这个值睡下。其间有新的通知时
++     *   值已经改变，置位或睡眠不会成功，于是重新检查。
++     * - 发布者（持有写锁）：先发布消息，再把代数加一，同时把 WAITING 换成 WAKING；唤醒全部等待者之后清掉
++     *   WAKING。原来两个标志都没有时不必唤醒：没有人在等，或者他们已被上一次发布唤醒，只是还没有运行。
++     * 进程在任何一步被杀死，留下的标志只会让下一次发布多唤醒一次；不会漏掉唤醒，也不会让发布者等待。
++     */
+     struct alignas(64) RingSyncState {
+         static constexpr uint32_t MAGIC = 0x53594E43; // "SYNC"
+-        pthread_mutex_t write_mutex;
+-        pthread_mutex_t notify_mutex;
+-        pthread_cond_t notify_cond;
+-        std::atomic<uint64_t> generation;
+-        std::atomic<uint32_t> waiter_count;
++        static constexpr uint32_t WAITING = 1;        ///< 有线程睡下或即将睡下
++        static constexpr uint32_t WAKING = 2;         ///< 发布者正在唤醒它们
++        static constexpr uint32_t GENERATION = 4;     ///< 代数的最低位
++        pthread_mutex_t write_mutex;         ///< 写锁（robust）
++        std::atomic<uint32_t> notify_word;   ///< 通知代数和标志
+         uint32_t magic;
+-        uint32_t clock_kind;
+ 
+-        RingSyncState() : generation(0), waiter_count(0), magic(0), clock_kind(0) {}
++        RingSyncState() : notify_word(0), magic(0) {}
+     };
+ 
+     RingHeader* header_;                ///< 缓冲区头部指针
+@@ -426,8 +433,9 @@
+                      const std::function<void(uint64_t)>& before_visible);
+ 
+     bool initialize_sync_state();
+-    bool sync_state_usable();
+-    bool reinitialize_sync_state_guarded(const char* reason);
++
++    /// 唤醒正在等待新消息的订阅者。调用者持有写锁，消息已经可见。
++    void notify_subscribers();
+     
+     /**
+      * @brief 检查是否可以写入指定大小的消息
+diff -ruN a/MB_DDF/DDS/Subscriber.cpp b/MB_DDF/DDS/Subscriber.cpp
+--- a/MB_DDF/DDS/Subscriber.cpp	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/Subscriber.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -180,14 +180,8 @@
+         return;
+     }
+ 
+-    // 停止工作线程
++    // 停止工作线程。它每次最多等待 100 毫秒，随后结束
+     running_.store(false);
+-    
+-    // 唤醒可能在条件变量中阻塞的线程，防止 join 挂死
+-    if (callback_ || observer_callback_) {
+-        LOG_DEBUG << "Subscriber " << subscriber_id_ << " " << subscriber_name_ << " notifies subscribers";
+-        if (ring_buffer_) ring_buffer_->notify_subscribers();
+-    }
+ 
+     // 标记为未订阅
+     subscribed_.store(false);
+diff -ruN a/MB_DDF/DDS/Subscriber.h b/MB_DDF/DDS/Subscriber.h
+--- a/MB_DDF/DDS/Subscriber.h	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/DDS/Subscriber.h	2026-12-22 00:00:00.000000000 +1300
+@@ -42,7 +42,7 @@
+  * @brief 同步读取策略
+  *
+  * Blocking 使用 RingBuffer::wait_for_message，可按 timeout_us 超时或无限等待。
+- * Polling 只检查当前是否存在未读数据，不等待、不睡眠、不进入 pthread_cond_wait。
++ * Polling 只检查当前是否存在未读数据，不等待、不睡眠。
+  */
+ enum class ReadStrategy {
+     Blocking,
+@@ -143,7 +143,7 @@
+      * @param latest 是否读取最新消息（默认true）
+      * @return 实际读取的消息大小（0表示无消息）
+      *
+-     * Polling 路径不会调用 wait_for_message，不会进入 pthread_cond_wait。
++     * Polling 路径不会调用 wait_for_message，不会睡眠。
+      */
+     size_t poll(void* data, size_t size, bool latest = true);
+ 
+diff -ruN a/MB_DDF/Debug/Logger.cpp b/MB_DDF/Debug/Logger.cpp
+--- a/MB_DDF/Debug/Logger.cpp	1970-01-01 12:00:00.000000000 +1200
++++ b/MB_DDF/Debug/Logger.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -0,0 +1,312 @@
++/**
++ * @file Logger.cpp
++ * @brief 日志队列和输出线程
++ *
++ * 实时线程和正持有跨进程锁的线程只把一行文字放进队列就返回；输出线程 mbddf-log 是普通优先级，
++ * 它格式化、写终端和文件、调用回调，在那里等多久都不影响别人。
++ *
++ * 队列是定长环形，可以有多个线程同时放。每个槽有一个轮次 turn：第 n 圈时等于 2n 表示空，等于 2n+1
++ * 表示已放好一行。放的一方用一次 CAS 占住槽，写好内容后再改 turn；取的一方按次序取，遇到还没写好的
++ * 槽就停下，写好的一方会再次唤醒输出线程。
++ */
++
++#include "MB_DDF/Debug/Logger.h"
++
++#include <algorithm>
++#include <cerrno>
++#include <csignal>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <pthread.h>
++#include <sched.h>
++#include <semaphore.h>
++#include <time.h>
++
++namespace MB_DDF {
++namespace Debug {
++namespace {
++
++constexpr std::uint64_t kSlots = 512;
++
++struct alignas(64) Slot {
++    std::atomic<std::uint64_t> turn;
++    std::int64_t time_ns;
++    LogLevel level;
++    std::int32_t line;
++    std::uint32_t size;
++    bool from_callback;  // 在日志回调里写的
++    char function[51];
++    char text[Detail::kQueuedText];
++};
++static_assert(sizeof(Slot) == 320, "no padding expected");
++
++Slot g_slots[kSlots];
++alignas(64) std::atomic<std::uint64_t> g_tail;  // 已放进的行数
++alignas(64) std::atomic<std::uint64_t> g_head;  // 已取出的行数，只由正在输出的线程修改
++std::atomic<std::uint64_t> g_dropped;           // 队列满时丢弃的行数
++std::atomic<bool> g_draining;                   // 有线程正在输出；同一时刻只有一个
++std::atomic<bool> g_wake;                       // 已通知输出线程，它还没开始处理
++std::atomic<bool> g_running;
++std::atomic<bool> g_stop;
++sem_t g_wakeup;
++
++thread_local bool t_draining = false;           // 本线程正在输出，包括正在运行回调：不重入
++thread_local bool t_drains_for_fork = false;    // fork() 期间本线程持有输出权
++thread_local bool t_locked_for_fork = false;    // fork() 期间本线程持有 Logger 的锁
++thread_local int t_shared_locks = 0;            // 本线程持有的跨进程锁的数量
++thread_local bool t_queued_under_lock = false;
++
++bool is_realtime_thread() noexcept {
++    const int policy = sched_getscheduler(0) & ~SCHED_RESET_ON_FORK;
++    return policy == SCHED_FIFO || policy == SCHED_RR || policy == SCHED_DEADLINE;
++}
++
++/// 取得输出权。wait 为真时最多等 1 秒：正在输出的线程可能卡在终端或回调里。
++bool begin_draining(bool wait) {
++    for (int ms = 0; g_draining.exchange(true, std::memory_order_acquire); ++ms) {
++        if (!wait || ms == 1000) return false;
++        const timespec pause{0, 1000000};
++        nanosleep(&pause, nullptr);
++    }
++    return true;
++}
++
++void end_draining() noexcept { g_draining.store(false, std::memory_order_release); }
++
++void wake_output_thread() noexcept {
++    if (!g_wake.exchange(true, std::memory_order_acq_rel)) sem_post(&g_wakeup);
++}
++
++}  // namespace
++
++namespace Detail {
++
++class LogOutput {
++public:
++    LogOutput() {
++        // Logger 对象和 level_to_string() 的两张表在首次使用时构造。在这里先用一遍，它们才会晚于
++        // 本对象析构：析构函数写最后几行日志时还要用。
++        Logger& logger = Logger::instance();
++        const bool color = logger.enable_color_;
++        for (const bool enabled : {true, false}) {
++            logger.enable_color_ = enabled;
++            logger.level_to_string(LogLevel::INFO);
++        }
++        logger.enable_color_ = color;
++        sem_init(&g_wakeup, 0, 0);
++        pthread_atfork(before_fork, after_fork_in_parent, after_fork_in_child);
++    }
++
++    /// 写出 stop() 之后才放进队列的日志。应用的全局对象此时可能已经析构，所以不调用回调。
++    ~LogOutput() { drain(true, false); }
++
++    void start() {
++        std::lock_guard<std::mutex> lock(mutex_);
++        if (g_running.load(std::memory_order_acquire)) return;
++
++        // 提前分配队列的物理页，实时线程写日志时不发生缺页
++        for (Slot& slot : g_slots) slot.turn.fetch_add(0, std::memory_order_relaxed);
++
++        // 调用者可能是实时线程，所以指定普通优先级；屏蔽全部信号，信号仍由应用自己的线程处理
++        pthread_attr_t attr;
++        const sched_param priority{};
++        pthread_attr_init(&attr);
++        pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
++        pthread_attr_setschedpolicy(&attr, SCHED_OTHER);
++        pthread_attr_setschedparam(&attr, &priority);
++        sigset_t all;
++        sigset_t previous;
++        sigfillset(&all);
++        pthread_sigmask(SIG_SETMASK, &all, &previous);
++        g_stop.store(false, std::memory_order_release);
++        const int error = pthread_create(&thread_, &attr, run, nullptr);
++        pthread_sigmask(SIG_SETMASK, &previous, nullptr);
++        pthread_attr_destroy(&attr);
++        if (error != 0) {
++            LOG_WARN << "cannot start the log output thread: " << strerror(error);
++            return;
++        }
++        pthread_setname_np(thread_, "mbddf-log");
++        g_running.store(true, std::memory_order_release);
++        // 在 main() 里注册，所以先于应用的全局对象析构执行：日志回调可能要用到它们
++        if (!exit_handler_registered_) exit_handler_registered_ = std::atexit(stop) == 0;
++    }
++
++    /// 写出调用时队列里已有的日志。返回 false 表示别的线程正在输出，或本线程正在日志回调中。
++    static bool drain(bool wait, bool callbacks = true) {
++        if (t_draining || !begin_draining(wait)) return false;
++        const Guard guard;
++        Logger& logger = Logger::instance();
++        const std::uint64_t end = g_tail.load(std::memory_order_acquire);
++        for (;;) {
++            const std::uint64_t head = g_head.load(std::memory_order_relaxed);
++            Slot& slot = g_slots[head % kSlots];
++            const std::uint64_t full = 2 * (head / kSlots) + 1;
++            if (head == end || slot.turn.load(std::memory_order_acquire) != full) break;
++            const LogLevel level = slot.level;
++            // 回调里写的日志不再调用回调，否则在回调里发布消息、而库又为此写日志时，会没完没了
++            const bool with_callbacks = callbacks && !slot.from_callback;
++            const std::chrono::system_clock::time_point time{
++                std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds(slot.time_ns))};
++            const std::string formatted =
++                logger.format_message(level, std::string(slot.text, slot.size), "", slot.line, slot.function, time);
++            g_head.store(head + 1, std::memory_order_relaxed);
++            slot.turn.store(full + 1, std::memory_order_release);  // 这个槽可以再用了
++            logger.write_line(level, formatted, with_callbacks);
++        }
++        if (const std::uint64_t dropped = g_dropped.exchange(0, std::memory_order_relaxed)) {
++            logger.write_line(LogLevel::WARN,
++                              logger.format_message(LogLevel::WARN,
++                                                    std::to_string(dropped) + " log lines dropped, the log queue was full",
++                                                    "", __LINE__, __func__),
++                              callbacks);
++        }
++        return true;
++    }
++
++private:
++    struct Guard {
++        Guard() { t_draining = true; }
++        ~Guard() {
++            t_draining = false;
++            end_draining();
++        }
++    };
++
++    /// 进程正常退出：写完队列里的日志，结束输出线程。终端不通时最多等 2 秒。
++    static void stop();
++
++    static void* run(void*) {
++        // 首次格式化要分配内存、读时区文件，先做一遍
++        Logger::instance().format_message(LogLevel::INFO, "", "", 0, "");
++        for (;;) {
++            g_wake.exchange(false, std::memory_order_acq_rel);
++            while (!drain(true)) {
++                if (g_stop.load(std::memory_order_acquire)) return nullptr;
++            }
++            if (g_stop.load(std::memory_order_acquire)) return nullptr;
++            while (sem_wait(&g_wakeup) != 0 && errno == EINTR) {
++            }
++        }
++    }
++
++    // fork()：子进程里只有调用 fork() 的线程，其他线程当时拿着的锁永远不会放开。所以先取得输出权和 Logger
++    // 的锁再 fork（写日志的线程可能卡在终端上，最多等 1 秒）；子进程从空队列开始，队列里的日志由父进程写出。
++    // 在日志回调里调用 fork() 时，输出权本来就在本线程。
++    static void before_fork() {
++        timespec deadline{};
++        clock_gettime(CLOCK_MONOTONIC, &deadline);
++        deadline.tv_sec += 1;
++        t_drains_for_fork = !t_draining && begin_draining(true);
++        t_locked_for_fork =
++            pthread_mutex_clocklock(Logger::instance().mutex_.native_handle(), CLOCK_MONOTONIC, &deadline) == 0;
++    }
++    static void after_fork_in_parent() {
++        if (t_locked_for_fork) Logger::instance().mutex_.unlock();
++        if (t_drains_for_fork) end_draining();
++    }
++    static void after_fork_in_child() {
++        pthread_mutex_init(Logger::instance().mutex_.native_handle(), nullptr);  // 没等到锁时也要能用
++        if (g_tail.load(std::memory_order_relaxed) != 0) {
++            for (Slot& slot : g_slots) slot.turn.store(0, std::memory_order_relaxed);
++        }
++        g_tail.store(0, std::memory_order_relaxed);
++        g_head.store(0, std::memory_order_relaxed);
++        g_dropped.store(0, std::memory_order_relaxed);
++        g_wake.store(false, std::memory_order_relaxed);
++        g_running.store(false, std::memory_order_relaxed);
++        sem_init(&g_wakeup, 0, 0);
++        if (!t_draining) end_draining();
++    }
++
++    std::mutex mutex_;
++    pthread_t thread_{};
++    bool exit_handler_registered_{false};
++};
++
++namespace {
++LogOutput g_output;
++}
++
++void LogOutput::stop() {
++    if (!g_running.load(std::memory_order_acquire)) return;
++    g_stop.store(true, std::memory_order_release);
++    sem_post(&g_wakeup);
++    timespec deadline{};
++    clock_gettime(CLOCK_MONOTONIC, &deadline);
++    deadline.tv_sec += 2;
++    if (pthread_clockjoin_np(g_output.thread_, nullptr, CLOCK_MONOTONIC, &deadline) != 0) return;
++    g_running.store(false, std::memory_order_release);
++    drain(true);
++}
++
++bool must_queue_log() noexcept { return t_shared_locks > 0 || is_realtime_thread(); }
++
++void queue_log(LogLevel level, const char* text, std::size_t size, int line, const char* function) noexcept {
++    timespec now{};
++    clock_gettime(CLOCK_REALTIME, &now);
++    if (t_shared_locks > 0) t_queued_under_lock = true;
++
++    std::uint64_t tail = g_tail.load(std::memory_order_relaxed);
++    for (;;) {
++        Slot& slot = g_slots[tail % kSlots];
++        const std::uint64_t empty = 2 * (tail / kSlots);
++        if (slot.turn.load(std::memory_order_acquire) == empty) {
++            if (!g_tail.compare_exchange_weak(tail, tail + 1, std::memory_order_acq_rel, std::memory_order_relaxed)) continue;
++            slot.time_ns = now.tv_sec * std::int64_t{1000000000} + now.tv_nsec;
++            slot.level = level;
++            slot.line = line;
++            slot.from_callback = t_draining;
++            std::size_t kept = size;
++            if (size > kQueuedText) {
++                kept = kQueuedText - 3;
++                while (kept > 0 && (static_cast<unsigned char>(text[kept]) & 0xC0) == 0x80) --kept;  // 不把一个汉字切开
++                std::memcpy(slot.text + kept, "...", 3);
++            }
++            std::memcpy(slot.text, text, kept);
++            slot.size = static_cast<std::uint32_t>(size > kQueuedText ? kept + 3 : kept);
++            const std::size_t name = function ? std::min(std::strlen(function), sizeof(slot.function) - 1) : 0;
++            if (name > 0) std::memcpy(slot.function, function, name);
++            slot.function[name] = '\0';
++            slot.turn.store(empty + 1, std::memory_order_release);
++            break;
++        }
++        const std::uint64_t latest = g_tail.load(std::memory_order_relaxed);
++        if (latest == tail) {  // 这个槽还是上一圈的内容：队列满
++            g_dropped.fetch_add(1, std::memory_order_relaxed);
++            break;
++        }
++        tail = latest;
++    }
++    wake_output_thread();
++}
++
++void write_orphaned_logs() {
++    if (!g_running.load(std::memory_order_acquire) &&
++        (g_head.load(std::memory_order_relaxed) != g_tail.load(std::memory_order_relaxed) ||
++         g_dropped.load(std::memory_order_relaxed) != 0)) {
++        LogOutput::drain(false);
++    }
++}
++
++void shared_lock_acquired() noexcept { ++t_shared_locks; }
++
++void shared_lock_released() {
++    if (t_shared_locks > 0 && --t_shared_locks == 0 && t_queued_under_lock) {
++        t_queued_under_lock = false;
++        // 立即写出，保持与本线程其他日志的先后次序。不等别的线程：它正在输出，会连同这些一起写出
++        if (!is_realtime_thread()) LogOutput::drain(false);
++    }
++}
++
++}  // namespace Detail
++
++void Logger::start_output_thread() { Detail::g_output.start(); }
++
++void Logger::flush() {
++    if (!Detail::must_queue_log()) Detail::LogOutput::drain(true);
++}
++
++}  // namespace Debug
++}  // namespace MB_DDF
+diff -ruN a/MB_DDF/Debug/Logger.h b/MB_DDF/Debug/Logger.h
+--- a/MB_DDF/Debug/Logger.h	2026-12-07 00:00:00.000000000 +1300
++++ b/MB_DDF/Debug/Logger.h	2026-12-22 00:00:00.000000000 +1300
+@@ -6,6 +6,13 @@
+  * 
+  * 实现了一个线程安全的日志系统，支持多种日志级别、文件输出、
+  * 自定义输出回调和流式日志记录。采用单例模式确保全局唯一性。
++ *
++ * LOG_INFO 等宏可以在实时线程里使用。普通线程的日志由它自己写到终端和文件；以下两种线程
++ * 不能等终端和文件，日志只放进一个定长的无锁队列，由普通优先级的输出线程 mbddf-log 写出：
++ *  - 实时线程（SCHED_FIFO、SCHED_RR、SCHED_DEADLINE）；
++ *  - 正持有跨进程锁的线程（例如零拷贝发布期间），否则其他进程要陪它一起等。
++ * 放进队列不加锁、不分配内存、不读写文件。队列有 512 行，满时丢弃并计数，丢了多少行会写在日志里；
++ * 每行最多保留 240 字节的正文，更长的截断并以 "..." 结尾。
+  */
+ 
+ #pragma once
+@@ -22,6 +29,8 @@
+ #include <unordered_map>
+ #include <functional>
+ #include <atomic>
++#include <cstddef>
++#include <streambuf>
+ 
+ namespace MB_DDF {
+ namespace Debug {
+@@ -58,12 +67,30 @@
+     OFF       ///< 关闭级别，不输出任何日志
+ };
+ 
++/// 日志队列，见 Logger.cpp
++namespace Detail {
++constexpr std::size_t kQueuedText = 240;  ///< 队列中一行正文的最大字节数
++class __attribute__((visibility("hidden"))) LogOutput;  ///< 输出线程
++
++/// 调用线程的日志是否必须走队列
++bool must_queue_log() noexcept;
++/// 把一行放进队列；不加锁、不分配内存、不等待
++void queue_log(LogLevel level, const char* text, std::size_t size, int line, const char* function) noexcept;
++/// 输出线程没有运行而队列里有日志时，由调用者（普通线程）代为写出
++void write_orphaned_logs();
++
++/// 调用线程取得、释放了一把跨进程锁。两者之间它的日志走队列；释放最后一把之后，普通线程立即把它们写出。
++void shared_lock_acquired() noexcept;
++void shared_lock_released();
++}
++
+ /**
+  * @class Logger
+  * @brief 线程安全的日志记录器类，采用单例模式实现
+  * 
+  * 提供多级别日志记录功能，支持控制台输出、文件输出和自定义回调输出。
+  * 使用单例模式确保全局唯一性，内部使用互斥锁保证线程安全。
++ * 实时线程不使用这把锁，见文件开头。
+  */
+ class Logger {
+ public:
+@@ -95,7 +122,6 @@
+      * 此操作是线程安全的。
+      */
+     void set_level(LogLevel level) {
+-        std::lock_guard<std::mutex> lock(mutex_);
+         level_.store(level, std::memory_order_release);
+     }
+ 
+@@ -104,6 +130,9 @@
+      * @param callback 回调函数，接收日志级别和格式化消息
+      *
+      * 可以添加多个回调函数，每次日志输出时都会调用所有已注册的回调。
++     * 普通线程的日志在该线程中调用回调；走队列的日志由输出线程，或恰好在写出队列的普通线程调用。
++     * 所以回调不会在实时线程中运行，可以加锁、读写文件。
++     * 回调里再写日志（包括在回调里发布消息时库写的日志）要自己防止递归；其中走队列的只写到终端和文件，不再调用回调。
+      * 此操作是线程安全的。
+      */
+     void add_callback(OutputCallback callback) {
+@@ -130,8 +159,7 @@
+      * 此操作是线程安全的。
+      */
+     void set_timestamp_enabled(bool enabled) {
+-        std::lock_guard<std::mutex> lock(mutex_);
+-        enable_timestamp_ = enabled;
++        enable_timestamp_.store(enabled, std::memory_order_relaxed);
+     }
+ 
+     /**
+@@ -141,8 +169,7 @@
+      * 控制日志输出是否使用ANSI颜色代码。此操作是线程安全的。
+      */
+     void set_color_enabled(bool enabled) {
+-        std::lock_guard<std::mutex> lock(mutex_);
+-        enable_color_ = enabled;
++        enable_color_.store(enabled, std::memory_order_relaxed);
+     }
+ 
+     /**
+@@ -152,8 +179,7 @@
+      * 控制日志输出是否包含[函数名:行号]信息。此操作是线程安全的。
+      */
+     void set_function_line_enabled(bool enabled) {
+-        std::lock_guard<std::mutex> lock(mutex_);
+-        enable_function_line_ = enabled;
++        enable_function_line_.store(enabled, std::memory_order_relaxed);
+     }
+ 
+     /**
+@@ -164,8 +190,7 @@
+      * 此操作是线程安全的。
+      */
+     void set_console_enabled(bool enabled) {
+-        std::lock_guard<std::mutex> lock(mutex_);
+-        enable_console_ = enabled;
++        enable_console_.store(enabled, std::memory_order_relaxed);
+     }
+ 
+     /**
+@@ -192,114 +217,160 @@
+      * - 控制台（WARN及以上级别输出到stderr，其他输出到stdout）
+      * - 文件（如果已设置文件输出）
+      * - 自定义回调函数
++     *
++     * 在实时线程中调用时只放进队列，由输出线程写出。
+      */
+     void log(LogLevel level, const std::string& message, 
+              const char* file, int line, const char* function) {
+         if (!should_log(level)) return;
+ 
+-        std::string formatted = format_message(level, message, file, line, function);
+-        
+-        std::vector<OutputCallback> callbacks;
+-        {
+-            std::lock_guard<std::mutex> lock(mutex_);
+-            // 输出到控制台
+-            if (enable_console_) {
+-                if (level >= LogLevel::WARN) {
+-                    std::cerr << formatted << std::endl;
+-                } else {
+-                    std::cout << formatted << std::endl;
+-                }
+-            }
+-
+-            // 输出到文件
+-            if (file_.is_open()) {
+-                file_ << formatted << std::endl;
+-            }
+-            callbacks = callbacks_;
+-        }
+-
+-        // 用户回调可再次记录日志或修改回调列表。
+-        for (auto& cb : callbacks) {
+-            cb(level, formatted);
++        if (Detail::must_queue_log()) {
++            Detail::queue_log(level, message.data(), message.size(), line, function);
++            return;
+         }
++        Detail::write_orphaned_logs();
++        write_line(level, format_message(level, message, file, line, function));
+     }
+ 
++    /**
++     * @brief 启动输出线程 mbddf-log（普通优先级，CPU 亲和性与调用者相同）；已在运行时什么也不做
++     *
++     * DDSCore::initialize() 会调用。不使用 DDSCore 的程序请在创建实时线程之前自己调用一次；
++     * 没有输出线程时，队列里的日志要等普通线程写下一条日志、调用 flush() 或进程正常退出时才写出。
++     */
++    void start_output_thread();
++
++    /**
++     * @brief 等待此前放进队列的日志写出；在普通线程中调用
++     *
++     * 输出线程卡在终端、文件或回调里时，约 1 秒后放弃。
++     *
++     * 用于实时线程停止之后、_exit() 之前等场合。进程正常退出（从 main 返回或调用 exit）时
++     * 会自动写出；被信号杀死或调用 _exit() 时，尚未写出的日志会丢失。
++     */
++    void flush();
++
+     bool should_log(LogLevel level) const {
+         return level >= level_.load(std::memory_order_acquire) && level != LogLevel::OFF;
+     }
+ 
+     /**
+-     * @class LogStream
+-     * @brief 流式日志记录器，支持类似std::cout的链式操作
+-     * 
+-     * 提供流式接口用于构建日志消息，在析构时自动输出完整的日志。
+-     * 支持各种数据类型的流式输入和标准流操纵符。
++     * @class LogLine
++     * @brief 一行日志：日志宏创建它，用 << 写入内容，析构时输出
++     *
++     * 文字先放在对象内的定长缓冲区里，所以实时线程写日志全程不分配内存。普通线程写满后转入
++     * std::string，长度不限；走队列的日志写满后忽略多出的部分。
++     * 符号不导出，库和应用各用自己编译的一份：以后改动本类不影响已经编译好的程序。
+      */
+-    class LogStream {
++    class __attribute__((visibility("hidden"))) LogLine {
+     public:
+         /**
+-         * @brief 构造函数，初始化流式日志记录器
++         * @brief 构造函数
+          * @param logger Logger实例引用
+          * @param level 日志级别
+          * @param file 源文件名
+          * @param line 源文件行号
+          * @param function 函数名
+-         * 
+-         * 创建一个流式日志记录器实例，用于收集日志消息内容。
+          */
+-        LogStream(Logger& logger, LogLevel level, 
+-                  const char* file, int line, const char* function)
+-            : logger_(logger), level_(level), 
+-              file_(file), line_(line), function_(function) {}
+-        
+-        /**
+-         * @brief 析构函数，输出收集到的日志消息
+-         * 
+-         * 在对象销毁时，如果消息缓冲区不为空，
+-         * 则调用Logger的log方法输出完整的日志消息。
+-         */
+-        ~LogStream() {
+-            if (!message_.str().empty()) {
+-                logger_.log(level_, message_.str(), file_, line_, function_);
++        LogLine(Logger& logger, LogLevel level,
++                const char* file, int line, const char* function)
++            : logger_(logger), level_(level),
++              file_(file), line_(line), function_(function),
++              buffer_(Detail::must_queue_log()), stream_(&buffer_) {}
++
++        LogLine(const LogLine&) = delete;
++        LogLine& operator=(const LogLine&) = delete;
++
++        /// 输出收集到的内容；没有内容时不输出
++        ~LogLine() {
++            if (buffer_.empty()) return;
++            if (buffer_.queued()) {
++                Detail::queue_log(level_, buffer_.data(), buffer_.size(), line_, function_);
++            } else {
++                logger_.log(level_, buffer_.str(), file_, line_, function_);
+             }
+         }
+-        
+-        /**
+-         * @brief 流式输入操作符，支持任意类型的数据
+-         * @tparam T 输入数据的类型
+-         * @param value 要输入到日志流的值
+-         * @return LogStream引用，支持链式操作
+-         * 
+-         * 使用完美转发将各种类型的数据添加到日志消息缓冲区中。
+-         */
++
++        /// 写入任意类型的数据
+         template <typename T>
+-        LogStream& operator<<(T&& value) {
+-            message_ << std::forward<T>(value);
++        LogLine& operator<<(T&& value) {
++            stream_ << std::forward<T>(value);
+             return *this;
+         }
+-        
+-        /**
+-         * @brief 流式操纵符支持
+-         * @param manip 标准流操纵符函数指针
+-         * @return LogStream引用，支持链式操作
+-         * 
+-         * 支持std::endl、std::flush等标准流操纵符的使用。
+-         */
+-        LogStream& operator<<(std::ostream& (*manip)(std::ostream&)) {
+-            manip(message_);
++
++        /// 支持 std::endl、std::flush 等标准流操纵符
++        LogLine& operator<<(std::ostream& (*manip)(std::ostream&)) {
++            manip(stream_);
+             return *this;
+         }
+ 
+     private:
++        class __attribute__((visibility("hidden"))) Buffer : public std::streambuf {
++        public:
++            explicit Buffer(bool queued) : queued_(queued) { setp(local_, local_ + sizeof(local_)); }
++
++            bool queued() const { return queued_; }
++            bool empty() const { return size() == 0 && spill_.empty(); }
++            const char* data() const { return pbase(); }
++            std::size_t size() const { return static_cast<std::size_t>(pptr() - pbase()); }
++            std::string str() const { return spill_ + std::string(data(), size()); }
++
++        protected:
++            int_type overflow(int_type c) override {
++                if (queued_) return traits_type::eof();  // 之后写入的内容由流直接忽略
++                spill_.append(data(), size());
++                setp(local_, local_ + sizeof(local_));
++                if (traits_type::eq_int_type(c, traits_type::eof())) return traits_type::not_eof(c);
++                return sputc(traits_type::to_char_type(c));
++            }
++
++        private:
++            const bool queued_;
++            char local_[Detail::kQueuedText + 1];  // 多一个字节，queue_log() 由此得知内容超长
++            std::string spill_;
++        };
++
+         Logger& logger_;          ///< Logger实例引用
+         LogLevel level_;          ///< 日志级别
+         const char* file_;        ///< 源文件名
+         int line_;                ///< 源文件行号
+         const char* function_;    ///< 函数名
+-        std::ostringstream message_; ///< 消息缓冲区，用于收集日志内容
++        Buffer buffer_;           ///< 收集日志内容
++        std::ostream stream_;     ///< 向 buffer_ 写入的流
+     };
+ 
++    using LogStream = LogLine;    ///< 1.1.0 及更早版本中的名称
++
+ private:
++    friend class Detail::LogOutput;
++
++    /// 输出一行：终端和文件在锁内，回调在锁外
++    void write_line(LogLevel level, const std::string& formatted, bool with_callbacks = true) {
++        std::vector<OutputCallback> callbacks;
++        {
++            std::lock_guard<std::mutex> lock(mutex_);
++            // 输出到控制台
++            if (enable_console_) {
++                if (level >= LogLevel::WARN) {
++                    std::cerr << formatted << std::endl;
++                } else {
++                    std::cout << formatted << std::endl;
++                }
++            }
++
++            // 输出到文件
++            if (file_.is_open()) {
++                file_ << formatted << std::endl;
++            }
++            if (with_callbacks) callbacks = callbacks_;
++        }
++
++        // 用户回调可再次记录日志或修改回调列表。
++        for (auto& cb : callbacks) {
++            cb(level, formatted);
++        }
++    }
++
+     /**
+      * @brief 私有构造函数，实现单例模式
+      * 
+@@ -334,18 +405,19 @@
+      * @param file 源文件名（当前未使用）
+      * @param line 源文件行号
+      * @param function 函数名
++     * @param now 写日志的时刻
+      * @return 格式化后的完整日志消息字符串
+      * 
+      * 根据配置决定是否包含时间戳，格式化日志消息包含时间戳（可选）、
+      * 日志级别、函数名、行号和消息内容。
+      */
+     std::string format_message(LogLevel level, const std::string& message, 
+-                              [[maybe_unused]]const char* file, int line, const char* function) {
++                              [[maybe_unused]]const char* file, int line, const char* function,
++                              std::chrono::system_clock::time_point now = std::chrono::system_clock::now()) {
+         std::ostringstream ss;
+         
+         // 根据配置决定是否添加时间戳
+         if (enable_timestamp_) {
+-            auto now = std::chrono::system_clock::now();
+             auto now_time = std::chrono::system_clock::to_time_t(now);
+             auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                         now.time_since_epoch()) % 1000;
+@@ -406,14 +478,19 @@
+         }
+     }
+ 
++    // 库与应用共用一个 Logger 对象，它可能由按 1.1.0 或更早的头文件编译的应用创建：
++    // 以下成员的顺序、类型的大小和含义都不能改。
+     std::mutex mutex_;                    ///< 互斥锁，保证线程安全
+     std::atomic<LogLevel> level_;         ///< 当前日志级别
+-    bool enable_timestamp_;               ///< 是否启用时间戳输出
+-    bool enable_color_;                   ///< 是否启用彩色输出
+-    bool enable_function_line_;           ///< 是否启用函数名和行号显示
+-    bool enable_console_;                 ///< 是否启用控制台输出
++    std::atomic<bool> enable_timestamp_;  ///< 是否启用时间戳输出
++    std::atomic<bool> enable_color_;      ///< 是否启用彩色输出
++    std::atomic<bool> enable_function_line_; ///< 是否启用函数名和行号显示
++    std::atomic<bool> enable_console_;    ///< 是否启用控制台输出
+     std::ofstream file_;                  ///< 日志文件输出流
+     std::vector<OutputCallback> callbacks_; ///< 自定义输出回调函数列表
++
++    static_assert(sizeof(std::atomic<bool>) == sizeof(bool) && alignof(std::atomic<bool>) == alignof(bool),
++                  "the enable flags were plain bool up to 1.1.0");
+ };
+ 
+ /**
+@@ -446,7 +523,7 @@
+ #define MB_DDF_LOG_STREAM(level) \
+     for (bool _mb_ddf_log_once = MB_DDF::Debug::Logger::instance().should_log(level); \
+          _mb_ddf_log_once; _mb_ddf_log_once = false) \
+-        MB_DDF::Debug::Logger::LogStream(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
++        MB_DDF::Debug::Logger::LogLine(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
+ 
+ #define LOG_TRACE MB_DDF_LOG_STREAM(MB_DDF::Debug::LogLevel::TRACE)
+ 
+@@ -531,7 +608,7 @@
+ #define LOG_IF(level, condition) \
+     for (bool _mb_ddf_log_once = (condition) && MB_DDF::Debug::Logger::instance().should_log(level); \
+          _mb_ddf_log_once; _mb_ddf_log_once = false) \
+-        MB_DDF::Debug::Logger::LogStream(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
++        MB_DDF::Debug::Logger::LogLine(MB_DDF::Debug::Logger::instance(), level, __FILE__, __LINE__, __func__)
+ 
+ /**
+  * @defgroup LoggerConfigMacros Logger配置宏定义
+diff -ruN a/README.md b/README.md
+--- a/README.md	2026-12-07 00:00:00.000000000 +1300
++++ b/README.md	2026-12-22 00:00:00.000000000 +1300
+@@ -1,18 +1,16 @@
+-# MB_DDF 共享库 1.1.0（RK1）
++# MB_DDF 共享库 1.2.0（RK1）
+ 
+ **文档目的**　说明怎样在 RK1 上运行随包测试、检查 MB_DDF 的功能与性能，怎样把库装到板上，以及怎样在电脑上编译链接它的应用。
+ 
+ **适用读者**　在 RK1 上使用 MB_DDF 的应用开发人员和测试人员。
+ 
+-**所属部门（项目分工）**　应用开发人员使用本库；MB_DDF 维护人员负责源码与构建；系统集成与验收组在板上运行测试。
+-
+-**主要内容**　包内容与适用系统、在板上运行测试、测试项与结果的读法、安装、编译应用、共享内存与配置、消息校验和、从源码构建、已知限制。
++**主要内容**　包内容与适用系统、在板上运行测试、测试项与结果的读法、安装、编译应用、共享内存与配置、消息校验和、日志、从源码构建、已知限制。
+ 
+ ## 1. 包内容与适用系统
+ 
+ | 路径 | 内容 |
+ |---|---|
+-| `lib/libMB_DDF.so.1.1.0` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
++| `lib/libMB_DDF.so.1.2.0` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
+ | `include/MB_DDF/` | 头文件，应用按 C++17 或更新标准包含 |
+ | `lib/cmake/MB_DDF/`、`lib/pkgconfig/MB_DDF.pc` | CMake 包配置（导入目标 `MB_DDF::MB_DDF`）与 pkg-config 描述 |
+ | `etc/dds.ini.example` | 运行配置示例 |
+@@ -20,7 +18,7 @@
+ | `examples/` | 最小示例 `hello_mbddf.cpp` 及其 CMake 工程 |
+ | `install.sh`、`uninstall.sh` | 在板上安装或卸载库 |
+ 
+-适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261207-1327`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
++适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261222-0355`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
+ 
+ ## 2. 在板上运行测试
+ 
+@@ -28,11 +26,12 @@
+ 
+ ```bash
+ # 电脑上
+-scp mb_ddf-1.1.0-rk1-aarch64.tar.gz root@192.168.137.100:/data/
+-# 板上（轻量镜像没有 tar，用 Python 3 解开）
++scp mb_ddf-1.2.0-rk1-aarch64.tar.gz root@192.168.137.100:/data/
++# 板上（20261222-0355 及以后的镜像带 tar；更早的镜像没有 tar，改用注释里的 Python 3 命令）
+ cd /data
+-python3 -m tarfile -e mb_ddf-1.1.0-rk1-aarch64.tar.gz .
+-cd mb_ddf-1.1.0-rk1-aarch64
++tar -xzf mb_ddf-1.2.0-rk1-aarch64.tar.gz
++# python3 -m tarfile -e mb_ddf-1.2.0-rk1-aarch64.tar.gz .
++cd mb_ddf-1.2.0-rk1-aarch64
+ ./tests/run_tests.sh
+ ```
+ 
+@@ -53,7 +52,7 @@
+ 
+ ## 3. 测试项与结果的读法
+ 
+-**功能测试**（`mbddf_selftest`，20 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
++**功能测试**（`mbddf_selftest`，24 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
+ 
+ | 序号 | 检查内容 |
+ |---|---|
+@@ -63,7 +62,7 @@
+ | 04 | 读取最新消息 |
+ | 05 | 读缓冲区小于消息时按缓冲区大小截断 |
+ | 06 | 发布者与读取者的校验和开关四种组合都能送达 |
+-| 07 | 阻塞读：无数据时按时超时，有数据时及时唤醒 |
++| 07 | 阻塞读：无数据时按时超时，有数据时及时唤醒；被另一个线程取消订阅后，随下一条消息结束 |
+ | 08 | 零拷贝发布：`begin_message`/`commit`、`cancel`、`publish_fill` |
+ | 09 | 回调订阅者按顺序收到全部 500 条消息 |
+ | 10 | 观察者与 `publish_and_get_sequence` 的序列号一致且递增 |
+@@ -72,18 +71,22 @@
+ | 13 | 另一进程发布的 800 条消息按顺序、内容正确地送达 |
+ | 14 | 一个发布者对 3 个订阅进程，各自收到全部 800 条 |
+ | 15 | 持有注册锁的进程异常退出后，其他进程仍能注册新 Topic（robust 锁恢复） |
+-| 16 | 发布中的进程被 `kill -9` 后，同一 Topic 仍能发布和读取 |
++| 16 | 发布中的进程被 `kill -9` 后，同一 Topic 仍能发布和读取；消息已写入、正要唤醒等待者时被结束，下一条消息仍能唤醒它们（用 ptrace 停在这一刻，不能用 ptrace 时略过） |
+ | 17 | `shutdown()` 后旧实体失效，重新初始化后恢复工作 |
+ | 18 | `SystemTimer` 10 ms 周期在 500 ms 内触发约 50 次 |
+ | 19 | CRC32 指令与查表结果逐位相同：标准校验值 `CBF43926`，长度 0–1100 及 4 KiB–64 KiB 在 8 种地址对齐下逐一比对 |
+ | 20 | 两种实现互相校验：同一进程中一种实现写、另一种读；另一进程用查表（`MB_DDF_CRC32=table`）发布 300 条，本进程用指令校验 |
++| 21 | 终端堵住不动时写日志：实时线程写日志、实时线程在 `publish()` 中触发库的告警，都立即返回；普通线程持有 Topic 写锁时写日志，不会让其他发布者跟着等终端。前两项需要 root，否则只检查最后一项 |
++| 22 | 日志队列：600 行放进 512 行的队列，多出的被丢弃，丢弃数写进日志；保留的行按顺序输出；写日志不分配堆内存；超长的行截断时不切开汉字 |
++| 23 | 日志回调把每一行日志再发布到一个 Topic，级别为 DEBUG（库在 `publish()` 中也写日志）：回调次数有限，不会自己引发下一次 |
++| 24 | 正在等待消息的 3 个订阅进程被 `kill -9` 后，同一 Topic 仍能逐条发布 200 条，并唤醒正在等待的订阅者 |
+ 
+-第 15、16 项有意让进程在持锁时退出。库接手这把锁时可能打印 `WARN ... recovering robust mutex after owner death`，这正是被检查的恢复动作，属正常。
++第 15、16 项有意让进程在持锁时退出，第 24 项有意结束正在等待的进程。库恢复时可能打印 `WARN ... recovering robust mutex after owner death` 或 `WARN ... reclaiming exited owner`，这正是被检查的恢复动作，属正常。
+ 
+ **性能测试**（`mbddf_perf`，数值单位为微秒或每秒条数）：
+ 
+ - `[crc32]`：单线程计算校验和的速度，CRC32 指令与原来的查表实现对比（64 B–64 KiB）。
+-- `[latency]`：两个进程分别固定在两个核上，往返传递 ping/pong，统计往返时间的最小值、P50、P90、P99、P99.9 与最大值，单程约为往返的一半。`blocking` 用阻塞读（等待进程间条件变量，root 时为 SCHED_FIFO），反映实际应用的唤醒延迟；`polling` 用忙轮询（SCHED_OTHER），反映共享内存本身的开销。`deep` 列是测量期间这两个核进入深度睡眠的次数（cpuidle 统计中退出延迟不小于 10 µs 的状态）。
++- `[latency]`：两个进程分别固定在两个核上，往返传递 ping/pong，统计往返时间的最小值、P50、P90、P99、P99.9 与最大值，单程约为往返的一半。`blocking` 用阻塞读（在共享内存的 futex 上等待，root 时为 SCHED_FIFO），反映实际应用的唤醒延迟；`polling` 用忙轮询（SCHED_OTHER），反映共享内存本身的开销。`deep` 列是测量期间这两个核进入深度睡眠的次数（cpuidle 统计中退出延迟不小于 10 µs 的状态）。
+ - `[throughput]`：一个进程尽快发布 64 B–64 KiB 的消息，另一进程阻塞读取，给出每秒发布条数、MB/s、读取比例和丢失数。MB_DDF 的发布者从不等待读取者，读取者落后超过一圈环形缓冲区时丢失最旧的消息，这是设计行为。
+ - `[fanout]`：发布者以 1 kHz 发布 256 字节消息，3 个订阅进程各自统计从发布前到读出的单程延迟和丢失数，并给出测量期间所用各核进入深度睡眠的次数。这一项接近实时控制应用的用法，任何丢失都判为失败。
+ - `[deep sleep]`：root 运行时，在 `/dev/cpu_dma_latency` 保持为 0 期间（空闲的核只用 WFI）把阻塞往返和 fan-out 再测一遍，最后列表对比两轮的 P50、P99、最大值和深度睡眠次数。第二轮明显更快，说明唤醒时退出深度睡眠增加了延迟；文件关闭后限制自动解除，系统设置不受影响。
+@@ -93,7 +96,7 @@
+ ## 4. 安装到板上
+ 
+ ```bash
+-cd /data/mb_ddf-1.1.0-rk1-aarch64
++cd /data/mb_ddf-1.2.0-rk1-aarch64
+ ./install.sh        # 库装到 /usr/local/lib64，写入 /etc/ld.so.conf.d/mb_ddf.conf 并执行 ldconfig
+ ./uninstall.sh      # 卸载
+ ```
+@@ -106,7 +109,7 @@
+ 
+ ```bash
+ source ~/rk1-sdk-20261128-0245-linux-x86_64/environment-setup.sh
+-B=~/mb_ddf-1.1.0-rk1-aarch64          # 解开的本包
++B=~/mb_ddf-1.2.0-rk1-aarch64          # 解开的本包
+ "$CXX" -std=c++17 -O2 app.cpp -I$B/include -L$B/lib -lMB_DDF -pthread -o app
+ ```
+ 
+@@ -123,42 +126,67 @@
+ ## 6. 共享内存与配置
+ 
+ - 所有使用 MB_DDF 的进程共用一段共享内存 `/dev/shm/MB_DDF_V2_SHM`（编译时的默认名），段大小必须一致。段在最后一个进程退出后仍然保留，直到被删除或重启。
+-- 新增环境变量 `MB_DDF_SHM_NAME=/名字`：进程改用另一段共享内存，信号量和初始化锁文件随之改名。测试用它与应用隔离；也可用来运行互不相干的几组进程。名字须以 `/` 开头、不含其他 `/`，不合法时忽略并沿用默认值。
+-- 布局版本为 `0x5003`，与 11 月 30 日修复包及 Linux 专用版本相同，可共用同一段。来自更早原始代码（`0x5002`）的进程不能共用，需先停掉所有进程，再删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
++- 环境变量 `MB_DDF_SHM_NAME=/名字`：进程改用另一段共享内存，信号量和初始化锁文件随之改名。测试用它与应用隔离；也可用来运行互不相干的几组进程。名字须以 `/` 开头、不含其他 `/`，不合法时忽略并沿用默认值。
++- 布局版本为 `0x5004`。1.0.0、1.1.0（`0x5003`）和更早的程序不能与 1.2.0 共用同一段：后启动的一方初始化失败，日志写明 `DDS version mismatch`。同一块板上互相通信的程序要一起换到 1.2.0；换之前停掉它们，再重启板子，或删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
++- 一个进程在发布、读取或等待消息时被强行结束（`kill -9`、崩溃、停止调试）后，其他进程可以继续使用这一段：它持有的写锁和注册锁由下一个使用者接手，它留下的订阅槽在以后创建订阅者时回收。
+ - Topic 名的格式为 `域://地址`（例如 `sensor://imu`），两部分都不能为空，总长不超过 63 字节，否则创建发布者或订阅者时返回空指针。
+ - 容量：每段最多 128 个 Topic，每个 Topic 最多 64 个订阅者，单条消息不能超过该 Topic 的环形缓冲区。
+ - 新建的读取者会先收到该 Topic 仍保留的历史消息；只要新消息时使用 `create_reader_after_current_sequence()`。
+ 
+ ## 7. 消息校验和
+ 
+-校验和是标准反向 CRC-32（IEEE 802.3，多项式 `0xEDB88320`）。1.1.0 起默认用 ARMv8 的 CRC32 指令计算（RK3588 的 A55、A76 均支持；只有这一个函数按 `+crc` 编译，库的其余部分仍是通用 ARMv8-A 代码，CPU 不支持时自动退回查表）。原来的逐字节查表实现保留为可选方式：
++校验和是标准反向 CRC-32（IEEE 802.3，多项式 `0xEDB88320`）。1.1.0 起默认用 ARMv8 的 CRC32 指令计算（RK3588 的 A55、A76 均支持；只有这一个函数按 `+crc` 编译，库的其余部分仍是通用 ARMv8-A 代码，CPU 不支持时自动退回查表）。原来的逐字节查表实现是可选方式：
+ 
+ - 环境变量 `MB_DDF_CRC32=table`：进程第一次计算校验和时读取，整个进程使用查表；`MB_DDF_CRC32=hardware` 或不设置时用指令。
+ - 程序中调用 `MB_DDF::DDS::set_crc32_implementation(MB_DDF::DDS::Crc32Implementation::Table)`（头文件 `MB_DDF/DDS/Crc32.h`）；`crc32_implementation()` 返回当前方式。
+ 
+-两种实现的结果逐位相同，消息格式与共享内存布局都不变：1.0.0、1.1.0 的进程以及用查表方式运行的进程可以共用同一段共享内存，互相校验对方的消息。
++两种实现的结果逐位相同，用指令和用查表的进程可以共用同一段共享内存，互相校验对方的消息。
++
++## 8. 日志
++
++`MB_DDF/Debug/Logger.h` 的 `LOG_TRACE`、`LOG_DEBUG`、`LOG_INFO`、`LOG_WARN`、`LOG_ERROR`、`LOG_FATAL` 供库和应用共用，按流的方式使用，默认级别 INFO。**实时线程也可以直接用它们**。日志由谁写出，取决于调用时的线程：
+ 
+-## 8. 从源码构建
++| 写日志的线程 | 怎样写出 |
++|---|---|
++| 普通线程 | 由它自己写到终端、文件并调用回调，返回时已经写完；行长不限 |
++| 实时线程（SCHED_FIFO、SCHED_RR、SCHED_DEADLINE） | 只放进进程内的无锁队列就返回，由普通优先级的输出线程 `mbddf-log` 写出。放进队列不加锁、不分配内存、不读写文件 |
++| 正持有跨进程锁的普通线程（例如 `begin_message()` 之后、提交之前） | 也先放进队列，释放锁之后由它自己立即写出，其他进程的发布者不会陪它等终端 |
++
++库自己的日志（例如 `publish()`、`poll()` 中的告警）遵守同样的规则。使用时注意：
++
++- **队列**：每个进程一个，512 行。满时丢弃新的行并计数，日志中出现 `N log lines dropped, the log queue was full`。每行正文最多 240 字节，超出的截断并以 `...` 结尾。日志宏不限制频率：每个周期都可能出现的情况，请在状态改变时才写一行。
++- **时间与次序**：时间戳是写日志的时刻，不是输出的时刻。同一线程的日志保持先后次序；实时线程的行可能排在稍后发生的普通线程的行之后。
++- **输出线程**：`DDSCore::initialize()` 启动它，CPU 亲和性与调用 `initialize()` 的线程相同，因此请先设好主线程的亲和性，不要在绑定到实时核的线程里初始化。不使用 `DDSCore` 的程序在创建实时线程之前调用一次 `Logger::instance().start_output_thread()`。
++- **退出**：从 `main` 返回或调用 `exit()` 时，队列中的日志自动写出。这时终端堵着（例如按了 Ctrl+S），进程要等终端恢复才会结束，1.1.0 也是这样；必须按时结束的程序，要由看门狗线程调用 `_exit()`，在那之前不要用 `LOG_*` 或 `printf`。被信号杀死或调用 `_exit()` 时，实时线程最后写的几行可能丢失；需要时在普通线程中先调用 `Logger::instance().flush()`：它等待此前的日志写出；输出线程卡在终端或文件上时，约 1 秒后放弃。
++- **回调**：`add_callback()` 注册的函数在写出日志的普通线程或输出线程中运行，不会在实时线程中运行。回调里再写日志，或者在回调里发布消息而库因此写日志时，要用标志防止递归；其中走队列的日志只写到终端和文件，不再调用回调。
++- **不要在实时线程中使用**：`LoggerExtensions.h` 的标题、进度条等宏（拼接文字时要分配内存），`set_file_output()`、`add_callback()`、`clear_callbacks()`（要等日志的锁）和 `flush()`。
++- **按 1.1.0 头文件编译的程序**可以直接使用 1.2.0 的库：库内部的日志立即按上表处理，程序自己写的日志在重新编译之后才按上表处理。按 1.2.0 头文件编译的程序需要 1.2.0 的库。
++
++## 9. 从源码构建
+ 
+-源码包 `MB_DDF-1.1.0-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
++源码包 `MB_DDF-1.2.0-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
+ 
+ ```bash
+ ./build-rk1.sh ~/rk1-sdk-20261128-0245-linux-x86_64 out
+ ```
+ 
+-脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.1.0-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.1.0.debug`，用于分析崩溃转储。
++脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.2.0-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.0.debug`，用于分析崩溃转储。
+ 
+ 库按 C++20 编译（源码用到少量 C++20 接口），选项 `-O2 -g -fPIC`，链接时用 `-Wl,-z,defs` 确保没有未解析的符号，并启用完整 RELRO。符号保持默认可见性：`Logger::instance()` 等头文件中的单例必须在库与应用之间共用一份。默认共享内存名可用 `-DMBDDF_SHM_NAME=/名字` 修改。
+ 
+-## 9. 已知限制
+-
+-以下沿用 11 月 30 日版本，本次未改动：
++## 10. 已知限制
+ 
+ - 进程共享互斥锁没有优先级继承。
+ - `Subscriber::bind_to_cpu()` 未指定优先级时使用 SCHED_FIFO 99。
+ - `ChronoHelper` 存在数据竞争（11 月审查的第 7 项）。
++- 一个线程正在 `read_blocking()` 中等待时，不要由另一个线程取消同一个订阅（`unsubscribe()` 或销毁它），两者存在数据竞争；先让读取的线程退出。
++- 多线程的程序调用 `fork()` 后，不要在子进程里使用 MB_DDF（包括 `LOG_*`），应立即执行 `exec`：其他线程当时持有的进程内锁（包括 C 库的）在子进程里不会再放开，子进程可能永远等待。
+ 
+ ## 变更记录
+ 
++- 2026-12-22　1.2.0：
++  - 日志：实时线程和正持有跨进程锁的线程写日志时只放进无锁队列，由输出线程 `mbddf-log` 写出，不再等终端、文件或其他线程的锁；新增 `Logger::start_output_thread()`、`Logger::flush()`。
++  - 等待消息：阻塞读和回调订阅者改为在共享内存的 futex 上等待。进程在等待时被强行结束后，同一 Topic 的 `publish()` 不再卡住。共享内存布局版本改为 `0x5004`，不能与 1.1.0 及更早的程序共用同一段。
++  - 测试新增第 21–24 项，扩充第 7、16 项。
+ - 2026-12-07　1.1.0：消息校验和默认改用 ARMv8 CRC32 指令，原查表实现保留为可选方式（`MB_DDF_CRC32=table` 或 `set_crc32_implementation()`）；新增 `Crc32.h`。测试新增第 19、20 项与 `[crc32]` 速度对比；性能测试给出各项测量期间的深度睡眠次数，并在 root 运行时阻止深度睡眠重测、列表对比。
+ - 2026-12-07　1.0.0：首个共享库版本。基于 11 月 30 日的 Linux 专用源码，新增环境变量 `MB_DDF_SHM_NAME`、CMake 构建与包配置、板端测试套件、安装脚本和示例。
+diff -ruN a/packaging/README.md b/packaging/README.md
+--- a/packaging/README.md	2026-12-07 00:00:00.000000000 +1300
++++ b/packaging/README.md	2026-12-22 00:00:00.000000000 +1300
+@@ -1,18 +1,16 @@
+-# MB_DDF 共享库 1.1.0（RK1）
++# MB_DDF 共享库 1.2.0（RK1）
+ 
+ **文档目的**　说明怎样在 RK1 上运行随包测试、检查 MB_DDF 的功能与性能，怎样把库装到板上，以及怎样在电脑上编译链接它的应用。
+ 
+ **适用读者**　在 RK1 上使用 MB_DDF 的应用开发人员和测试人员。
+ 
+-**所属部门（项目分工）**　应用开发人员使用本库；MB_DDF 维护人员负责源码与构建；系统集成与验收组在板上运行测试。
+-
+-**主要内容**　包内容与适用系统、在板上运行测试、测试项与结果的读法、安装、编译应用、共享内存与配置、消息校验和、从源码构建、已知限制。
++**主要内容**　包内容与适用系统、在板上运行测试、测试项与结果的读法、安装、编译应用、共享内存与配置、消息校验和、日志、从源码构建、已知限制。
+ 
+ ## 1. 包内容与适用系统
+ 
+ | 路径 | 内容 |
+ |---|---|
+-| `lib/libMB_DDF.so.1.1.0` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
++| `lib/libMB_DDF.so.1.2.0` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
+ | `include/MB_DDF/` | 头文件，应用按 C++17 或更新标准包含 |
+ | `lib/cmake/MB_DDF/`、`lib/pkgconfig/MB_DDF.pc` | CMake 包配置（导入目标 `MB_DDF::MB_DDF`）与 pkg-config 描述 |
+ | `etc/dds.ini.example` | 运行配置示例 |
+@@ -20,7 +18,7 @@
+ | `examples/` | 最小示例 `hello_mbddf.cpp` 及其 CMake 工程 |
+ | `install.sh`、`uninstall.sh` | 在板上安装或卸载库 |
+ 
+-适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261207-1327`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
++适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261222-0355`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
+ 
+ ## 2. 在板上运行测试
+ 
+@@ -28,11 +26,12 @@
+ 
+ ```bash
+ # 电脑上
+-scp mb_ddf-1.1.0-rk1-aarch64.tar.gz root@192.168.137.100:/data/
+-# 板上（轻量镜像没有 tar，用 Python 3 解开）
++scp mb_ddf-1.2.0-rk1-aarch64.tar.gz root@192.168.137.100:/data/
++# 板上（20261222-0355 及以后的镜像带 tar；更早的镜像没有 tar，改用注释里的 Python 3 命令）
+ cd /data
+-python3 -m tarfile -e mb_ddf-1.1.0-rk1-aarch64.tar.gz .
+-cd mb_ddf-1.1.0-rk1-aarch64
++tar -xzf mb_ddf-1.2.0-rk1-aarch64.tar.gz
++# python3 -m tarfile -e mb_ddf-1.2.0-rk1-aarch64.tar.gz .
++cd mb_ddf-1.2.0-rk1-aarch64
+ ./tests/run_tests.sh
+ ```
+ 
+@@ -53,7 +52,7 @@
+ 
+ ## 3. 测试项与结果的读法
+ 
+-**功能测试**（`mbddf_selftest`，20 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
++**功能测试**（`mbddf_selftest`，24 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
+ 
+ | 序号 | 检查内容 |
+ |---|---|
+@@ -63,7 +62,7 @@
+ | 04 | 读取最新消息 |
+ | 05 | 读缓冲区小于消息时按缓冲区大小截断 |
+ | 06 | 发布者与读取者的校验和开关四种组合都能送达 |
+-| 07 | 阻塞读：无数据时按时超时，有数据时及时唤醒 |
++| 07 | 阻塞读：无数据时按时超时，有数据时及时唤醒；被另一个线程取消订阅后，随下一条消息结束 |
+ | 08 | 零拷贝发布：`begin_message`/`commit`、`cancel`、`publish_fill` |
+ | 09 | 回调订阅者按顺序收到全部 500 条消息 |
+ | 10 | 观察者与 `publish_and_get_sequence` 的序列号一致且递增 |
+@@ -72,18 +71,22 @@
+ | 13 | 另一进程发布的 800 条消息按顺序、内容正确地送达 |
+ | 14 | 一个发布者对 3 个订阅进程，各自收到全部 800 条 |
+ | 15 | 持有注册锁的进程异常退出后，其他进程仍能注册新 Topic（robust 锁恢复） |
+-| 16 | 发布中的进程被 `kill -9` 后，同一 Topic 仍能发布和读取 |
++| 16 | 发布中的进程被 `kill -9` 后，同一 Topic 仍能发布和读取；消息已写入、正要唤醒等待者时被结束，下一条消息仍能唤醒它们（用 ptrace 停在这一刻，不能用 ptrace 时略过） |
+ | 17 | `shutdown()` 后旧实体失效，重新初始化后恢复工作 |
+ | 18 | `SystemTimer` 10 ms 周期在 500 ms 内触发约 50 次 |
+ | 19 | CRC32 指令与查表结果逐位相同：标准校验值 `CBF43926`，长度 0–1100 及 4 KiB–64 KiB 在 8 种地址对齐下逐一比对 |
+ | 20 | 两种实现互相校验：同一进程中一种实现写、另一种读；另一进程用查表（`MB_DDF_CRC32=table`）发布 300 条，本进程用指令校验 |
++| 21 | 终端堵住不动时写日志：实时线程写日志、实时线程在 `publish()` 中触发库的告警，都立即返回；普通线程持有 Topic 写锁时写日志，不会让其他发布者跟着等终端。前两项需要 root，否则只检查最后一项 |
++| 22 | 日志队列：600 行放进 512 行的队列，多出的被丢弃，丢弃数写进日志；保留的行按顺序输出；写日志不分配堆内存；超长的行截断时不切开汉字 |
++| 23 | 日志回调把每一行日志再发布到一个 Topic，级别为 DEBUG（库在 `publish()` 中也写日志）：回调次数有限，不会自己引发下一次 |
++| 24 | 正在等待消息的 3 个订阅进程被 `kill -9` 后，同一 Topic 仍能逐条发布 200 条，并唤醒正在等待的订阅者 |
+ 
+-第 15、16 项有意让进程在持锁时退出。库接手这把锁时可能打印 `WARN ... recovering robust mutex after owner death`，这正是被检查的恢复动作，属正常。
++第 15、16 项有意让进程在持锁时退出，第 24 项有意结束正在等待的进程。库恢复时可能打印 `WARN ... recovering robust mutex after owner death` 或 `WARN ... reclaiming exited owner`，这正是被检查的恢复动作，属正常。
+ 
+ **性能测试**（`mbddf_perf`，数值单位为微秒或每秒条数）：
+ 
+ - `[crc32]`：单线程计算校验和的速度，CRC32 指令与原来的查表实现对比（64 B–64 KiB）。
+-- `[latency]`：两个进程分别固定在两个核上，往返传递 ping/pong，统计往返时间的最小值、P50、P90、P99、P99.9 与最大值，单程约为往返的一半。`blocking` 用阻塞读（等待进程间条件变量，root 时为 SCHED_FIFO），反映实际应用的唤醒延迟；`polling` 用忙轮询（SCHED_OTHER），反映共享内存本身的开销。`deep` 列是测量期间这两个核进入深度睡眠的次数（cpuidle 统计中退出延迟不小于 10 µs 的状态）。
++- `[latency]`：两个进程分别固定在两个核上，往返传递 ping/pong，统计往返时间的最小值、P50、P90、P99、P99.9 与最大值，单程约为往返的一半。`blocking` 用阻塞读（在共享内存的 futex 上等待，root 时为 SCHED_FIFO），反映实际应用的唤醒延迟；`polling` 用忙轮询（SCHED_OTHER），反映共享内存本身的开销。`deep` 列是测量期间这两个核进入深度睡眠的次数（cpuidle 统计中退出延迟不小于 10 µs 的状态）。
+ - `[throughput]`：一个进程尽快发布 64 B–64 KiB 的消息，另一进程阻塞读取，给出每秒发布条数、MB/s、读取比例和丢失数。MB_DDF 的发布者从不等待读取者，读取者落后超过一圈环形缓冲区时丢失最旧的消息，这是设计行为。
+ - `[fanout]`：发布者以 1 kHz 发布 256 字节消息，3 个订阅进程各自统计从发布前到读出的单程延迟和丢失数，并给出测量期间所用各核进入深度睡眠的次数。这一项接近实时控制应用的用法，任何丢失都判为失败。
+ - `[deep sleep]`：root 运行时，在 `/dev/cpu_dma_latency` 保持为 0 期间（空闲的核只用 WFI）把阻塞往返和 fan-out 再测一遍，最后列表对比两轮的 P50、P99、最大值和深度睡眠次数。第二轮明显更快，说明唤醒时退出深度睡眠增加了延迟；文件关闭后限制自动解除，系统设置不受影响。
+@@ -93,7 +96,7 @@
+ ## 4. 安装到板上
+ 
+ ```bash
+-cd /data/mb_ddf-1.1.0-rk1-aarch64
++cd /data/mb_ddf-1.2.0-rk1-aarch64
+ ./install.sh        # 库装到 /usr/local/lib64，写入 /etc/ld.so.conf.d/mb_ddf.conf 并执行 ldconfig
+ ./uninstall.sh      # 卸载
+ ```
+@@ -106,7 +109,7 @@
+ 
+ ```bash
+ source ~/rk1-sdk-20261128-0245-linux-x86_64/environment-setup.sh
+-B=~/mb_ddf-1.1.0-rk1-aarch64          # 解开的本包
++B=~/mb_ddf-1.2.0-rk1-aarch64          # 解开的本包
+ "$CXX" -std=c++17 -O2 app.cpp -I$B/include -L$B/lib -lMB_DDF -pthread -o app
+ ```
+ 
+@@ -123,42 +126,67 @@
+ ## 6. 共享内存与配置
+ 
+ - 所有使用 MB_DDF 的进程共用一段共享内存 `/dev/shm/MB_DDF_V2_SHM`（编译时的默认名），段大小必须一致。段在最后一个进程退出后仍然保留，直到被删除或重启。
+-- 新增环境变量 `MB_DDF_SHM_NAME=/名字`：进程改用另一段共享内存，信号量和初始化锁文件随之改名。测试用它与应用隔离；也可用来运行互不相干的几组进程。名字须以 `/` 开头、不含其他 `/`，不合法时忽略并沿用默认值。
+-- 布局版本为 `0x5003`，与 11 月 30 日修复包及 Linux 专用版本相同，可共用同一段。来自更早原始代码（`0x5002`）的进程不能共用，需先停掉所有进程，再删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
++- 环境变量 `MB_DDF_SHM_NAME=/名字`：进程改用另一段共享内存，信号量和初始化锁文件随之改名。测试用它与应用隔离；也可用来运行互不相干的几组进程。名字须以 `/` 开头、不含其他 `/`，不合法时忽略并沿用默认值。
++- 布局版本为 `0x5004`。1.0.0、1.1.0（`0x5003`）和更早的程序不能与 1.2.0 共用同一段：后启动的一方初始化失败，日志写明 `DDS version mismatch`。同一块板上互相通信的程序要一起换到 1.2.0；换之前停掉它们，再重启板子，或删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
++- 一个进程在发布、读取或等待消息时被强行结束（`kill -9`、崩溃、停止调试）后，其他进程可以继续使用这一段：它持有的写锁和注册锁由下一个使用者接手，它留下的订阅槽在以后创建订阅者时回收。
+ - Topic 名的格式为 `域://地址`（例如 `sensor://imu`），两部分都不能为空，总长不超过 63 字节，否则创建发布者或订阅者时返回空指针。
+ - 容量：每段最多 128 个 Topic，每个 Topic 最多 64 个订阅者，单条消息不能超过该 Topic 的环形缓冲区。
+ - 新建的读取者会先收到该 Topic 仍保留的历史消息；只要新消息时使用 `create_reader_after_current_sequence()`。
+ 
+ ## 7. 消息校验和
+ 
+-校验和是标准反向 CRC-32（IEEE 802.3，多项式 `0xEDB88320`）。1.1.0 起默认用 ARMv8 的 CRC32 指令计算（RK3588 的 A55、A76 均支持；只有这一个函数按 `+crc` 编译，库的其余部分仍是通用 ARMv8-A 代码，CPU 不支持时自动退回查表）。原来的逐字节查表实现保留为可选方式：
++校验和是标准反向 CRC-32（IEEE 802.3，多项式 `0xEDB88320`）。1.1.0 起默认用 ARMv8 的 CRC32 指令计算（RK3588 的 A55、A76 均支持；只有这一个函数按 `+crc` 编译，库的其余部分仍是通用 ARMv8-A 代码，CPU 不支持时自动退回查表）。原来的逐字节查表实现是可选方式：
+ 
+ - 环境变量 `MB_DDF_CRC32=table`：进程第一次计算校验和时读取，整个进程使用查表；`MB_DDF_CRC32=hardware` 或不设置时用指令。
+ - 程序中调用 `MB_DDF::DDS::set_crc32_implementation(MB_DDF::DDS::Crc32Implementation::Table)`（头文件 `MB_DDF/DDS/Crc32.h`）；`crc32_implementation()` 返回当前方式。
+ 
+-两种实现的结果逐位相同，消息格式与共享内存布局都不变：1.0.0、1.1.0 的进程以及用查表方式运行的进程可以共用同一段共享内存，互相校验对方的消息。
++两种实现的结果逐位相同，用指令和用查表的进程可以共用同一段共享内存，互相校验对方的消息。
++
++## 8. 日志
++
++`MB_DDF/Debug/Logger.h` 的 `LOG_TRACE`、`LOG_DEBUG`、`LOG_INFO`、`LOG_WARN`、`LOG_ERROR`、`LOG_FATAL` 供库和应用共用，按流的方式使用，默认级别 INFO。**实时线程也可以直接用它们**。日志由谁写出，取决于调用时的线程：
+ 
+-## 8. 从源码构建
++| 写日志的线程 | 怎样写出 |
++|---|---|
++| 普通线程 | 由它自己写到终端、文件并调用回调，返回时已经写完；行长不限 |
++| 实时线程（SCHED_FIFO、SCHED_RR、SCHED_DEADLINE） | 只放进进程内的无锁队列就返回，由普通优先级的输出线程 `mbddf-log` 写出。放进队列不加锁、不分配内存、不读写文件 |
++| 正持有跨进程锁的普通线程（例如 `begin_message()` 之后、提交之前） | 也先放进队列，释放锁之后由它自己立即写出，其他进程的发布者不会陪它等终端 |
++
++库自己的日志（例如 `publish()`、`poll()` 中的告警）遵守同样的规则。使用时注意：
++
++- **队列**：每个进程一个，512 行。满时丢弃新的行并计数，日志中出现 `N log lines dropped, the log queue was full`。每行正文最多 240 字节，超出的截断并以 `...` 结尾。日志宏不限制频率：每个周期都可能出现的情况，请在状态改变时才写一行。
++- **时间与次序**：时间戳是写日志的时刻，不是输出的时刻。同一线程的日志保持先后次序；实时线程的行可能排在稍后发生的普通线程的行之后。
++- **输出线程**：`DDSCore::initialize()` 启动它，CPU 亲和性与调用 `initialize()` 的线程相同，因此请先设好主线程的亲和性，不要在绑定到实时核的线程里初始化。不使用 `DDSCore` 的程序在创建实时线程之前调用一次 `Logger::instance().start_output_thread()`。
++- **退出**：从 `main` 返回或调用 `exit()` 时，队列中的日志自动写出。这时终端堵着（例如按了 Ctrl+S），进程要等终端恢复才会结束，1.1.0 也是这样；必须按时结束的程序，要由看门狗线程调用 `_exit()`，在那之前不要用 `LOG_*` 或 `printf`。被信号杀死或调用 `_exit()` 时，实时线程最后写的几行可能丢失；需要时在普通线程中先调用 `Logger::instance().flush()`：它等待此前的日志写出；输出线程卡在终端或文件上时，约 1 秒后放弃。
++- **回调**：`add_callback()` 注册的函数在写出日志的普通线程或输出线程中运行，不会在实时线程中运行。回调里再写日志，或者在回调里发布消息而库因此写日志时，要用标志防止递归；其中走队列的日志只写到终端和文件，不再调用回调。
++- **不要在实时线程中使用**：`LoggerExtensions.h` 的标题、进度条等宏（拼接文字时要分配内存），`set_file_output()`、`add_callback()`、`clear_callbacks()`（要等日志的锁）和 `flush()`。
++- **按 1.1.0 头文件编译的程序**可以直接使用 1.2.0 的库：库内部的日志立即按上表处理，程序自己写的日志在重新编译之后才按上表处理。按 1.2.0 头文件编译的程序需要 1.2.0 的库。
++
++## 9. 从源码构建
+ 
+-源码包 `MB_DDF-1.1.0-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
++源码包 `MB_DDF-1.2.0-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
+ 
+ ```bash
+ ./build-rk1.sh ~/rk1-sdk-20261128-0245-linux-x86_64 out
+ ```
+ 
+-脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.1.0-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.1.0.debug`，用于分析崩溃转储。
++脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.2.0-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.0.debug`，用于分析崩溃转储。
+ 
+ 库按 C++20 编译（源码用到少量 C++20 接口），选项 `-O2 -g -fPIC`，链接时用 `-Wl,-z,defs` 确保没有未解析的符号，并启用完整 RELRO。符号保持默认可见性：`Logger::instance()` 等头文件中的单例必须在库与应用之间共用一份。默认共享内存名可用 `-DMBDDF_SHM_NAME=/名字` 修改。
+ 
+-## 9. 已知限制
+-
+-以下沿用 11 月 30 日版本，本次未改动：
++## 10. 已知限制
+ 
+ - 进程共享互斥锁没有优先级继承。
+ - `Subscriber::bind_to_cpu()` 未指定优先级时使用 SCHED_FIFO 99。
+ - `ChronoHelper` 存在数据竞争（11 月审查的第 7 项）。
++- 一个线程正在 `read_blocking()` 中等待时，不要由另一个线程取消同一个订阅（`unsubscribe()` 或销毁它），两者存在数据竞争；先让读取的线程退出。
++- 多线程的程序调用 `fork()` 后，不要在子进程里使用 MB_DDF（包括 `LOG_*`），应立即执行 `exec`：其他线程当时持有的进程内锁（包括 C 库的）在子进程里不会再放开，子进程可能永远等待。
+ 
+ ## 变更记录
+ 
++- 2026-12-22　1.2.0：
++  - 日志：实时线程和正持有跨进程锁的线程写日志时只放进无锁队列，由输出线程 `mbddf-log` 写出，不再等终端、文件或其他线程的锁；新增 `Logger::start_output_thread()`、`Logger::flush()`。
++  - 等待消息：阻塞读和回调订阅者改为在共享内存的 futex 上等待。进程在等待时被强行结束后，同一 Topic 的 `publish()` 不再卡住。共享内存布局版本改为 `0x5004`，不能与 1.1.0 及更早的程序共用同一段。
++  - 测试新增第 21–24 项，扩充第 7、16 项。
+ - 2026-12-07　1.1.0：消息校验和默认改用 ARMv8 CRC32 指令，原查表实现保留为可选方式（`MB_DDF_CRC32=table` 或 `set_crc32_implementation()`）；新增 `Crc32.h`。测试新增第 19、20 项与 `[crc32]` 速度对比；性能测试给出各项测量期间的深度睡眠次数，并在 root 运行时阻止深度睡眠重测、列表对比。
+ - 2026-12-07　1.0.0：首个共享库版本。基于 11 月 30 日的 Linux 专用源码，新增环境变量 `MB_DDF_SHM_NAME`、CMake 构建与包配置、板端测试套件、安装脚本和示例。
+diff -ruN a/tests/mbddf_selftest.cpp b/tests/mbddf_selftest.cpp
+--- a/tests/mbddf_selftest.cpp	2026-12-07 00:00:00.000000000 +1300
++++ b/tests/mbddf_selftest.cpp	2026-12-22 00:00:00.000000000 +1300
+@@ -18,17 +18,34 @@
+ #include <cstdarg>
+ #include <functional>
+ #include <mutex>
++#include <new>
+ #include <thread>
+ 
++#include <linux/futex.h>
++#include <sys/ptrace.h>
+ #include <sys/stat.h>
++#include <sys/syscall.h>
+ 
+ #ifndef MBDDF_EXPECTED_VERSION
+ #define MBDDF_EXPECTED_VERSION ""
+ #endif
+ 
+ namespace dds = MB_DDF::DDS;
++using MB_DDF::Debug::LogLevel;
++using MB_DDF::Debug::Logger;
+ using tu::now_ns;
+ 
++// Counts the calling thread's C++ heap allocations, in this program and in libMB_DDF.so.
++// Not inlined: GCC would warn about free() on memory from operator new.
++static thread_local uint64_t t_allocations = 0;
++__attribute__((noinline)) void* operator new(std::size_t size) {
++    ++t_allocations;
++    if (void* p = std::malloc(size != 0 ? size : 1)) return p;
++    throw std::bad_alloc();
++}
++__attribute__((noinline)) void operator delete(void* p) noexcept { std::free(p); }
++__attribute__((noinline)) void operator delete(void* p, std::size_t) noexcept { std::free(p); }
++
+ static std::string g_config, g_example;
+ static bool g_verbose = false;
+ static std::vector<std::string> g_notes;
+@@ -127,9 +144,47 @@
+         std::fflush(stdout);
+         for (uint32_t i = 0;; ++i) publish_seq(w, i, size_t(arg(4, 1024)));
+     }
++    if (role == "pub-traced") {  // publish one message under the parent's control, see kill_on_wake()
++        auto w = core().create_writer(argv[3]);
++        if (!w) return 4;
++        if (ptrace(PTRACE_TRACEME, 0, nullptr, nullptr) != 0) return 5;
++        raise(SIGSTOP);
++        return publish_seq(w, 1, 64) ? 0 : 6;
++    }
++    if (role == "wait") {  // wait <topic>: a callback subscriber that waits for messages until killed
++        auto r = core().create_reader_after_current_sequence(argv[3], true, [](const void*, size_t, uint64_t) {});
++        if (!r) return 4;
++        tu::sleep_ms(50);  // its worker thread is waiting by now
++        std::printf("READY\n");
++        std::fflush(stdout);
++        for (;;) tu::sleep_ms(1000);
++    }
+     return 2;
+ }
+ 
++// Kills a "pub-traced" process at the worst moment: its message is visible, and it is about to make the
++// system call that wakes the waiting subscribers. Returns false when it ended without such a call.
++static bool kill_on_wake(tu::Child& c) {
++    int status = 0;
++    bool about_to_wake = false;
++    while (waitpid(c.pid, &status, 0) == c.pid && WIFSTOPPED(status)) {
++        if (WSTOPSIG(status) == SIGSTOP) {
++            ptrace(PTRACE_SETOPTIONS, c.pid, nullptr, PTRACE_O_TRACESYSGOOD | PTRACE_O_EXITKILL);
++        } else if (WSTOPSIG(status) == (SIGTRAP | 0x80)) {
++            __ptrace_syscall_info info{};
++            ptrace(PTRACE_GET_SYSCALL_INFO, c.pid, sizeof info, &info);
++            about_to_wake = info.op == PTRACE_SYSCALL_INFO_ENTRY && info.entry.nr == SYS_futex && info.entry.args[1] == FUTEX_WAKE;
++        }
++        if (about_to_wake) {
++            kill(c.pid, SIGKILL);
++        } else {
++            ptrace(PTRACE_SYSCALL, c.pid, nullptr, nullptr);
++        }
++    }
++    close(c.out);
++    return about_to_wake;
++}
++
+ // ------------------------------------------------------------------ tests
+ static bool t_config() {
+     if (!g_example.empty()) {
+@@ -231,6 +286,22 @@
+     return true;
+ }
+ 
++// A thread that waits for one message without a timeout. It shares ownership of everything it uses: when a test
++// fails, the thread is still there after the test has returned.
++struct BlockedReader {
++    explicit BlockedReader(const char* topic) : reader(core().create_reader_after_current_sequence(topic)) {}
++    static void start(const std::shared_ptr<BlockedReader>& self) {
++        std::thread([self] {
++            self->reader->read_blocking(self->buf.data(), self->buf.size(), 0, false);
++            self->ended = true;
++        }).detach();
++        tu::sleep_ms(30);  // it is waiting by now
++    }
++    std::shared_ptr<dds::Subscriber> reader;
++    std::vector<uint8_t> buf = std::vector<uint8_t>(256);
++    std::atomic<bool> ended{false};
++};
++
+ static bool t_blocking() {
+     auto w = core().create_writer("selftest://block");
+     auto r = core().create_reader("selftest://block");
+@@ -250,6 +321,17 @@
+     late.join();
+     EXPECT(n == 48, "blocking read returned %d (expected 48 bytes)", n);
+     EXPECT(woke < 1000, "blocking read woke after %.1f ms", woke);
++
++    // A reader that waits without a timeout and is unsubscribed by another thread ends with the next message.
++    auto b = std::make_shared<BlockedReader>("selftest://block");
++    EXPECT(b->reader, "cannot create the second reader");
++    BlockedReader::start(b);
++    b->reader->unsubscribe();
++    for (uint32_t seq = 4; seq < 204 && !b->ended; ++seq) {
++        publish_seq(w, seq, 48);
++        tu::sleep_ms(5);
++    }
++    EXPECT(b->ended, "a blocked reader that another thread unsubscribed is still blocked after 200 more messages");
+     note("times out after %.0f ms; wakes %.1f ms after a publish delayed by 30 ms", waited, woke);
+     return true;
+ }
+@@ -465,6 +547,26 @@
+     const size_t got = r->poll(buf.data(), buf.size(), true);
+     EXPECT(got == 64 && tu::check_payload(buf.data(), got, info) && info.seq == 4000000000u,
+            "the reader did not get the new message (%zu bytes, seq %u)", got, info.seq);
++
++    // A publisher that dies just before it wakes the waiting reader: the next message wakes the reader.
++    auto b = std::make_shared<BlockedReader>("selftest://killed-waking");
++    EXPECT(b->reader, "cannot create the waiting reader");
++    BlockedReader::start(b);
++    auto t = tu::spawn({"--config", g_config, "--role", "pub-traced", "selftest://killed-waking"});
++    if (!kill_on_wake(t)) {
++        note("not checked: a publisher killed just before its wake-up call (no ptrace)");
++        return true;
++    }
++    auto next = core().create_writer("selftest://killed-waking");
++    EXPECT(next, "cannot create the next writer");
++    const bool slept = !b->ended;
++    {
++        QuietLog quiet;
++        EXPECT(publish_seq(next, 2, 64), "publishing after a publisher died just before its wake-up call failed");
++    }
++    for (int i = 0; i < 200 && !b->ended; ++i) tu::sleep_ms(10);
++    EXPECT(b->ended, "a publisher died just before its wake-up call; the next message does not wake the waiting reader");
++    note("publisher killed just before its wake-up call%s; the next message woke the reader", slept ? "" : " (the reader was not asleep)");
+     return true;
+ }
+ 
+@@ -585,6 +687,246 @@
+     return true;
+ }
+ 
++// Standard output and standard error become a full pipe that nobody reads until read_all(): a terminal
++// stopped with Ctrl+S, or an SSH session whose network is gone.
++class StalledConsole {
++public:
++    StalledConsole() {
++        std::fflush(stdout);
++        int fds[2];
++        if (pipe2(fds, O_CLOEXEC) != 0) return;
++        saved_out_ = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 3);
++        saved_err_ = fcntl(STDERR_FILENO, F_DUPFD_CLOEXEC, 3);
++        const std::string fill(4096, ' ');
++        fcntl(fds[1], F_SETFL, O_NONBLOCK);
++        while (write(fds[1], fill.data(), fill.size()) > 0) {
++        }
++        while (write(fds[1], fill.data(), 1) > 0) {
++        }
++        fcntl(fds[1], F_SETFL, 0);
++        dup2(fds[1], STDOUT_FILENO);
++        dup2(fds[1], STDERR_FILENO);
++        close(fds[1]);
++        read_end_ = fds[0];
++    }
++    ~StalledConsole() {
++        if (read_end_ < 0) return;
++        dup2(saved_out_, STDOUT_FILENO);
++        dup2(saved_err_, STDERR_FILENO);
++        close(saved_out_);
++        close(saved_err_);
++        close(read_end_);
++    }
++    bool ready() const { return read_end_ >= 0; }
++
++    // The console works again: everything written to it, until it has been quiet for 300 ms.
++    std::string read_all() {
++        std::string text;
++        pollfd pfd{read_end_, POLLIN, 0};
++        while (poll(&pfd, 1, 300) > 0) {
++            char buf[4096];
++            const ssize_t n = read(read_end_, buf, sizeof buf);
++            if (n <= 0) break;
++            text.append(buf, size_t(n));
++        }
++        return text;
++    }
++
++private:
++    int read_end_{-1}, saved_out_{-1}, saved_err_{-1};
++};
++
++static size_t count_of(const std::string& text, const std::string& what) {
++    size_t n = 0;
++    for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + what.size())) ++n;
++    return n;
++}
++
++static bool t_log_stalled() {
++    auto w = core().create_writer("selftest://log");
++    auto w2 = core().create_writer("selftest://log");
++    EXPECT(w && w2, "cannot create writers");
++    const std::vector<uint8_t> too_big(1u << 20);  // larger than the ring: publish() logs an error
++    std::atomic<bool> realtime{false}, own_line{false}, library_line{false}, finished{false}, locked{false}, published{false};
++    bool own_in_time = false, library_in_time = false, published_in_time = false;
++    std::string text;
++    {
++        StalledConsole console;
++        EXPECT(console.ready(), "cannot replace the console: %s", std::strerror(errno));
++        std::vector<std::thread> threads;
++        threads.emplace_back([] { LOG_WARN << "line from an ordinary thread"; });
++        tu::sleep_ms(50);  // it is waiting for the console now, with the logger's lock held
++        threads.emplace_back([&] {
++            realtime = tu::pin_thread(-1, 80);
++            if (realtime) {
++                LOG_WARN << "line from a real-time thread";
++                own_line = true;
++                w->publish(too_big.data(), too_big.size());
++                library_line = true;
++            }
++            finished = true;
++        });
++        threads.emplace_back([&] {
++            auto m = w->begin_message(16);
++            locked = true;
++            LOG_WARN << "line from a thread that holds the write lock";
++            m.cancel();
++        });
++        for (int i = 0; i < 3000 && !locked; ++i) tu::sleep_ms(1);
++        threads.emplace_back([&] {
++            const uint32_t x = 1;
++            published = w2->publish(&x, sizeof x);
++        });
++        for (int i = 0; i < 3000 && !(finished && published); ++i) tu::sleep_ms(1);
++        own_in_time = own_line;
++        library_in_time = library_line;
++        published_in_time = published;
++        text = console.read_all();
++        for (auto& t : threads) t.join();
++        text += console.read_all();
++    }
++    EXPECT(published_in_time, "a publisher was blocked by another thread that waited for the console with the topic locked");
++    EXPECT(count_of(text, "line from an ordinary thread") == 1 && count_of(text, "line from a thread that holds") == 1,
++           "the lines of ordinary threads did not come out once each");
++    if (!realtime) {
++        note("no permission for real-time priorities: only the topic lock was checked");
++        return true;
++    }
++    EXPECT(own_in_time, "a real-time thread was blocked by its log line while the console was stalled");
++    EXPECT(library_in_time, "a real-time thread was blocked in publish() by the library's log line");
++    EXPECT(count_of(text, "line from a real-time thread") == 1 && count_of(text, "message too large") == 1,
++           "the lines of the real-time thread did not come out once each");
++    note("real-time threads and holders of a topic lock went on while the console was stalled; all 4 lines came out later");
++    return true;
++}
++
++static bool t_log_queue() {
++    auto w = core().create_writer("selftest://log-queue");
++    EXPECT(w, "cannot create writer");
++    std::mutex mu;
++    std::vector<std::string> lines;
++    std::atomic<bool> gate{false};
++    auto& logger = Logger::instance();
++    logger.flush();
++    logger.set_console_enabled(false);
++    logger.add_callback([&](LogLevel, const std::string& line) {
++        while (!gate) tu::sleep_ms(1);  // the output thread is stuck here while lines pile up
++        std::lock_guard<std::mutex> lock(mu);
++        lines.push_back(line);
++    });
++    // A thread that holds a topic's write lock uses the queue whatever its priority, so this needs no root.
++    const int n = 600;  // the queue holds 512
++    uint64_t allocations = 0;
++    {
++        auto m = w->begin_message(16);
++        const uint64_t before = t_allocations;
++        for (int i = 0; i < n; ++i) LOG_WARN << "queued line " << i << ' ' << 0.5 * i << " end";
++        allocations = t_allocations - before;
++        gate = true;
++        m.cancel();
++    }
++    logger.flush();
++    std::string chinese = "x";
++    for (int i = 0; i < 200; ++i) chinese += "\xe5\xad\x97";
++    LOG_WARN << chinese;
++    {
++        auto m = w->begin_message(16);
++        LOG_WARN << chinese;
++        m.cancel();
++    }
++    logger.flush();
++    logger.clear_callbacks();
++    logger.set_console_enabled(true);
++
++    std::lock_guard<std::mutex> lock(mu);
++    int received = 0, dropped = 0, last = -1;
++    bool ordered = true;
++    std::vector<std::string> texts;
++    for (const auto& line : lines) {
++        int i = 0;
++        const size_t at = line.find("queued line "), report = line.find(" log lines dropped"), x = line.find(chinese.substr(0, 4));
++        if (at != std::string::npos && std::sscanf(line.c_str() + at, "queued line %d", &i) == 1) {
++            ordered = ordered && i > last && line.compare(line.size() - 4, 4, " end") == 0;
++            last = i;
++            ++received;
++        } else if (report != std::string::npos) {
++            dropped += std::atoi(line.c_str() + line.rfind(' ', report - 1) + 1);
++        } else if (x != std::string::npos) {
++            texts.push_back(line.substr(x));
++        }
++    }
++    EXPECT(ordered, "queued lines came out damaged or in another order");
++    EXPECT(received + dropped == n && dropped > 0, "%d lines written, %d came out and %d were reported dropped", n, received, dropped);
++    EXPECT(allocations == 0, "%llu heap allocations for %d queued lines", (unsigned long long)allocations, n);
++    EXPECT(texts.size() == 2 && texts[0] == chinese, "a long line from an ordinary thread was changed");
++    EXPECT(texts[1] == chinese.substr(0, 1 + 78 * 3) + "...", "a long queued line was cut to %zu bytes: ...%s", texts[1].size(),
++           texts[1].substr(texts[1].size() > 12 ? texts[1].size() - 12 : 0).c_str());
++    note("%d of %d lines came out in order, %d reported dropped, no heap allocation", received, n, dropped);
++    return true;
++}
++
++static bool t_log_callback() {
++    // The library logs inside publish() at DEBUG level. A callback that publishes every line, those included,
++    // must not keep itself going, neither in an ordinary thread nor in the output thread.
++    auto events = core().create_writer("selftest://log-events");
++    auto data = core().create_writer("selftest://log-data");
++    EXPECT(events && data, "cannot create writers");
++    auto& logger = Logger::instance();
++    std::atomic<int> calls{0};
++    logger.flush();
++    logger.set_console_enabled(false);
++    logger.add_callback([&](LogLevel, const std::string& line) {
++        static thread_local bool busy = false;
++        ++calls;
++        if (busy) return;
++        busy = true;
++        events->publish(line.data(), line.size());
++        busy = false;
++    });
++    LOG_SET_LEVEL_DEBUG();
++    for (uint32_t i = 0; i < 20; ++i) {
++        data->publish(&i, sizeof i);  // two DEBUG lines, which this thread writes after publish() has released the lock
++        auto m = data->begin_message(16);
++        LOG_WARN << "line";
++        tu::sleep_ms(2);  // still holding the lock: the output thread takes the line and calls the callback
++        m.cancel();
++    }
++    logger.flush();
++    const int early = calls;
++    tu::sleep_ms(200);
++    const int late = calls;
++    LOG_SET_LEVEL_WARN();
++    logger.flush();
++    logger.clear_callbacks();
++    logger.set_console_enabled(true);
++    EXPECT(early == late, "a callback that publishes keeps producing log lines: %d calls, 200 ms later %d", early, late);
++    EXPECT(early >= 60, "only %d calls for 60 lines", early);
++    note("20 log lines and 20 messages at DEBUG level caused %d callbacks, then none", early);
++    return true;
++}
++
++static bool t_killed_waiter() {
++    const char* topic = "selftest://killed-waiter";
++    for (int i = 0; i < 3; ++i) {
++        auto c = tu::spawn({"--config", g_config, "--role", "wait", topic});
++        EXPECT(tu::wait_for(c, "READY", 15000), "subscriber process did not start: %s", c.text.c_str());
++        kill(c.pid, SIGKILL);
++        tu::wait_exit(c, 5000);
++    }
++    std::atomic<uint32_t> got{0};
++    auto s = core().create_reader_after_current_sequence(topic, true, [&](const void*, size_t, uint64_t) { ++got; });
++    EXPECT(s, "cannot create subscriber");
++    tu::sleep_ms(20);  // it is waiting now
++    auto c = tu::spawn({"--config", g_config, "--role", "pub", topic, "200", "64"});
++    const int rc = tu::wait_exit(c, 10000);
++    for (int i = 0; i < 500 && got < 200; ++i) tu::sleep_ms(10);
++    s.reset();
++    EXPECT(rc == 0, "publish() did not return after waiting subscribers had been killed (publisher process: %d)", rc);
++    EXPECT(got == 200, "the subscriber received %u of 200 messages", got.load());
++    note("3 waiting subscribers killed; a new publisher and a new subscriber exchanged 200 messages");
++    return true;
++}
++
+ // ------------------------------------------------------------------ main
+ int main(int argc, char** argv) {
+     std::vector<std::string> args(argv + 1, argv + argc);
+@@ -635,12 +977,16 @@
+         {"SystemTimer 10 ms period", t_timer},
+         {"CRC32 instructions match the table", t_crc_match},
+         {"CRC32 implementations interoperate", t_crc_interop},
++        {"logging while the console is stalled", t_log_stalled},
++        {"log queue: order, overflow, long lines", t_log_queue},
++        {"log callback that publishes messages", t_log_callback},
++        {"recovery: waiting subscriber killed", t_killed_waiter},
+     };
+ 
+     // Watchdog: a hung test (for example a lock that is never recovered) fails the run instead of blocking it.
+-    std::atomic<uint64_t> deadline{0};
+-    std::atomic<const char*> current{""};
+-    std::thread([&] {
++    static std::atomic<uint64_t> deadline{0};  // static: the thread outlives main()
++    static std::atomic<const char*> current{""};
++    std::thread([] {
+         for (;;) {
+             tu::sleep_ms(200);
+             const uint64_t d = deadline.load();

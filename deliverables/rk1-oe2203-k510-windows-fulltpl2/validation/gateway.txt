@@ -1,0 +1,28 @@
+06269c9ee5e28426352bd50d18e7b2b18032ec17a7b87c481ffa21f9fc938fca  /data/app/rk1_app
+--- on the other side: set 33, sent only into its own segment
+cmd://motor/setpoint #3: 33.0 deg
+--- topics of the other side
+topic                                messages   ring KiB
+log://events                                3       1024
+cmd://motor/setpoint                        3       1024
+rt://motor/actuator                      7037       1024
+telemetry://motor/status                  144       1024
+rt://motor/sensor                        7050       1024
+angle   33.0 /   33.0 deg  output  0.05  cycles 7421  missed 66
+A exit 0
+B exit 0
+--- UDP link n1 -> n2: 322 packets in 36 s (both rt:// topics together are 2000 messages/s)
+--- A
+2026-12-23 01:28:58.525 [INFO] gateway: domain 1, UDP port 15000, peer 10.9.0.2
+2026-12-23 01:28:58.548 [INFO]   rt-control       FIFO          80  5
+2026-12-23 01:28:58.602 [INFO] cmd://motor/setpoint #1: new target 90 deg from the built-in demo
+2026-12-23 01:29:00.618 [INFO] cmd://motor/setpoint #2: new target 0 deg from the built-in demo
+2026-12-23 01:29:02.306 [INFO] cmd://motor/setpoint #3: new target 33 deg from process 5474
+[INFO] rt-control      5    80     29850      94 |    351   1681   20261 |    572   10089 |     0      0       0
+--- B
+2026-12-23 01:28:58.557 [INFO] gateway: domain 2, UDP port 15000, peer 10.9.0.1
+2026-12-23 01:28:58.581 [INFO]   rt-control       FIFO          80  5
+2026-12-23 01:28:58.604 [INFO] cmd://motor/setpoint #1: new target 90 deg from process 5424
+2026-12-23 01:29:00.619 [INFO] cmd://motor/setpoint #2: new target 0 deg from process 5424
+2026-12-23 01:29:02.304 [INFO] cmd://motor/setpoint #3: new target 33 deg from process 5474
+[INFO] rt-control      5    80     29869      76 |    201   1592   19586 |    536    2828 |     0      0       0

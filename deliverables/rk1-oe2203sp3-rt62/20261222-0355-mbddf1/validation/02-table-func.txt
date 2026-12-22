@@ -1,0 +1,41 @@
+$ cd /data/mb_ddf-1.2.0-rk1-aarch64 && MB_DDF_CRC32=table ./tests/run_tests.sh --func
+MB_DDF test suite, 2026-12-23 01:45:18
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+  CPUs     8, user root
+  /dev/shm 1487 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.2.0-rk1-aarch64/lib/libMB_DDF.so.1.2.0
+  version  1.2.0
+  checksum CRC-32 with the lookup table
+[01] PASS  configuration file parsing                    3.6 ms
+[02] PASS  initialize and version                     1126.8 ms
+[03] PASS  in-order delivery, content check              9.4 ms
+[04] PASS  read latest message                           0.7 ms
+[05] PASS  short read buffer truncates                   0.4 ms
+[06] PASS  checksum on/off and mixed                     0.9 ms
+[07] PASS  blocking read: timeout and wake-up          123.0 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         2.4 ms
+[09] PASS  callback subscriber                         109.7 ms
+[10] PASS  observer and sequence numbers               106.2 ms
+[11] PASS  slow reader overtaken by writer              30.4 ms
+[12] PASS  size and name rules, topic list              11.1 ms
+[13] PASS  publisher in another process                255.6 ms
+[14] PASS  fan-out to 3 subscriber processes           275.0 ms
+[15] PASS  recovery: lock holder dies                  182.9 ms
+[16] PASS  recovery: publisher killed                  543.7 ms
+[17] PASS  shutdown and re-initialize                   49.0 ms
+[18] PASS  SystemTimer 10 ms period                    507.1 ms
+[19] PASS  CRC32 instructions match the table           97.6 ms
+[20] PASS  CRC32 implementations interoperate          164.4 ms
+[21] PASS  logging while the console is stalled        694.9 ms
+[22] PASS  log queue: order, overflow, long lines       72.3 ms
+[23] PASS  log callback that publishes messages        256.9 ms
+2026-12-23 01:45:24.119 [WARN] [register_subscriber_after_sequence:738] register_subscriber reclaiming exited owner pid=37965 subscriber_id=15079188219305429685
+[24] PASS  recovery: waiting subscriber killed         951.9 ms
+RESULT functional: 24 passed, 0 failed
+
+SUMMARY functional: PASS, performance: skipped   (log: /data/mb_ddf-1.2.0-rk1-aarch64/mbddf-test-20261223-014517.log)
+
+[exit 0, 9 s]

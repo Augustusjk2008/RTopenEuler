@@ -6,14 +6,14 @@
 Output (a new folder):
   rk1-sysroot-oe2203sp3-k5.10.zip rk1-sysroot\\ - the board's headers and libraries for the Arm GNU
       Toolchain 11.3.rel1: openEuler 22.03 LTS SP3 (glibc 2.34, libstdc++ 10.3.1, Linux 5.10 UAPI
-      headers), MB_DDF 1.1.0; CMake toolchain file, setup/selftest, check-binary, Ninja, gdbserver
+      headers), MB_DDF 1.2.0; CMake toolchain file, setup/selftest, check-binary, Ninja, gdbserver
   rk1-app-template.zip            rk1-app-template\\ - project template: config\\*.psd1 and *.cmake,
       build.ps1/.bat, debug.ps1/.bat, CMakeLists.txt, src\\, libs\\, .vscode\\
   README.md, SHA256SUMS
 
 Inputs (checked against their SHA-256): those of build_rk1_win_sdk.py - the Linux SDK sysroot (with
-its kernel-headers-5.10.0-182.0.0.95.oe2203sp3, matching the board's 5.10 kernel), MB_DDF, the root
-file system, Ninja and the GNU GDB 12.1 source.
+its kernel-headers-5.10.0-182.0.0.95.oe2203sp3, matching the board's 5.10 kernel), the root file
+system, Ninja and the GNU GDB 12.1 source - and the MB_DDF bundle of MBDDF_DIR.
 Templates: tools/rk1-sysroot-pkg/ and tools/rk1-app-template/.
 """
 import argparse
@@ -37,8 +37,11 @@ SYSROOT_NAME = "rk1-sysroot"
 SYSROOT_ZIP = "rk1-sysroot-oe2203sp3-k5.10.zip"
 APP_NAME = "rk1-app-template"
 APP_ZIP = "rk1-app-template.zip"
-STAMP = (2026, 12, 8, 0, 0, 0)
-PINNED = dict(w.PINNED)
+STAMP = (2026, 12, 22, 0, 0, 0)
+MBDDF_VERSION = "1.2.0"
+MBDDF_NAME = f"mb_ddf-{MBDDF_VERSION}-rk1-aarch64"
+MBDDF_DIR = "deliverables/rk1-oe2203sp3-rt62/20261222-0355-mbddf1"
+PINNED = dict(w.PINNED, mbddf="9eb812085059ef648206093150dae6d651303fe134236af2d499a1999e60f212")
 KHEADERS = "kernel-headers-5.10.0-182.0.0.95.oe2203sp3"
 
 
@@ -86,7 +89,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path, help="new output folder")
     parser.add_argument("--sdk", type=Path, default=w.BASE / "sdk" / f"{w.SDK_DIR}.tar.xz")
-    parser.add_argument("--mbddf", type=Path, default=w.BASE / "mb_ddf/mb_ddf-1.1.0-rk1-aarch64.tar.gz")
+    parser.add_argument("--mbddf", type=Path, default=ROOT / MBDDF_DIR / f"{MBDDF_NAME}.tar.gz")
     parser.add_argument("--rootfs", type=Path, default=w.BASE / "rootfs/light.final.img.xz")
     parser.add_argument("--ninja-zip", type=Path, default=ROOT / "tmp/winsdk-inputs/ninja/ninja-win.zip")
     parser.add_argument("--ninja-license", type=Path, default=ROOT / "tmp/winsdk-inputs/ninja/COPYING")
@@ -123,7 +126,7 @@ def main():
         mb = tmp / "mbddf"
         mb.mkdir()
         w.run("tar", "-xzf", args.mbddf, "-C", mb)
-        bundle = mb / "mb_ddf-1.1.0-rk1-aarch64"
+        bundle = mb / MBDDF_NAME
         for part in ("include", "lib"):
             for p in sorted((bundle / part).rglob("*")):
                 if p.is_dir():
@@ -162,7 +165,7 @@ def main():
         manifest = {
             "name": SYSROOT_NAME,
             "description": "RK1 sysroot for Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu on Windows: "
-                           "openEuler 22.03 LTS SP3 (Linux 5.10 UAPI headers), MB_DDF 1.1.0 "
+                           f"openEuler 22.03 LTS SP3 (Linux 5.10 UAPI headers), MB_DDF {MBDDF_VERSION} "
                            "(the compiler is not included)",
             "date": datetime.date(*STAMP[:3]).isoformat(),
             "board": {"glibc": "2.34", "libstdc++": "10.3.1", "max_GLIBCXX": "3.4.28",
@@ -170,8 +173,7 @@ def main():
                       "loader": "/lib/ld-linux-aarch64.so.1"},
             "inputs": {
                 "sysroot": {"file": f"{w.SDK_DIR}.tar.xz (deliverables/irtos-1.0/sdk/)", "sha256": PINNED["sdk"]},
-                "mbddf": {"file": "mb_ddf-1.1.0-rk1-aarch64.tar.gz (deliverables/irtos-1.0/mb_ddf/)",
-                          "sha256": PINNED["mbddf"]},
+                "mbddf": {"file": f"{MBDDF_NAME}.tar.gz ({MBDDF_DIR}/)", "sha256": PINNED["mbddf"]},
                 "rootfs": {"file": "light.final.img.xz (deliverables/irtos-1.0/rootfs/)", "sha256": PINNED["rootfs"]},
                 "ninja": {"file": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
                           "sha256": PINNED["ninja_zip"]},

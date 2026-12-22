@@ -1,0 +1,117 @@
+$ cd /data/mb_ddf-1.2.0-rk1-aarch64 && ./tests/run_tests.sh --deep-sleep-pass always
+MB_DDF test suite, 2026-12-23 01:44:32
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+  CPUs     8, user root
+  /dev/shm 1487 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.2.0-rk1-aarch64/lib/libMB_DDF.so.1.2.0
+  version  1.2.0
+  checksum CRC-32 with the CRC32 instructions
+[01] PASS  configuration file parsing                    5.5 ms
+[02] PASS  initialize and version                     1234.1 ms
+[03] PASS  in-order delivery, content check             10.2 ms
+[04] PASS  read latest message                           0.5 ms
+[05] PASS  short read buffer truncates                   0.3 ms
+[06] PASS  checksum on/off and mixed                     0.8 ms
+[07] PASS  blocking read: timeout and wake-up          126.3 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         1.7 ms
+[09] PASS  callback subscriber                         106.7 ms
+[10] PASS  observer and sequence numbers               104.7 ms
+[11] PASS  slow reader overtaken by writer              19.5 ms
+[12] PASS  size and name rules, topic list               9.2 ms
+[13] PASS  publisher in another process                234.5 ms
+[14] PASS  fan-out to 3 subscriber processes           287.7 ms
+[15] PASS  recovery: lock holder dies                  195.0 ms
+2026-12-23 01:44:36.138 [WARN] [lock_mutex:65] recovering robust mutex after owner death
+[16] PASS  recovery: publisher killed                  508.4 ms
+[17] PASS  shutdown and re-initialize                   76.3 ms
+[18] PASS  SystemTimer 10 ms period                    510.8 ms
+[19] PASS  CRC32 instructions match the table           98.4 ms
+[20] PASS  CRC32 implementations interoperate          167.0 ms
+[21] PASS  logging while the console is stalled        696.8 ms
+[22] PASS  log queue: order, overflow, long lines       60.6 ms
+[23] PASS  log callback that publishes messages        258.1 ms
+2026-12-23 01:44:38.661 [WARN] [register_subscriber_after_sequence:738] register_subscriber reclaiming exited owner pid=37834 subscriber_id=2437492942878126837
+[24] PASS  recovery: waiting subscriber killed         899.7 ms
+RESULT functional: 24 passed, 0 failed
+
+MB_DDF performance test
+  library    /data/mb_ddf-1.2.0-rk1-aarch64/lib/libMB_DDF.so.1.2.0
+  CPUs       4,5,6,7 (of 8 online)
+  priority   SCHED_FIFO 80 for the measuring threads
+  ring       4096 KiB per topic
+  checksum   CRC-32 with the CRC32 instructions
+  deep sleep no deep-sleep states on these CPUs
+
+[crc32] checksum speed on CPU 4, one thread (MB/s = 10^6 bytes per second)
+   bytes instructions MB/s   ns/message       table MB/s   ns/message  speed-up
+      64              204        314.3              153        418.5      1.3x
+    1024              436       2349.6              229       4466.8      1.9x
+   16384              458      35763.0              178      92238.5      2.6x
+   65536              456     143850.3              172     382027.7      2.7x
+  messages use the CRC32 instructions; MB_DDF_CRC32=table selects the table
+
+[latency] round trip ping -> pong between two processes, CPU 4 <-> CPU 5, 10000 samples per size
+  read mode                     bytes      min      p50      p90      p99    p99.9      max   deep
+  blocking (SCHED_FIFO 80)         64     10.5    119.6    155.0    224.9    338.2    765.4      -
+  blocking (SCHED_FIFO 80)       1024     24.7    142.6    192.7    255.8    374.3   1452.5      -
+  blocking (SCHED_FIFO 80)      16384    253.6    296.3    352.9    415.7    683.5   1072.5      -
+  polling (SCHED_OTHER)            64      6.1      6.4      9.3     64.2    119.4    189.0      -
+  polling (SCHED_OTHER)          1024     14.9     17.0     25.1     78.1    146.0   1055.2      -
+  polling (SCHED_OTHER)         16384    158.3    168.7    218.2    252.8    345.8    394.7      -
+  microseconds; round trip = two one-way deliveries. "deep" = deep-sleep entries of CPUs 4 and 5
+  during the measurement (no deep-sleep states on these CPUs)
+
+[throughput] publisher on CPU 4 as fast as possible for 2 s, reader process on CPU 5 (blocking reads)
+   bytes    publish/s       MB/s       read/s     read %       lost
+      64       215026       13.8       215026     100.0%          0
+    1024       125353      128.4       125353     100.0%          0
+   16384        17843      292.3        17843     100.0%          0
+   65536         4832      316.7         4832     100.0%          0
+  MB/s = 10^6 bytes of payload per second. MB_DDF never blocks a publisher: a reader that falls more
+  than one ring behind loses the oldest messages ("lost"), as designed.
+
+[fanout] 1000 Hz, 256-byte messages for 3 s from CPU 4 to 3 subscriber processes, SCHED_FIFO 80
+  subscriber     received     lost      min      p50      p99    p99.9      max
+  #1 CPU 5           3000        0    104.7    165.4    405.6   1033.7   2319.1
+  #2 CPU 6           3000        0     73.7    163.7    403.6    496.6   3119.6
+  #3 CPU 7           3000        0     75.1    168.3    418.2   1591.7   2960.9
+  microseconds from just before publish() to the subscriber's blocking read returning.
+  Deep-sleep entries of CPUs 4,5,6,7 during the run: - (no deep-sleep states on these CPUs)
+
+[deep sleep] second run: /dev/cpu_dma_latency held at 0, so idle CPUs only use WFI
+
+[latency, deep sleep blocked] round trip ping -> pong between two processes, CPU 4 <-> CPU 5, 10000 samples per size
+  read mode                     bytes      min      p50      p90      p99    p99.9      max   deep
+  blocking (SCHED_FIFO 80)         64     11.6    125.6    156.4    218.5    289.4    430.1      -
+  blocking (SCHED_FIFO 80)       1024     27.9    139.8    183.3    238.0    289.1    916.8      -
+  blocking (SCHED_FIFO 80)      16384    263.3    295.1    350.3    382.7    490.0    597.3      -
+  microseconds; round trip = two one-way deliveries. "deep" = deep-sleep entries of CPUs 4 and 5
+  during the measurement (no deep-sleep states on these CPUs)
+
+[fanout, deep sleep blocked] 1000 Hz, 256-byte messages for 3 s from CPU 4 to 3 subscriber processes, SCHED_FIFO 80
+  subscriber     received     lost      min      p50      p99    p99.9      max
+  #1 CPU 5           3000        0    107.6    183.3    265.9    297.9   2422.2
+  #2 CPU 6           3000        0    106.7    208.1    265.4    299.2   2761.5
+  #3 CPU 7           3000        0     93.9    169.7    249.4    293.6   1517.3
+  microseconds from just before publish() to the subscriber's blocking read returning.
+  Deep-sleep entries of CPUs 4,5,6,7 during the run: - (no deep-sleep states on these CPUs)
+
+[deep sleep] the same measurements with deep sleep allowed (first run) and blocked (second run)
+                                           deep sleep allowed           deep sleep blocked
+  measurement (microseconds)            p50      p99      max   deep        p50      p99      max   deep
+  blocking round trip 64 B            119.6    224.9    765.4      -      125.6    218.5    430.1      -
+  blocking round trip 1024 B          142.6    255.8   1452.5      -      139.8    238.0    916.8      -
+  blocking round trip 16384 B         296.3    415.7   1072.5      -      295.1    382.7    597.3      -
+  fan-out 1 kHz, worst subscriber     168.3    418.2   3119.6      -      208.1    265.9   2761.5      -
+  If the second run is clearly faster, waking from deep sleep was adding latency. A real-time
+  application can avoid it by keeping /dev/cpu_dma_latency open with 0 written while it runs,
+  or by disabling the deep state on its CPUs (/sys/devices/system/cpu/cpuN/cpuidle/stateK/disable).
+
+RESULT performance: 6 tests run, 0 failed
+
+SUMMARY functional: PASS, performance: PASS   (log: /data/mb_ddf-1.2.0-rk1-aarch64/mbddf-test-20261223-014432.log)
+
+[exit 0, 46 s]

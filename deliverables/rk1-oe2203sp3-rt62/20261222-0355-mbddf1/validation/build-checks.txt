@@ -1,0 +1,49 @@
+Build (build-rk1.sh, SDK rk1-sdk-20261128-0245 sdk2):
+checked libMB_DDF.so.1.2.0: GLIBC_2.34 GLIBCXX_3.4.26; needs: libstdc++.so.6 libgcc_s.so.1 libc.so.6
+checked mbddf_selftest: GLIBC_2.34 GLIBCXX_3.4.22; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6
+checked mbddf_perf: GLIBC_2.34 GLIBCXX_3.4.21; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6
+hardening: full RELRO (GNU_RELRO, BIND_NOW), stack not executable, no text relocations
+
+CRC32 instructions in libMB_DDF.so.1.2.0 (objdump):
+      2 crc32b
+      1 crc32h
+      1 crc32w
+      5 crc32x
+
+Compiler warnings: 12, all "may be used uninitialized" from GCC 12 inside std::function of libstdc++ 10 (bits/move.h), reached from MB_DDF/DDS/Subscriber.cpp, MB_DDF/Timer/SystemTimer.cpp; the same number as for 1.1.0.
+
+Source archive and patch (src/make-deliv.sh):
+patch: 1.1.0 source + patch = 1.2.0 source
+checked libMB_DDF.so.1.2.0: GLIBC_2.34 GLIBCXX_3.4.26; needs: libstdc++.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_selftest: GLIBC_2.34 GLIBCXX_3.4.22; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_perf: GLIBC_2.34 GLIBCXX_3.4.21; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+clean build: the same 552 exported symbols as the bundle
+clean build: lib/libMB_DDF.so.1.2.0: the same 82894 instructions as in the bundle (addresses and constants not compared)
+clean build: tests/mbddf_selftest: the same 16883 instructions as in the bundle (addresses and constants not compared)
+clean build: tests/mbddf_perf: the same 11691 instructions as in the bundle (addresses and constants not compared)
+clean build: same files as the bundle
+
+Programs built against the bundle: the example with its CMake project (find_package(MB_DDF)) and by hand ($CXX -std=c++17 ... -lMB_DDF), the programs in src/ (C++20): ok
+
+Exported symbols of 1.1.0 that 1.2.0 no longer has (internal functions; every program has its own copy of ~LogStream(); templates of libstdc++ not listed):
+  MB_DDF::DDS::RingBuffer::reinitialize_sync_state_guarded(char const*)
+  MB_DDF::DDS::RingBuffer::sync_state_usable()
+  MB_DDF::DDS::Sync::MutexGuard::MutexGuard(pthread_mutex_t*)
+  MB_DDF::DDS::Sync::MutexGuard::~MutexGuard()
+  MB_DDF::DDS::Sync::init_process_shared_cond(pthread_cond_t&, MB_DDF::DDS::Sync::ClockKind&)
+  MB_DDF::DDS::Sync::make_abs_timeout(unsigned int, MB_DDF::DDS::Sync::ClockKind)
+  MB_DDF::Debug::Logger::LogStream::~LogStream()
+New in 1.2.0:
+  MB_DDF::DDS::Sync::futex_wait(std::atomic<unsigned int>&, unsigned int, timespec const*)
+  MB_DDF::DDS::Sync::futex_wake_all(std::atomic<unsigned int>&)
+  MB_DDF::DDS::Sync::monotonic_deadline(unsigned int)
+  MB_DDF::Debug::Detail::must_queue_log()
+  MB_DDF::Debug::Detail::queue_log(MB_DDF::Debug::LogLevel, char const*, unsigned long, int, char const*)
+  MB_DDF::Debug::Detail::shared_lock_acquired()
+  MB_DDF::Debug::Detail::shared_lock_released()
+  MB_DDF::Debug::Detail::write_orphaned_logs()
+  MB_DDF::Debug::Logger::flush()
+  MB_DDF::Debug::Logger::level_to_string[abi:cxx11](MB_DDF::Debug::LogLevel)
+  MB_DDF::Debug::Logger::start_output_thread()
+  MB_DDF::Debug::Logger::write_line(MB_DDF::Debug::LogLevel, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bool)
+Undefined symbols of programs built with 1.1.0 (mbddf_selftest, mbddf_perf, rk1_app-1.1.0, logtest-1.1.0, killwait-1.1.0, unsub-1.1.0) that 1.2.0 does not export: 0

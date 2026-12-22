@@ -1,10 +1,11 @@
 #include "app/watchdog.h"
 
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
+#include <fcntl.h>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 
 namespace app {
@@ -13,6 +14,17 @@ namespace {
 constexpr auto kInterval = std::chrono::milliseconds(50);
 constexpr int kStuckChecks = 40;      // 2 秒
 constexpr int kShutdownChecks = 200;  // 10 秒
+
+// 显示原因并结束进程。终端可能正堵着，别的线程停在那里，还拿着 stderr 的锁：所以不用 LOG_* 和 fprintf，
+// 直接写文件描述符，写不进去也不等。
+[[noreturn]] void end_program(int exit_code, const std::string& reason) {
+    const std::string line = "[watchdog] " + reason + "\n";
+    const int flags = fcntl(STDERR_FILENO, F_GETFL);
+    fcntl(STDERR_FILENO, F_SETFL, flags | O_NONBLOCK);
+    [[maybe_unused]] const ssize_t written = write(STDERR_FILENO, line.data(), line.size());
+    fcntl(STDERR_FILENO, F_SETFL, flags);  // 终端是与 shell 共用的，要改回去
+    std::_Exit(exit_code);
+}
 
 }  // namespace
 
@@ -37,8 +49,7 @@ void Watchdog::run() {
         std::this_thread::sleep_for(kInterval);
         if (shutting_down_.load(std::memory_order_relaxed)) {
             if (++shutdown_checks < kShutdownChecks) continue;
-            std::fprintf(stderr, "[watchdog] the program did not stop within 10 s, ending it\n");
-            std::_Exit(4);
+            end_program(4, "the program did not stop within 10 s, ending it");
         }
         std::string stuck;
         for (Item& item : items_) {
@@ -48,12 +59,10 @@ void Watchdog::run() {
             if (item.unchanged >= kStuckChecks) stuck += std::string(stuck.empty() ? "" : ", ") + item.name;
         }
         if (stuck.empty()) continue;
-        // 线程卡在库里，正常的停止步骤走不下去，只能直接结束进程
-        std::fprintf(stderr,
-                     "[watchdog] no progress for 2 s: %s. Probably blocked in publish() on a topic damaged by a killed program "
-                     "(see app/startup.h). Stop every program on this board that uses MB_DDF, then start again.\n",
-                     stuck.c_str());
-        std::_Exit(3);
+        // 有线程卡住，正常的停止步骤走不下去，只能直接结束进程
+        end_program(3, "no progress for 2 s: " + stuck +
+                           ". The thread hangs (device access, a lock, an endless loop), or another real-time thread "
+                           "occupies its CPU. Ending the program.");
     }
 }
 
