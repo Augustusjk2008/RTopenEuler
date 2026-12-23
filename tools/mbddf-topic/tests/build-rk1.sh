@@ -11,7 +11,7 @@ SDK=$(cd "$1" && pwd); BUNDLE=$(cd "$2" && pwd); mkdir -p "$3"; OUT=$(cd "$3" &&
 case "$OUT/" in "$LIB"/*) echo "OUT must be outside $LIB"; exit 2;; esac
 set +u; source "$SDK/environment-setup.sh"; set -u
 FLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -I$LIB/include -I$BUNDLE/include"
-for program in state_writer state_reader event_demo; do
+for program in state_writer state_reader event_writer event_reader; do
   $CXX $FLAGS "$LIB/examples/$program.cpp" -L"$BUNDLE/lib" -lMB_DDF -pthread -o "$OUT/$program"
 done
 $CXX $FLAGS -I"$LIB/examples" "$HERE/topic_selftest.cpp" -L"$BUNDLE/lib" -lMB_DDF -pthread -o "$OUT/topic_selftest"

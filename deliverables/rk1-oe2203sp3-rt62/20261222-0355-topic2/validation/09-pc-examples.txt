@@ -1,0 +1,67 @@
+== state_reader (exit 0), state_writer (exit 0)
+read()  no usable data yet
+read()  no usable data yet
+read()  no usable data yet
+read()  no usable data yet
+read()  cycle 4  mode 1  counter 0  value 0.030 3
+read()  cycle 14  mode 1  counter 0  value 0.130 13
+read()  cycle 24  mode 1  counter 0  value 0.228 23
+read()  cycle 33  mode 1  counter 0  value 0.315 32
+read()  cycle 43  mode 1  counter 0  value 0.408 42
+read()  cycle 53  mode 1  counter 0  value 0.497 52
+read()  cycle 63  mode 1  counter 0  value 0.581 62
+read()  cycle 73  mode 1  counter 0  value 0.659 72
+read()  cycle 83  mode 1  counter 0  value 0.731 82
+read()  cycle 93  mode 1  counter 0  value 0.796 92
+read()  cycle 103  mode 1  counter 1  value 0.852 102
+read()  cycle 113  mode 1  counter 1  value 0.900 112
+read()  cycle 123  mode 1  counter 1  value 0.939 122
+read()  cycle 133  mode 1  counter 1  value 0.969 132
+read()  cycle 143  mode 1  counter 1  value 0.989 142
+read()  cycle 153  mode 1  counter 1  value 0.999 152
+read()  cycle 163  mode 1  counter 1  value 0.999 162
+read()  cycle 173  mode 1  counter 1  value 0.989 172
+read()  cycle 183  mode 1  counter 1  value 0.969 182
+read()  cycle 193  mode 1  counter 1  value 0.940 192
+read()  cycle 203  mode 2  counter 2  value 0.901 202
+read()  cycle 212  mode 2  counter 2  value 0.858 211
+read()  cycle 222  mode 2  counter 2  value 0.803 221
+read()  cycle 232  mode 2  counter 2  value 0.739 231
+read()  cycle 242  mode 2  counter 2  value 0.668 241
+read()  cycle 252  mode 2  counter 2  value 0.590 251
+wait()  cycle 262  mode 2  counter 2  value 0.507 261
+wait()  cycle 312  mode 3  counter 3  value 0.032 311
+wait()  cycle 362  mode 3  counter 3  value -0.451 361
+wait()  cycle 412  mode 1  counter 4  value -0.824 411
+wait()  cycle 462  mode 1  counter 4  value -0.995 461
+wait()  nothing new within 500 ms, still cycle 500
+wait()  nothing new within 500 ms, still cycle 500
+wait() returned new data 239 times
+took 6 whole images and 494 partial updates, found messages missing 0 times
+sent 6 whole images and 494 partial updates
+== event_reader (exit 0), event_writer (exit 0)
+next()  source 5 level 3 fault 0x30
+next()  source 5 level 2 event 0x0101, 0 bytes
+next()  source 5 level 1 text "calibration done"
+next()  source 5 level 3 fault 0x30
+next()  source 5 level 2 event 0x0101, 0 bytes
+next()  source 5 level 1 text "calibration done"
+next()  source 5 level 3 fault 0x30
+next()  source 5 level 2 event 0x0101, 0 bytes
+next()  source 5 level 1 text "calibration done"
+wait()  source 5 level 3 fault 0x30
+wait()  source 5 level 2 event 0x0101, 0 bytes
+wait()  source 5 level 1 text "calibration done"
+wait()  no event within 500 ms
+wait()  source 5 level 3 fault 0x30
+wait()  source 5 level 2 event 0x0101, 0 bytes
+wait()  source 5 level 1 text "calibration done"
+wait()  no event within 500 ms
+wait()  no event within 500 ms
+wait()  no event within 500 ms
+wait()  no event within 500 ms
+received 15 events, lost 0
+sent 15 events
+2026-12-24 02:27:06.014 [ERROR] [check_endpoint:181] bus: state reader: invalid topic name "no-domain" (expected domain://path of a-z, 0-9, _ and /, at most 63 bytes)
+2026-12-24 02:27:06.014 [ERROR] [check_endpoint:181] bus: event reader: invalid topic name "no-domain" (expected domain://path of a-z, 0-9, _ and /, at most 63 bytes)
+topic not open: 100 x wait(1000) of each reader took 0.000 ms in all, bad 0
