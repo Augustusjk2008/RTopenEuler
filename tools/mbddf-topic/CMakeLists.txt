@@ -9,7 +9,7 @@
 #   cmake -S . -B OUT -DMBDDF_TOPIC_BUILD_TESTS=ON -DMB_DDF_SOURCE_DIR=<MB_DDF source>   # MB_DDF built from its source
 #   cmake -S . -B OUT -DMBDDF_TOPIC_BUILD_TESTS=ON -DMB_DDF_DIR=<bundle>/lib/cmake/MB_DDF   # an installed MB_DDF
 cmake_minimum_required(VERSION 3.13)
-project(mbddf_topic VERSION 1.0.0 LANGUAGES CXX)
+project(mbddf_topic VERSION 1.0.1 LANGUAGES CXX)
 
 add_library(mbddf_topic INTERFACE)
 target_include_directories(mbddf_topic INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -29,7 +29,7 @@ if(MBDDF_TOPIC_BUILD_TESTS)
   else()
     find_package(MB_DDF 1 CONFIG REQUIRED)
   endif()
-  foreach(program state_writer state_reader event_demo)
+  foreach(program state_writer state_reader event_writer event_reader)
     add_executable(${program} examples/${program}.cpp)
     target_link_libraries(${program} PRIVATE mbddf_topic MB_DDF::MB_DDF)
     target_compile_options(${program} PRIVATE -Wall -Wextra -Wpedantic -Werror)

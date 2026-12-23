@@ -49,7 +49,7 @@ echo "== build (JOBS=$JOBS)"
 cmake -S "$LIB" -B "$OUT/build" -DCMAKE_BUILD_TYPE=Check -DCMAKE_CXX_FLAGS="$FLAGS" -DMBDDF_TOPIC_BUILD_TESTS=ON \
       -DMB_DDF_SOURCE_DIR="$MBDDF_SRC" > "$OUT/configure.log" 2>&1 || { tail -20 "$OUT/configure.log"; exit 1; }
 cmake --build "$OUT/build" -j "$JOBS" > "$OUT/build.log" 2>&1 || { grep -E -A4 'error|Error' "$OUT/build.log" | head -60; exit 1; }
-echo "    built: $(cd "$OUT/build" && ls topic_selftest state_writer state_reader event_demo | tr '\n' ' ')"
+echo "    built: $(cd "$OUT/build" && ls topic_selftest state_writer state_reader event_writer event_reader | tr '\n' ' ')"
 
 echo "== 1 definitions of the document"
 if [ -f "$DOC" ]; then

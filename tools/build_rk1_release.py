@@ -37,6 +37,7 @@ XZ = ["xz", "-9", "-T2"]
 # "files": (folder below deliverables/, file name). "documents": (path in the repository, release name, the
 # version its title must end with). "kernel_source": the image batch whose kernel/ folder describes the kernel.
 RELEASES = {
+    # irtos-1.2 also holds rtbench-report-20261223-201329.html (board test), added by hand with its SHA256SUMS line.
     "irtos-1.2": {
         "kernel_source": "20261222-0355",
         "files": [
@@ -49,7 +50,7 @@ RELEASES = {
             ("rk1-oe2203sp3-rt62/20261222-0355-modkit1", "rk1-module-kit-5.10.0-rk1-rt62-20261218-0335.tar.xz"),
             ("rk1-oe2203sp3-rt62/20261222-0355-mbddf1", "mb_ddf-1.2.0-rk1-aarch64.tar.gz"),
             ("rk1-oe2203sp3-rt62/20261222-0355-mbddf1", "MB_DDF-1.2.0-UserGuide.docx"),
-            ("rk1-oe2203sp3-rt62/20261222-0355-topic1", "mbddf-topic-1.0.0.zip"),
+            ("rk1-oe2203sp3-rt62/20261222-0355-topic2", "mbddf-topic-1.0.1.zip"),
             ("rk1-oe2203sp3-rt62/20261218-2036-rtbench1", "RK1-RTBench-1.5.0.zip"),
         ],
         "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],

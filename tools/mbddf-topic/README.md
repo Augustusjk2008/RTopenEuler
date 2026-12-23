@@ -4,9 +4,9 @@
 
 **适用读者**：基于 MB_DDF 开发应用的软件人员。
 
-**主要内容**：库的位置和加入工程的方法；状态 Topic 和事件 Topic 的用法；接口一览；选项和限值；注意事项；出问题时怎样查；测试方法和结果。
+**主要内容**：库的位置和加入工程的方法；状态 Topic 和事件 Topic 的用法；阻塞和非阻塞读取；接口一览；选项和限值；注意事项；出问题时怎样查；测试方法和结果。
 
-本库的版本是 1.0.0，实现的是《MB_DDF 上层 Topic 框架设计》V4.0（`docs/mbddf-topic-framework.md`：发布包里在本目录下，仓库里在根目录下）。报文格式和规则以那份文档为准，本文只讲怎么用。程序里用 `bus::LIBRARY_VERSION` 可以得到本库的版本。
+本库的版本是 1.0.1，实现的是《MB_DDF 上层 Topic 框架设计》V4.0（`docs/mbddf-topic-framework.md`：发布包里在本目录下，仓库里在根目录下）。报文格式和规则以那份文档为准，本文只讲怎么用。程序里用 `bus::LIBRARY_VERSION` 可以得到本库的版本。
 
 ---
 
@@ -96,7 +96,7 @@ if (const DeviceState* state = device.read()) {   // 每个周期调用一次
 }
 ```
 
-`read()` 把已经到达的报文按顺序全部处理完。返回 `nullptr` 的两种情况：还没有收到完整的镜像；中间缺了报文，正在等写入者下一次发来整个镜像（最长约 1 秒）。读取者先启动还是后启动都可以：后启动的读取者从 Topic 里保留的报文中取得完整镜像，第一次 `read()` 就可用。
+`read()` 把已经到达的报文按顺序全部处理完。返回 `nullptr` 的两种情况：还没有收到完整的镜像；中间缺了报文，正在等写入者下一次发来整个镜像（最长约 1 秒）。读取者先启动还是后启动都可以：后启动的读取者从 Topic 里保留的报文中取得完整镜像，第一次 `read()` 就可用。`read()` 从不等待；要在没有新报文时睡眠，用 `wait()`（见第 5 节）。
 
 写入者停止之后，副本仍然可用但不再更新。需要发现这种情况时看 `device.silent_ms()`：写入者每秒至少发一次，这个值超过两三秒说明它已经停了。
 
@@ -122,9 +122,37 @@ while (events.next(event)) {                                    // 按顺序取�
 - 事件号 256–65535，由项目分配；级别是 `Info`、`Warning`、`Error`、`Critical`。
 - 文本是一行可打印的 ASCII，最长 240 字节；超长的部分被截掉，其他字符（包括汉字）换成 `?`。
 - `EventReader` 默认只读创建之后的新事件，程序重启后不会把旧事件再处理一遍。只做记录的程序用 `bus::EventReader events(topic, bus::EventStart::History);` 把 Topic 里保留的旧事件也读出来。
+- `next()` 从不等待；要在没有事件时睡眠，用 `wait()`（见第 5 节）。
 - `event.lost_before` 和 `events.lost()` 给出从发送方的计数看出的丢失条数（读取者落后太多、事件被覆盖时出现）。
 
-## 5 库做的和应用做的
+## 5 阻塞和非阻塞读取
+
+读取时要不要等待，由调用哪个函数决定，没有另外的选项：
+
+| | 状态 `StateReader` | 事件 `EventReader` | 没有新报文时 |
+|---|---|---|---|
+| 非阻塞 | `read()` | `next(event)` | 立即返回 |
+| 阻塞 | `wait(timeout_ms)` | `wait(event, timeout_ms)` | 线程睡眠，报文一到就返回，最多等 `timeout_ms` 毫秒 |
+
+```cpp
+// 非阻塞：用在有自己周期的循环里（例如控制环），每个周期调用一次
+const DeviceState* state = device.read();
+while (events.next(event)) { ... }
+
+// 阻塞：用在有消息才干活的线程里，不需要自己的周期
+const DeviceState* state = device.wait(100);
+if (events.wait(event, 100)) { ... }
+```
+
+两种读法都按顺序读取，不跳过报文，在同一个对象上可以混用。用 `wait()` 时注意：
+
+- **状态的 `wait()` 超时后不一定返回 `nullptr`**：副本仍然可用时，返回的是上一次的副本。这次有没有收到新报文，看 `changed()`。事件的 `wait()` 返回 `false` 表示没有取到事件。
+- **先检查 `ok()`**：Topic 没有打开时 `wait()` 不等待，立即返回，在循环里反复调用会占满一个核。
+- **没有无限等待**：`timeout_ms` 为 0 时按 1 毫秒处理，最长约 71 分钟。要一直等就放在循环里，每次返回时顺便检查程序是否该退出。
+
+例子 `state_reader.cpp` 和 `event_reader.cpp` 先后演示了这两种读法。
+
+## 6 库做的和应用做的
 
 | 框架的规定 | 谁负责 |
 |---|---|
@@ -139,7 +167,7 @@ while (events.next(event)) {                                    // 按顺序取�
 | `read()` 返回 `nullptr` 时怎么办 | 应用 |
 | 运行网关时让 `local://` 留在本板（1.4） | 项目的 `dds.ini` |
 
-## 6 接口一览
+## 7 接口一览
 
 **`bus::StateWriter<Image>(topic, source, options = {})`**
 
@@ -156,8 +184,8 @@ while (events.next(event)) {                                    // 按顺序取�
 | 成员 | 作用 |
 |---|---|
 | `ok()` | Topic 是否打开成功 |
-| `read()` | 处理已到达的报文；可用时返回副本的指针，否则 `nullptr` |
-| `wait(timeout_ms)` | 同 `read()`，没有新报文时最多等这么久 |
+| `read()` | 非阻塞：处理已到达的报文；可用时返回副本的指针，否则 `nullptr` |
+| `wait(timeout_ms)` | 阻塞：同 `read()`，没有新报文时最多等这么久 |
 | `valid()`、`changed()` | 副本是否可用；最近一次 `read()` 是否收到了新报文 |
 | `silent_ms()` | 距上一次收到可采用的报文多少毫秒 |
 | `last()` | 最近的副本，不论是否可用（只用于显示和记录） |
@@ -165,11 +193,11 @@ while (events.next(event)) {                                    // 按顺序取�
 
 **`bus::EventWriter(topic, source)`**：`ok()`、`send(number, level)`、`send(number, level, body, schema = 1)`、`text(level, line)`。
 
-**`bus::EventReader(topic, start = bus::EventStart::New)`**：`ok()`、`next(event)`、`wait(event, timeout_ms)`、`lost()`、`rejected()`。
+**`bus::EventReader(topic, start = bus::EventStart::New)`**：`ok()`、`next(event)`（非阻塞）、`wait(event, timeout_ms)`（阻塞）、`lost()`、`rejected()`。
 
 **`bus::Event`**：`source`、`number`、`level`、`schema`、`seq`、`lost_before`、`is_text`、`size`、`body`，以及 `text()` 和 `get(结构体)`。
 
-## 7 选项和限值
+## 8 选项和限值
 
 ```cpp
 bus::WriterOptions options;
@@ -187,7 +215,7 @@ bus::StateWriter<DeviceState> device("local://device1/state", 5, options);
 | 事件号 | 256–65535 |
 | Topic 名称 | 最长 63 字节 |
 
-## 8 注意事项
+## 9 注意事项
 
 - **线程**：一个对象只在一个线程里使用。不同的对象可以在不同的线程里。
 - **实时线程**：`publish()`、`read()`、`send()`、`next()` 不分配内存、不创建线程，可以在实时线程里调用。库只在状态变化时写日志（同一类一秒最多一行）；使用 MB_DDF 1.2.0 时，实时线程里写日志是安全的。
@@ -198,7 +226,7 @@ bus::StateWriter<DeviceState> device("local://device1/state", 5, options);
 - **结构体在末尾增加字段**：`SCHEMA` 不变，旧的读取者照常工作，只使用它认识的前一段；读取者比写入者新（结构体更长）时读不到数据，要先更新写入者。
 - **不要再对同一个 Topic 直接使用 MB_DDF 的发布者**：读取者会把不合规的报文当作缺失，等到下一次整个镜像才恢复。
 
-## 9 出问题时怎样查
+## 10 出问题时怎样查
 
 | 现象 | 看什么 |
 |---|---|
@@ -209,7 +237,7 @@ bus::StateWriter<DeviceState> device("local://device1/state", 5, options);
 | 副本可用但不再变化 | 写入者停了：看 `silent_ms()` |
 | `publish()` 返回 `false` | MB_DDF 发布失败，常见原因是 `dds.ini` 里的环比一条报文还小 |
 
-## 10 测试
+## 11 测试
 
 在本目录中运行：
 
@@ -235,7 +263,7 @@ tests/build-rk1.sh SDK MBDDF包 OUT3     # 交叉编译；把 OUT3 拷到板上�
 | 不该通过编译的类型 | 7 种 |
 | 与框架文档一致 | 文档里的三段定义与头文件、例子逐字相同 |
 
-结果（版本 1.0.0，2026-12-23，在解开的发布包 `mbddf-topic-1.0.0.zip` 上运行）：
+结果（版本 1.0.1，2026-12-24，在解开的发布包 `mbddf-topic-1.0.1.zip` 上运行）：
 
 | 环境 | 结果 |
 |---|---|
@@ -243,19 +271,20 @@ tests/build-rk1.sh SDK MBDDF包 OUT3     # 交叉编译；把 OUT3 拷到板上�
 | 同上，带地址和未定义行为检查 | 48 项全部通过，检查工具没有报告 |
 | 逐一制造的 36 处错误 | 36 处都被自测发现 |
 | PC，MB_DDF 1.1.0 的库 | 自测 34 + 2 项和两个进程的测试全部通过 |
-| 板卡镜像 20261222-0355 的 QEMU 虚拟机（aarch64，内核 5.10.0-rk1-rt62），交付的 `libMB_DDF.so.1.2.0` | 自测 34 + 2 项和两个进程的测试全部通过；三个例子运行正常 |
+| 板卡镜像 20261222-0355 的 QEMU 虚拟机（aarch64，内核 5.10.0-rk1-rt62），交付的 `libMB_DDF.so.1.2.0` | 自测 34 + 2 项和两个进程的测试全部通过；四个例子运行正常 |
 | Windows 开发包的工具链文件（Arm GNU 11.3 加板卡的头文件和库），MB_DDF 1.2.0 和 1.1.0 两个 sysroot 包，模板工程的 Debug 和 Release 选项 | 例子和自测程序编译、链接通过，没有警告（只构建，没有运行） |
 | RK1 实板 | 尚未运行 |
 
 QEMU 虚拟机不是实际板卡；以上检查的是功能，不是时间。
 
-## 11 文件
+## 12 文件
 
 | 文件 | 内容 |
 |---|---|
 | `include/mbddf_topic.h` | 库 |
 | `examples/device_state.h` | 例子用的状态结构体和事件结构体 |
-| `examples/state_writer.cpp`、`state_reader.cpp`、`event_demo.cpp` | 三个可以直接运行的例子 |
+| `examples/state_writer.cpp`、`state_reader.cpp` | 状态 Topic 的写入者和读取者，可以直接运行；读取者演示非阻塞和阻塞两种读法 |
+| `examples/event_writer.cpp`、`event_reader.cpp` | 事件 Topic 的发送方和读取者，同上；先启动读取者 |
 | `CMakeLists.txt` | 供 CMake 工程使用；也用来构建例子和自测 |
 | `tests/topic_selftest.cpp`、`wire_check.h` | 自测程序，和它用来核对的那份独立实现 |
 | `tests/run_tests.sh`、`compile_fail.sh`、`check_doc.py` | PC 上的全部检查 |

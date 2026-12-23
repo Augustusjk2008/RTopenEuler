@@ -1,7 +1,7 @@
 /**
  * @file mbddf_topic.h
  * @brief MB_DDF 上层 Topic 框架（docs/mbddf-topic-framework.md，V4.0）的源码库：整个库就是这一个头文件。
- * @version 1.0.0
+ * @version 1.0.1
  *
  * 用法：把本文件放进工程，包含它，链接 MB_DDF。需要 C++17。
  *
@@ -94,7 +94,7 @@ constexpr uint16_t IMAGE_OK = 0x0001;
 // 2 限值和选项
 // =====================================================================================================================
 
-constexpr char LIBRARY_VERSION[] = "1.0.0";                 // 本库的版本（业务头的版本是上面的 VERSION）
+constexpr char LIBRARY_VERSION[] = "1.0.1";                 // 本库的版本（业务头的版本是上面的 VERSION）
 
 constexpr size_t MAX_BODY = 4096;                           // 状态镜像、事件消息体的上限（字节）
 constexpr size_t MAX_TEXT = 240;                            // 文本事件的上限（字节）

@@ -1,0 +1,53 @@
+== state_reader started first, then state_writer
+1970-01-01 00:00:47.105 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:48.937 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:48.944 [INFO] [set_publisher:594] set_publisher 12594915520476559880 state_writer
+sent 6 whole images and 494 partial updates
+writer exit 0
+reader exit 0
+--- reader: 29 lines of read() with data, 5 lines of wait() with data, 2 time-outs of wait(); wait() and the end:
+wait()  cycle 286  mode 2  counter 2  value 0.287 285
+wait()  cycle 336  mode 3  counter 3  value -0.207 335
+wait()  cycle 386  mode 3  counter 3  value -0.651 385
+wait()  cycle 436  mode 1  counter 4  value -0.935 435
+wait()  cycle 486  mode 1  counter 4  value -0.991 485
+wait()  nothing new within 500 ms, still cycle 500
+wait()  nothing new within 500 ms, still cycle 500
+wait() returned new data 215 times
+took 6 whole images and 494 partial updates, found messages missing 0 times
+== event_reader started first, then event_writer
+1970-01-01 00:00:58.581 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:58.709 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:58.714 [INFO] [set_publisher:594] set_publisher 745482067482633506 event_writer
+sent 15 events
+writer exit 0
+reader exit 0
+1970-01-01 00:00:57.528 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:57.684 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:57.686 [INFO] [register_topic:172] Registered topic: local://device1/event with ID: 2 at offset: 1065024 (aligned size: 1048576)
+next()  source 5 level 3 fault 0x30
+next()  source 5 level 2 event 0x0101, 0 bytes
+next()  source 5 level 1 text "calibration done"
+next()  source 5 level 3 fault 0x30
+next()  source 5 level 2 event 0x0101, 0 bytes
+next()  source 5 level 1 text "calibration done"
+wait()  source 5 level 3 fault 0x30
+wait()  source 5 level 2 event 0x0101, 0 bytes
+wait()  source 5 level 1 text "calibration done"
+wait()  no event within 500 ms
+wait()  source 5 level 3 fault 0x30
+wait()  source 5 level 2 event 0x0101, 0 bytes
+wait()  source 5 level 1 text "calibration done"
+wait()  no event within 500 ms
+wait()  source 5 level 3 fault 0x30
+wait()  source 5 level 2 event 0x0101, 0 bytes
+wait()  source 5 level 1 text "calibration done"
+wait()  no event within 500 ms
+wait()  no event within 500 ms
+received 15 events, lost 0
+1970-01-01 00:01:03.733 [INFO] [unregister_subscriber:808] unregister_subscriber 5161957450627378580 event_reader
+== afterwards
+left in /dev/shm: 0
+kernel messages about faults: 0
+0
+stopped, kernel faults: []
