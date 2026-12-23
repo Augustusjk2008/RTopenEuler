@@ -1,0 +1,3 @@
+built in $REPO/tmp/irtos-1.2-work/check1/rk1: event_demo run_on_board.sh state_reader state_writer topic_selftest 
+exit 0
+$REPO/tmp/irtos-1.2-work/check1/rk1/topic_selftest: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (GNU/Linux), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, with debug_info, not stripped

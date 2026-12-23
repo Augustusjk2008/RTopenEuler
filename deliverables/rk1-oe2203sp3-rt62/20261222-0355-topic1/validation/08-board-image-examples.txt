@@ -1,0 +1,33 @@
+== state_reader started first, then state_writer
+1970-01-01 00:00:39.933 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:41.477 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:41.487 [INFO] [set_publisher:594] set_publisher 11646259837079212668 state_writer
+sent 6 whole images and 494 partial updates
+writer exit 0
+reader exit 0
+--- reader: 59 lines with data, 1 without; first and last lines:
+1970-01-01 00:00:39.352 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:41.129 [INFO] [zero_initialize_if_needed:139] Shared memory segment "/MB_DDF_V2_SHM" zero initialized
+1970-01-01 00:00:41.475 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+cycle 500  mode 2  counter 5  value -0.962 499
+cycle 500  mode 2  counter 5  value -0.962 499
+took 6 whole images and 494 partial updates, found messages missing 0 times
+1970-01-01 00:00:47.524 [INFO] [unregister_subscriber:808] unregister_subscriber 1304377194567506701 state_reader
+== event_demo read started first, then event_demo send
+1970-01-01 00:00:50.253 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:50.355 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:50.359 [INFO] [set_publisher:594] set_publisher 4458573885544667296 event_demo
+send exit 0
+read exit 0
+1970-01-01 00:00:49.162 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:00:49.280 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:00:49.282 [INFO] [register_topic:172] Registered topic: local://device1/event with ID: 2 at offset: 1065024 (aligned size: 1048576)
+source 5 level 3 fault 0x30
+source 5 level 2 event 0x0101, 0 bytes
+source 5 level 1 text "calibration done"
+1970-01-01 00:00:50.367 [INFO] [unregister_subscriber:808] unregister_subscriber 16681844499242951095 event_demo
+== afterwards
+left in /dev/shm: 0
+kernel messages about faults: 0
+0
+stopped, kernel faults: []

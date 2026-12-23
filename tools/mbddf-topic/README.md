@@ -6,7 +6,7 @@
 
 **主要内容**：库的位置和加入工程的方法；状态 Topic 和事件 Topic 的用法；接口一览；选项和限值；注意事项；出问题时怎样查；测试方法和结果。
 
-本库实现的是《MB_DDF 上层 Topic 框架设计》（`docs/mbddf-topic-framework.md`，V4.0）。报文格式和规则以那份文档为准，本文只讲怎么用。
+本库的版本是 1.0.0，实现的是《MB_DDF 上层 Topic 框架设计》V4.0（`docs/mbddf-topic-framework.md`：发布包里在本目录下，仓库里在根目录下）。报文格式和规则以那份文档为准，本文只讲怎么用。程序里用 `bus::LIBRARY_VERSION` 可以得到本库的版本。
 
 ---
 
@@ -211,14 +211,16 @@ bus::StateWriter<DeviceState> device("local://device1/state", 5, options);
 
 ## 10 测试
 
+在本目录中运行：
+
 ```bash
-tools/mbddf-topic/tests/run_tests.sh OUT            # PC：构建 MB_DDF、例子和自测程序并运行，OUT 在本目录之外
-tools/mbddf-topic/tests/run_tests.sh OUT2 --asan    # 同上，带地址和未定义行为检查
-tools/mbddf-topic/tests/faults.sh OUT               # 在库里逐一制造 36 处错误，自测必须都能发现
-tools/mbddf-topic/tests/build-rk1.sh SDK MBDDF包 OUT3   # 交叉编译；把 OUT3 拷到板上运行 ./run_on_board.sh
+tests/run_tests.sh OUT                  # PC：构建 MB_DDF、例子和自测程序并运行，OUT 在本目录之外
+tests/run_tests.sh OUT2 --asan          # 同上，带地址和未定义行为检查
+tests/faults.sh OUT                     # 在库里逐一制造 36 处错误，自测必须都能发现
+tests/build-rk1.sh SDK MBDDF包 OUT3     # 交叉编译；把 OUT3 拷到板上运行 ./run_on_board.sh
 ```
 
-需要 `cmake`（3.16 以上）、`g++`、`python3`。测试只使用名字以 `MB_DDF_SELFTEST_` 开头的共享内存段，不碰正在运行的应用，结束时删除。
+前三条在 PC 上运行，需要 `cmake`（3.16 以上）、`g++`、`python3` 和 MB_DDF 的源码：在仓库里自动使用 `tools/mb_ddf`，单独使用发布包时用环境变量 `MB_DDF_SOURCE` 指出 MB_DDF 的源码目录。第四条只需要 RK1 SDK（`rk1-sdk-20261128-0245`）和解开的 MB_DDF 板端包（`mb_ddf-1.2.0-rk1-aarch64`）。测试只使用名字以 `MB_DDF_SELFTEST_` 开头的共享内存段，不碰正在运行的应用，结束时删除。
 
 测试脚本和测试程序都有限制，出错时不会拖垮机器：编译器同时最多运行 `JOBS` 个（默认 3）；测试程序一个接一个地运行，每个都有时间上限；自测程序自己不启动别的进程，同一时刻最多多开一个线程；脚本用 `ulimit -u` 限制运行期间可以新增的进程和线程总数（`TASK_CAP`，默认 2000）。
 
@@ -233,11 +235,11 @@ tools/mbddf-topic/tests/build-rk1.sh SDK MBDDF包 OUT3   # 交叉编译；把 OU
 | 不该通过编译的类型 | 7 种 |
 | 与框架文档一致 | 文档里的三段定义与头文件、例子逐字相同 |
 
-结果（2026-12-23）：
+结果（版本 1.0.0，2026-12-23，在解开的发布包 `mbddf-topic-1.0.0.zip` 上运行）：
 
 | 环境 | 结果 |
 |---|---|
-| PC（x86-64，g++ 13.3），MB_DDF 1.2.0 由 `tools/mb_ddf` 的源码编译 | 48 项全部通过：自测 34，最小的环 2，两个进程 1，不该通过编译的类型 8，与文档一致 3 |
+| PC（x86-64，g++ 13.3），MB_DDF 1.2.0 由源码包 `MB_DDF-1.2.0-src.tar.gz` 编译 | 48 项全部通过：自测 34，最小的环 2，两个进程 1，不该通过编译的类型 8，与文档一致 3 |
 | 同上，带地址和未定义行为检查 | 48 项全部通过，检查工具没有报告 |
 | 逐一制造的 36 处错误 | 36 处都被自测发现 |
 | PC，MB_DDF 1.1.0 的库 | 自测 34 + 2 项和两个进程的测试全部通过 |
@@ -259,3 +261,5 @@ QEMU 虚拟机不是实际板卡；以上检查的是功能，不是时间。
 | `tests/run_tests.sh`、`compile_fail.sh`、`check_doc.py` | PC 上的全部检查 |
 | `tests/faults.sh`、`faults.py` | 逐一制造错误 |
 | `tests/build-rk1.sh`、`run_on_board.sh` | 板上的自测 |
+| `docs/mbddf-topic-framework.md` | 框架文档（发布包里；仓库里在根目录的 `docs/` 中） |
+| `package.py` | 生成发布包 `mbddf-topic-<版本>.zip`（只在仓库里） |

@@ -1,0 +1,27 @@
+# the package and the released files it was checked with (paths below deliverables/)
+a0685ce6aa2be9ac1d983e5a130585564f701ae61dda40efe913d93ae60083c6  rk1-oe2203sp3-rt62/20261222-0355-topic1/mbddf-topic-1.0.0.zip
+367c7e67d6f699d4a0b2be7ed29679a154e599024af8cb2c0c677836be209bb7  rk1-oe2203sp3-rt62/20261222-0355-mbddf1/MB_DDF-1.2.0-src.tar.gz
+9eb812085059ef648206093150dae6d651303fe134236af2d499a1999e60f212  rk1-oe2203sp3-rt62/20261222-0355-mbddf1/mb_ddf-1.2.0-rk1-aarch64.tar.gz
+64380ca7643bb7a2853df9c6a1e0926bec91313c4b59526fe5fe64dfae8b648c  rk1-oe2203sp3-rt62/20261128-0245-sdk2/rk1-sdk-20261128-0245-linux-x86_64.tar.xz
+fdf69521a9ccbe2ba834a1f90722f609f93892351805368f15714641012655f9  rk1-oe2203-k510-windows-v2/rk1-sysroot-oe2203sp3-k5.10.zip
+76b81c4739fad6b07f32a18fdf83abf8b39aef43285f92cd51b09325937346ca  rk1-oe2203-k510-windows/rk1-sysroot-oe2203sp3-k5.10.zip
+# the library of the bundle, as loaded in the board image
+e21019f885bd12cdf05c063cca2eb3743c8f5122228296217a8a8e765566d2f3  mb_ddf-1.2.0-rk1-aarch64/lib/libMB_DDF.so.1.2.0
+# files of the unpacked package
+ebc5b2eeb542c5cab8a89b38ade1a6f9c841ea9e442c8565ed40d7fd1b18c45c  mbddf-topic-1.0.0/CMakeLists.txt
+f6f7d2e556e497910cb8443f3cb37c96f08a9f3789304bae202acd6209226821  mbddf-topic-1.0.0/README.md
+a0e4ee708d61904ffebea4c6f7dadcc489cc79dd9b56c21845f54f93e85be89b  mbddf-topic-1.0.0/docs/mbddf-topic-framework.md
+a9894aac97b8d6920a63b907a017ed307d212878242b908c8ef4eaaa5489d715  mbddf-topic-1.0.0/examples/device_state.h
+c66a27e74fc9828bb643c35ff02edcb6363b00c016558337e6138fefaa98998f  mbddf-topic-1.0.0/examples/event_demo.cpp
+2bb0aa3164e73c27020f78b1a10d74be4efebfd6fef95d4e63a3c77e39ce7f24  mbddf-topic-1.0.0/examples/state_reader.cpp
+2a0f00e348567734f6ebc7734fa8356bf408efd129f2d04433fcc41ce0222730  mbddf-topic-1.0.0/examples/state_writer.cpp
+fd85218f5d878dbdc3929446d1d46a48de824b574b96075d064772dfeed46135  mbddf-topic-1.0.0/include/mbddf_topic.h
+89e6c00c7178321f9b8c0dcbb35916191c30fdefdfc77d0bdbc8d35fd99d1598  mbddf-topic-1.0.0/tests/build-rk1.sh
+c20b120e9e7c4ef6ee5dd2c15541cbf0ff7dca480ea17fe3c79ac1a169bec804  mbddf-topic-1.0.0/tests/check_doc.py
+93c5ffdf53592eab35099d0c081b2e08831774bba33695b2d043adcda6b6438d  mbddf-topic-1.0.0/tests/compile_fail.sh
+21d07878a61603693559e2863da7d94cd78378afca628f9dc6621476be9d36b9  mbddf-topic-1.0.0/tests/faults.py
+ed85d41fc18957cec7462d7b4d79e5f7a377aef745f76c8bd9834b3acdf53c1e  mbddf-topic-1.0.0/tests/faults.sh
+a0b6f8fcf2d7ecc3843bf804f8b991a69375a29a41ab950cce96400e212ec199  mbddf-topic-1.0.0/tests/run_on_board.sh
+cc6347682fec1004faa44d2531ff076ad8df83b5445cc4d27ca9cffc2f0cf5ee  mbddf-topic-1.0.0/tests/run_tests.sh
+1be339fa68e9bfe735c0abd4296822911b668238cdc27802821cf64b1364649f  mbddf-topic-1.0.0/tests/topic_selftest.cpp
+05dbb0e6be53b05e2bdd0f98e6b0e218ad5ae2d57cb6dae1f1d388027666dbef  mbddf-topic-1.0.0/tests/wire_check.h

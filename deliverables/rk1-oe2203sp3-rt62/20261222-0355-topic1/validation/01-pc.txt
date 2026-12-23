@@ -1,0 +1,104 @@
+== build (JOBS=3)
+    built: event_demo state_reader state_writer topic_selftest 
+== 1 definitions of the document
+    [ok]         block 1 of the document is in mbddf_topic.h word for word
+    [ok]         block 2 of the document is in mbddf_topic.h word for word
+    [ok]         block 3 of the document is in device_state.h word for word
+== 2 types that must not compile
+    [ok]         compiles: a plain structure
+    [ok]         does not compile: an image with a std::string
+    [ok]         does not compile: an image of 4097 bytes
+    [ok]         does not compile: an image aligned to 16 bytes
+    [ok]         does not compile: SCHEMA = 0
+    [ok]         does not compile: bus::ImageHead that is not the first member
+    [ok]         does not compile: an event body with a std::string
+    [ok]         does not compile: an event body of 4097 bytes
+== 3 self-test
+mbddf_topic.h self-test; MB_DDF layout 0x5004; header 16 bytes
+
+G1  the bytes of the three kinds of state message (document 2.1 and 3.2)
+    [ok]         whole image = header + image; partial = header + {offset, len, bytes} per changed 8-byte group; no change = nothing to send
+    [ok]         a partial message that would not be shorter becomes a whole image
+    [ok]         images of 1, 7, 8, 9, 12, 31, 4095 and 4096 bytes: every message obeys the rules of 3.2 and gives the right copy
+
+G2  library and independent implementation against each other, 200,000 messages with random loss
+    delivered 158196, copy valid after 39445 of them; valid but wrong: 0; readers disagree: 0; messages of the library that break a rule of 3.2: 0
+    [ok]         never valid but wrong; the two readers agree on every message
+
+G3  the reader's rules one by one (document 2.4, 3.2, 3.4)
+    [ok]         a cut-off message: nothing of it is applied and the copy is invalid at once
+    [ok]         a partial update from another writer that carries the expected counter value is not applied
+    [ok]         "no change" keeps the copy valid; a lost one is noticed; then only a whole image makes the copy valid again
+    [ok]         range past the end, empty range, wrong range count (1, 3, 0 for 2), bytes after the last range, longer than a whole image, 15 bytes, 0 bytes: rejected
+    [ok]         other magic, version, kind, flags, schema or image size, a whole image with a range count or cut short: rejected; the reserved byte is not looked at
+    [ok]         70,000 partial updates in a row are taken; the counter passes 0xFFFFFFFF without a false gap, and a real gap after it is still seen
+
+G4  an image that grew at its end (80 -> 88 bytes, same schema; document 3.7)
+    [ok]         the old reader uses the 80 bytes it knows (ranges are cut at its end or skipped) and keeps working
+    [ok]         a reader that needs 88 bytes rejects an 80-byte image; a reader of another schema rejects it too
+
+G5  200,000 damaged and random messages (meaningful under -fsanitize=address,undefined)
+    taken 1863, not taken 198137
+    [ok]         no crash, no access outside the message or the copy
+
+L1  StateWriter and StateReader over MB_DDF: 1,000 updates; every message checked by the independent reader
+    writer: 10 whole images, 990 partial (52 bytes on average; a whole image is 96); reader: 10 + 990, rejected 0, gaps 0
+    [ok]         after every publish() the reader's copy equals the writer's image
+    [ok]         the first message is a whole image, every 100th again; counter, source and schema are right; all messages obey 3.2
+    [ok]         head.cycle counts the changes: 1,000
+
+L2  what publish() sends
+    [ok]         first a whole image; nothing while nothing changes; a partial update per change; a whole image after request_full(); head.cycle only moves when the content does
+    [ok]         partial = false: every publish() sends the whole image
+    500 ms without a change, a whole image every 50 ms: 10 messages, all whole images: yes; longest silence seen by the reader 49 ms; 300 ms after the last publish(): silent for 337 ms
+    [ok]         the interval by time repeats the whole image although nothing changes; silent_ms() shows a writer that stopped
+    [ok]         an image type with default values starts with them, and the bytes the compiler adds for alignment are sent as 0
+
+L3  readers that start late or fall behind (64 KiB ring)
+    143 readers created while the writer runs: 143 have the right copy after their first read()
+    [ok]         a late reader is usable at once: the messages kept by the topic contain a whole image
+    reader that did not read while 1,999 messages arrived: read() = nullptr, gaps 1; a late reader: not valid
+    [ok]         a reader that fell behind and a late reader without a whole image get nullptr, and the right copy after the next whole image
+
+L4  readers that do not fit the writer, other writers, foreign messages
+    [ok]         another schema or a longer image: never usable; a reader with a shorter (older) image works on its part
+    two writers on one state topic, 5,000 updates: copy usable 85 times, nullptr 4915 times, a mix of both images: 0
+    [ok]         two writers are noticed (gaps, nullptr); the copy is never a mix of them
+    [ok]         a foreign message or an event on a state topic makes the copy unusable until the next whole image
+
+L5  the largest and the smallest image over MB_DDF
+    [ok]         4096 bytes: partial updates; 1 byte: always the whole image (a partial update would not be shorter)
+
+L6  events
+    [ok]         events with a body, without one and as text arrive in order with number, level, sender, schema and body; the one sent before the reader existed does not
+    [ok]         EventStart::History also reads the 5 events the topic still holds; the default does not
+    [ok]         numbers below 256 and levels outside 1..4 are refused; text is cut at 240 bytes and other characters become '?'
+    [ok]         a jump of a sender's counter is reported as lost events, a restart of the sender is not; nine malformed events (line break, 241 bytes, wrong flags, level, kind, version, too short) are dropped
+    wait(60) without an event returned after 60 ms; wait(5000) returned 50 ms after the start, the event was sent after 50 ms
+    [ok]         wait() keeps its time limit and wakes up for a new event
+
+L7  StateReader::wait()
+    [ok]         wait() returns nullptr after its time limit while there is no data, the copy as soon as a message arrives, and the unchanged copy after the limit when nothing new came
+
+L8  what the constructors refuse
+    [ok]         names: lower-case letters, digits and _ in domain://path, / between the parts of the path, at most 63 bytes
+    [ok]         source 255 is refused, 0 and 254 are accepted; objects that are not ok() do nothing and return false or nullptr
+
+RESULT: 34 checks, 0 unexpected
+
+== 4 self-test with the smallest ring
+
+S1  a ring too small for the whole image: publish() fails
+    20 times publish(): 20 failures, 0 whole images and 0 partial updates sent; messages on the topic: 0
+    [ok]         after a failed publish() the next one sends the whole image again (W4): no partial update reaches readers that never got the image
+    [ok]         an image that fits works on the same small ring
+
+RESULT: 2 checks, 0 unexpected
+
+== 5 two processes: a writer at full speed, a reader that falls behind now and then (3 s)
+    writer process: 2158300 updates, 18021 whole images, 1784035 partial
+    reader process: read() 4557 times, usable 4186, torn 0, cycle going backwards 0; took 8582 whole + 846171 partial, fell behind 72 times
+    [ok]         every image the reader got was a complete one, although it lost messages many times
+
+ALL PASSED
+exit 0
