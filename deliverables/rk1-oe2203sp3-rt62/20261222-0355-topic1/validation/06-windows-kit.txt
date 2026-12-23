@@ -1,0 +1,12 @@
+== sysroot package with MB_DDF 1.2.0 ("date": "2026-12-22"), Debug: -g -O0 -Wall -Wextra -pedantic -Werror
+exit 0; warnings: 0; built: event_demo state_reader state_writer topic_selftest 
+$REPO/tmp/irtos-1.2-work/check1/kit/1.2.0-Debug/topic_selftest: ELF 64-bit LSB executable, ARM aarch64
+== sysroot package with MB_DDF 1.2.0 ("date": "2026-12-22"), Release: -O3 -DNDEBUG -Werror
+exit 0; warnings: 0; built: event_demo state_reader state_writer topic_selftest 
+$REPO/tmp/irtos-1.2-work/check1/kit/1.2.0-Release/topic_selftest: ELF 64-bit LSB executable, ARM aarch64
+== sysroot package with MB_DDF 1.1.0 ("date": "2026-12-08"), Debug: -g -O0 -Wall -Wextra -pedantic -Werror
+exit 0; warnings: 0; built: event_demo state_reader state_writer topic_selftest 
+$REPO/tmp/irtos-1.2-work/check1/kit/1.1.0-Debug/topic_selftest: ELF 64-bit LSB executable, ARM aarch64
+== sysroot package with MB_DDF 1.1.0 ("date": "2026-12-08"), Release: -O3 -DNDEBUG -Werror
+exit 0; warnings: 0; built: event_demo state_reader state_writer topic_selftest 
+$REPO/tmp/irtos-1.2-work/check1/kit/1.1.0-Release/topic_selftest: ELF 64-bit LSB executable, ARM aarch64
