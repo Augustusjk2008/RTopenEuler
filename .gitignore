@@ -77,3 +77,8 @@ __pycache__/
 /deliverables/irtos-1.1/*
 !/deliverables/irtos-1.1/RELEASE-NOTES.md
 !/deliverables/irtos-1.1/SHA256SUMS
+
+# irtos-1.2 release: as irtos-1.1
+/deliverables/irtos-1.2/*
+!/deliverables/irtos-1.2/RELEASE-NOTES.md
+!/deliverables/irtos-1.2/SHA256SUMS
