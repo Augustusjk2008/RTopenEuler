@@ -14,7 +14,7 @@
 |---|---|
 | 用户空间（C 库、C++ 库等） | openEuler 22.03 LTS SP3：glibc 2.34，libstdc++ 10.3.1（`GLIBCXX_3.4.28`） |
 | 内核头文件（`linux/`、`asm/` 等） | Linux 5.10（openEuler 22.03 LTS SP3 官方 `kernel-headers` 软件包），与板子的内核一致 |
-| MB_DDF | 1.2.0（`sysroot\usr\local`） |
+| MB_DDF | 1.2.1（`sysroot\usr\local`） |
 | 配套编译器 | Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu（另行安装，从 PATH 找到） |
 
 ## 2. 安装
@@ -62,7 +62,7 @@ cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$env:RK1_SYSROOT\rk1-toolch
 - **必须经过本包编译。** 不经 `rk1-toolchain.cmake` 或 `@rk1-*.rsp` 直接调用编译器，会用到编译器自带的新版库。拿不准时用 `check-binary` 检查。
 - **板子的 C++ 库是 GCC 10 的版本。** C++20 的语言特性都能用；少数 GCC 11 之后加入的库功能没有，例如 `std::bit_cast`、`<latch>`、`<barrier>`、`<semaphore>`、`<source_location>`、`<format>`。用到时编译会报错，不会在板子上出问题。
 - **以前用 Arm 工具链默认设置编出的库要重新编译**，例如 MB_DDF_v2 2.0.4 的 `libMB_DDF_v2.so` 需要 `GLIBCXX_3.4.29`，在本系统上无法加载。
-- **MB_DDF**：编译时已包含；板子上要先安装同一版本的 MB_DDF（`mb_ddf-1.2.0-rk1-aarch64` 包中的 `install.sh`）。1.2.0 与 1.1.0 的共享内存格式不同，同一块板子上所有使用 MB_DDF 的程序要一起换用 1.2.0 的库，原来的共享内存要删除（重启板子即可）。
+- **MB_DDF**：编译时已包含；板子上要先安装同一版本的 MB_DDF（`mb_ddf-1.2.1-rk1-aarch64` 包中的 `install.sh`），然后重启板子，让共享内存由新的库重新创建：写锁的优先级继承从这时起生效。1.2.1 与 1.2.0 可以混用；与 1.1.0 的共享内存格式不同，从 1.1.0 升级时，同一块板子上所有使用 MB_DDF 的程序要一起换用 1.2.1 的库。
 - **几个只差大小写的网络过滤头文件不在包内**：Windows 不区分文件名大小写，Linux 头文件中有几对只差大小写的文件（如 `xt_DSCP.h` 和 `xt_dscp.h`），本包保留小写的一个，清单见 `manifest.json`。普通应用不会用到。
 
 ## 6. 来源
@@ -70,7 +70,7 @@ cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$env:RK1_SYSROOT\rk1-toolch
 | 内容 | 来源 |
 |---|---|
 | `sysroot\usr\` | 1.0 基线的 Linux SDK `rk1-sdk-20261128-0245`：openEuler 22.03 LTS SP3 官方签名软件包。为适应 Windows：符号链接改为文件副本；`libc.so` 中的绝对路径改为文件名；去掉只差大小写的头文件；程序加载器另复制到 `usr\lib64\` 和 `lib\` |
-| `sysroot\usr\local\` | MB_DDF 1.2.0（`mb_ddf-1.2.0-rk1-aarch64.tar.gz`） |
+| `sysroot\usr\local\` | MB_DDF 1.2.1（`mb_ddf-1.2.1-rk1-aarch64.tar.gz`） |
 | `board\gdbserver` | GNU GDB 12.1 官方源码（已核对 GNU 签名），用 22.03 LTS SP3 的 Linux SDK 编译，GPLv3+，见 `board\README.txt` |
 | `tools\ninja.exe` | Ninja 1.13.2 官方发布（Apache 2.0，见 `tools\ninja-COPYING.txt`） |
 

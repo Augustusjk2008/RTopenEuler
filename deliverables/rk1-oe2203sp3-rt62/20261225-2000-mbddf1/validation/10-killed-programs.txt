@@ -1,0 +1,10 @@
+OK    killed 390 waiters and 79 publishers; survivor read 367120 messages (worst delay 205.01 ms), survivor wrote 2270 (worst publish 193.26 ms); notify word: generation 367123, flags 0
+new segment: OK   sent 20 of 20, received 19
+after 3 waiting subscribers ended by SIGKILL: OK   sent 20 of 20, received 20
+new segment: OK   sent 20 of 20, received 20
+after 3 waiting subscribers ended by SIGTERM: OK   sent 20 of 20, received 20
+unsub  20 rounds: the reader ended every time
+shared 20 rounds: the reader ended every time
+reuse  20 rounds: the reader ended every time
+cancel 20 rounds: the thread ended every time, the next reader worked
+[exit 0, 44 s]

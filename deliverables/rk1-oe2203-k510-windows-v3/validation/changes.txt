@@ -1,0 +1,31 @@
+## rk1-sysroot-oe2203sp3-k5.10.zip: 2565 files before, 2565 now
+only before: 1
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1.2.0
+only now: 1
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1.2.1
+different: 9
+    rk1-sysroot/README.md
+    rk1-sysroot/manifest.json
+    rk1-sysroot/rk1-toolchain.cmake
+    rk1-sysroot/sysroot/usr/local/include/MB_DDF/DDS/ProcessSharedSync.h
+    rk1-sysroot/sysroot/usr/local/lib/cmake/MB_DDF/MB_DDFConfigVersion.cmake
+    rk1-sysroot/sysroot/usr/local/lib/cmake/MB_DDF/MB_DDFTargets-noconfig.cmake
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so
+    rk1-sysroot/sysroot/usr/local/lib/libMB_DDF.so.1
+    rk1-sysroot/sysroot/usr/local/lib/pkgconfig/MB_DDF.pc
+identical: 2555
+
+## rk1-app-template.zip: 18 files before, 18 now
+only before: 0
+only now: 0
+different: 2
+    rk1-app-template/README.md
+    rk1-app-template/config/user-libraries.cmake
+identical: 16
+
+## SHA-256
+076040bff0a5dc187bd2b98a09a01721ee3389761e3ac2fa8126e48df9f97564  rk1-sysroot-oe2203sp3-k5.10.zip
+c90595cfe64e38e1c338a113d9c8e010450b6d181470be37ddb3582c4d7418ba  rk1-app-template.zip
+## SHA-256, built again from the same inputs
+076040bff0a5dc187bd2b98a09a01721ee3389761e3ac2fa8126e48df9f97564  rk1-sysroot-oe2203sp3-k5.10.zip
+c90595cfe64e38e1c338a113d9c8e010450b6d181470be37ddb3582c4d7418ba  rk1-app-template.zip

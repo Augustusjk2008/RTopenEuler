@@ -1,0 +1,57 @@
+Instructions counted by QEMU (TCG, -icount shift=0: every instruction is 1 ns of guest time), -cpu cortex-a76, 512 MiB.
+The kernel boots with the test program as its only process (rdinit, no systemd). The numbers compare the two kernels;
+they are not times of the chip. Programs: src/icount/icnt.c (1 CPU) and src/icount/icnt8.c (8 CPUs), started by src/icount/run.sh.
+Wake-up: a SCHED_FIFO 80 thread sleeps with an absolute clock_nanosleep() on a core where an ordinary process computes;
+counted from the expiry of its timer to the thread.
+
+== 1 CPU, kernel of 20261222-0355 (-Os, without jump labels; uname -v "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC")
+ICNT 5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+wake-up, busy core, 500 us after the tick      median   5776  mean    5947  p99   6144
+wake-up, busy core, together with the tick     median   9264  mean    9252  p99  10608
+system call (getppid)                             433
+two thread switches through pipes               17077
+64-byte UDP message to itself                   15980  (5000 ok)
+
+== 1 CPU, kernel of 20261225-2000 (-O2, jump labels; uname -v "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC")
+ICNT 5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+wake-up, busy core, 500 us after the tick      median   4144  mean    4228  p99   4320
+wake-up, busy core, together with the tick     median   6592  mean    6591  p99   7568
+system call (getppid)                             370
+two thread switches through pipes               13821
+64-byte UDP message to itself                   12173  (5000 ok)
+
+== 8 CPUs, wake-up at the whole millisecond, kernel of 20261222-0355 (-Os, without jump labels; uname -v "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC")
+ICNT 5.10.0-rk1-rt62 #1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+CPU 0: whole millisecond   9440 instructions; most expensive at +   0.0 us (9344)
+CPU 1: whole millisecond   9344 instructions; most expensive at +   0.0 us (9296)
+CPU 2: whole millisecond   9344 instructions; most expensive at +   0.0 us (9296)
+CPU 3: whole millisecond   9344 instructions; most expensive at +   0.0 us (9296)
+CPU 4: whole millisecond   9344 instructions; most expensive at +   0.0 us (9296)
+CPU 5: whole millisecond   9344 instructions; most expensive at +   0.0 us (9296)
+CPU 6: whole millisecond   9440 instructions; most expensive at +   0.0 us (9344)
+CPU 7: whole millisecond   9328 instructions; most expensive at +   0.0 us (9296)
+END
+
+== 8 CPUs, the same, kernel of 20261225-2000 (-O2, jump labels; uname -v "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"), without skew_tick
+ICNT 5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+CPU 0: whole millisecond   6704 instructions; most expensive at +   0.0 us (6656)
+CPU 1: whole millisecond   6656 instructions; most expensive at +   0.0 us (6608)
+CPU 2: whole millisecond   6656 instructions; most expensive at +   0.0 us (6608)
+CPU 3: whole millisecond   6608 instructions; most expensive at +   0.0 us (6608)
+CPU 4: whole millisecond   6656 instructions; most expensive at +   0.0 us (6608)
+CPU 5: whole millisecond   6656 instructions; most expensive at +   0.0 us (6656)
+CPU 6: whole millisecond   6704 instructions; most expensive at +   0.0 us (6656)
+CPU 7: whole millisecond   6608 instructions; most expensive at +   0.0 us (6608)
+END
+
+== 8 CPUs, the same, kernel of 20261225-2000 (-O2, jump labels; uname -v "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"), with skew_tick=1
+ICNT 5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+CPU 0: whole millisecond   6704 instructions; most expensive at +   0.0 us (6656)
+CPU 1: whole millisecond   4320 instructions; most expensive at +  62.5 us (6604)
+CPU 2: whole millisecond   4320 instructions; most expensive at + 125.0 us (6600)
+CPU 3: whole millisecond   4320 instructions; most expensive at + 187.5 us (6596)
+CPU 4: whole millisecond   4320 instructions; most expensive at + 250.0 us (6608)
+CPU 5: whole millisecond   4320 instructions; most expensive at + 312.5 us (6604)
+CPU 6: whole millisecond   4320 instructions; most expensive at + 375.0 us (6648)
+CPU 7: whole millisecond   4320 instructions; most expensive at + 437.5 us (6596)
+END

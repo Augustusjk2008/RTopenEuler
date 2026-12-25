@@ -1,0 +1,118 @@
+Compiler warnings of the whole kernel (Image and modules) with GCC's dataflow warnings switched on again (src/warnings/run.sh:
+KCFLAGS="-Wmaybe-uninitialized -Wuninitialized -Warray-bounds -Wstringop-overflow -Wstringop-overread -Wrestrict -Wreturn-local-addr -Wzero-length-bounds -Wnull-dereference -Wshift-overflow=2 -Wdiv-by-zero -Waggressive-loop-optimizations"),
+once with -Os (the kernel of 20261222-0355) and once with -O2 (20261225-2000), same source, same compiler; outputs thrown away.
+Lines: count, file, warning (line numbers removed).
+
+-Os: 78 different warnings (126 in all); -O2: 84 (176); 69 in both.
+
+== only with -O2
+   10 arch/arm64/include/asm/atomic_lse.h: warning: array subscript 'long unsigned int[0]' is partly outside array bounds of 'arch_spinlock_t[1]' {aka 'struct qspinlock[1]'} [-Warray-bounds]
+   32 arch/arm64/include/asm/atomic_lse.h: warning: array subscript 'long unsigned int[0]' is partly outside array bounds of 'atomic_t[1]' [-Warray-bounds]
+    4 arch/arm64/include/asm/atomic_lse.h: warning: array subscript 'long unsigned int[0]' is partly outside array bounds of 'int[1]' [-Warray-bounds]
+    2 arch/arm64/include/asm/atomic_lse.h: warning: array subscript 'long unsigned int[0]' is partly outside array bounds of 'unsigned int[1]' [-Warray-bounds]
+    1 arch/arm64/kernel/mte.c: warning: 'ret' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/firmware/arm_scmi/driver.c: warning: 't' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/ext4_extents.h: warning: 'zero_ex1.ee_start_hi' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/ext4_extents.h: warning: 'zero_ex1.ee_start_lo' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/ext4_extents.h: warning: 'zero_ex2.ee_start_hi' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/ext4_extents.h: warning: 'zero_ex2.ee_start_lo' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/extents.c: warning: 'zero_ex1.ee_block' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/extents.c: warning: 'zero_ex2.ee_block' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ubifs/dir.c: warning: 'saved_nlink' may be used uninitialized [-Wmaybe-uninitialized]
+    1 include/net/netlink.h: warning: 'nh_id' may be used uninitialized [-Wmaybe-uninitialized]
+    1 mm/memcontrol.c: warning: 'iter' may be used uninitialized [-Wmaybe-uninitialized]
+
+== only with -Os
+    1 drivers/net/ethernet/stmicro/stmmac/dwmac5.c: warning: 'min_prio_idx' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/net/ethernet/stmicro/stmmac/dwxgmac2_core.c: warning: 'min_prio_idx' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/net/vxlan.c: warning: 'nh_id' may be used uninitialized [-Wmaybe-uninitialized]
+    2 drivers/pinctrl/pinctrl-rockchip.c: warning: 'data' may be used uninitialized [-Wmaybe-uninitialized]
+    1 ipc/shm.c: warning: 'file' may be used uninitialized [-Wmaybe-uninitialized]
+    1 kernel/printk/printk.c: warning: 'old' may be used uninitialized [-Wmaybe-uninitialized]
+    1 lib/mpi/mpicoder.c: warning: 'buff' may be used uninitialized [-Wmaybe-uninitialized]
+    1 mm/ksm.c: warning: 'found_rmap_hlist_len' may be used uninitialized [-Wmaybe-uninitialized]
+    1 net/core/dev.c: warning: 'tail' may be used uninitialized [-Wmaybe-uninitialized]
+
+== in both
+    1 $REPO/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-ld.bfd: warning: .tmp_vmlinux.kallsyms1 has a LOAD segment with RWX permissions
+    1 $REPO/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-ld.bfd: warning: .tmp_vmlinux.kallsyms2 has a LOAD segment with RWX permissions
+    1 $REPO/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-ld.bfd: warning: vmlinux has a LOAD segment with RWX permissions
+    2 arch/arm64/kernel/setup.c: warning: array subscript -1 is outside array bounds of 'char[]' [-Warray-bounds]
+    2 arch/arm64/kernel/vdso.c: warning: array subscript 1 is above array bounds of 'struct vdso_abi_info[1]' [-Warray-bounds]
+    1 drivers/base/swnode.c: warning: 'nargs_prop_val' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/devfreq/rockchip_dmc.c: warning: 'mem_reg' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/devfreq/rockchip_dmc.c: warning: 'new_supply_mem' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/devfreq/rockchip_dmc.c: warning: 'old_supply_mem' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/devfreq/rockchip_dmc.c: warning: 'policy' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/i2c/busses/i2c-rk3x.c: warning: 'val' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/mtd/ubi/eba.c: warning: 'crc' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/net/ethernet/stmicro/stmmac/dwmac-rk-tool.c: warning: 'val' may be used uninitialized [-Wmaybe-uninitialized]
+    2 drivers/net/macvlan.c: warning: 'ether_addr_equal_64bits' reading 8 bytes from a region of size 6 [-Wstringop-overread]
+    1 drivers/net/phy/phy_device.c: warning: 'sprintf' argument 3 overlaps destination object 'buf' [-Wrestrict]
+    1 drivers/soc/rockchip/rockchip_opp_select.c: warning: 'total_value' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/soc/rockchip/rockchip_system_monitor.c: warning: 'new_mem_volt' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/soc/rockchip/rockchip_system_monitor.c: warning: 'old_mem_volt' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/spi/spi-wk2xxx.c: warning: 'ret' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/usb/host/ehci-dbg.c: warning: array subscript 14 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    2 drivers/usb/host/ehci-hcd.c: warning: array subscript 14 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    1 drivers/usb/host/ehci-hub.c: warning: array subscript '<unknown>' is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    1 drivers/usb/host/ehci-hub.c: warning: array subscript 'portnum' is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    1 drivers/usb/host/ehci-hub.c: warning: array subscript -2 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+   17 drivers/usb/host/ehci-hub.c: warning: array subscript 14 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    2 drivers/usb/host/ehci-hub.c: warning: array subscript 256 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    1 drivers/usb/host/ehci-platform.c: warning: array subscript 'portnum' is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    2 drivers/usb/host/ehci-platform.c: warning: array subscript 0 is outside the bounds of an interior zero-length array 'u32[0]' {aka 'unsigned int[]'} [-Wzero-length-bounds]
+    1 drivers/vhost/net.c: warning: 'in' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/vhost/net.c: warning: 'len' may be used uninitialized [-Wmaybe-uninitialized]
+    1 drivers/virtio/virtio_pci_common.c: warning: the comparison will always evaluate as 'true' for the pointer operand in 'vp_dev->msix_affinity_masks + (sizetype)((long unsigned int)i * 8)' must not be NULL [-Waddress]
+    1 drivers/virtio/virtio_ring.c: warning: 'head_flags' may be used uninitialized [-Wmaybe-uninitialized]
+    2 drivers/virtio/virtio_ring.c: warning: 'prev' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/cifs/connect.c: warning: 'rc' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ext4/inode.c: warning: 'get_block' may be used uninitialized [-Wmaybe-uninitialized]
+    2 fs/fuse/control.c: warning: 'val' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/io_uring.c: warning: 'flags' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/jffs2/erase.c: warning: 'bad_offset' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ubifs/journal.c: warning: 'new_ui' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ubifs/lpt.c: warning: 'val' may be used uninitialized [-Wmaybe-uninitialized]
+    1 fs/ubifs/tnc.c: warning: 'o_n' may be used uninitialized [-Wmaybe-uninitialized]
+    1 include/linux/jiffies.h: warning: 'llqt' may be used uninitialized [-Wmaybe-uninitialized]
+    1 include/linux/jiffies.h: warning: 'lmqt' may be used uninitialized [-Wmaybe-uninitialized]
+    1 include/linux/kernel.h: warning: 'best_upa' may be used uninitialized [-Wmaybe-uninitialized]
+    1 include/linux/regset.h: warning: 'addr' may be used uninitialized [-Wmaybe-uninitialized]
+    7 include/linux/skbuff.h: warning: array subscript 'struct sk_buff[0]' is partly outside array bounds of 'struct sk_buff_head[1]' [-Warray-bounds]
+    1 include/linux/spinlock_rt.h: warning: 'ptl' may be used uninitialized [-Wmaybe-uninitialized]
+    2 include/trace/hooks/dtask.h: warning: 'struct mutex_waiter' declared inside parameter list will not be visible outside of this definition or declaration
+    1 kernel/async.c: warning: 'calltime' may be used uninitialized [-Wmaybe-uninitialized]
+    1 kernel/async.c: warning: 'starttime' may be used uninitialized [-Wmaybe-uninitialized]
+    1 kernel/events/core.c: warning: 'gctx' may be used uninitialized [-Wmaybe-uninitialized]
+    1 kernel/sched/fair.c: warning: 'task_util' may be used uninitialized [-Wmaybe-uninitialized]
+    3 kernel/sched/sched.h: warning: array subscript -1 is outside array bounds of 'struct sched_class[41175768021673106]' [-Warray-bounds]
+    1 lib/radix-tree.c: warning: 'offset' may be used uninitialized [-Wmaybe-uninitialized]
+    4 lib/zstd/zstd_opt.h: warning: array subscript 3 is above array bounds of 'U32[3]' {aka 'unsigned int[3]'} [-Warray-bounds]
+    1 mm/page_alloc.c: warning: 'buddy_pfn' may be used uninitialized [-Wmaybe-uninitialized]
+    1 mm/page_alloc.c: warning: 'zone_id' may be used uninitialized [-Wmaybe-uninitialized]
+   10 mm/page_alloc.c: warning: comparison between two arrays [-Warray-compare]
+    2 net/core/dev.c: warning: 'is_multicast_ether_addr_64bits' reading 8 bytes from a region of size 6 [-Wstringop-overread]
+    2 net/ethernet/eth.c: warning: 'ether_addr_equal_64bits' reading 8 bytes from a region of size 6 [-Wstringop-overread]
+    1 net/ethernet/eth.c: warning: 'is_multicast_ether_addr_64bits' reading 8 bytes from a region of size 6 [-Wstringop-overread]
+    1 net/ipv4/route.c: warning: 'oldest_p' may be used uninitialized [-Wmaybe-uninitialized]
+    1 net/netfilter/ipvs/ip_vs_ctl.c: warning: 'ret' may be used uninitialized [-Wmaybe-uninitialized]
+    1 scripts/extract-cert.c: warning: ‘ENGINE_by_id’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+    1 scripts/extract-cert.c: warning: ‘ENGINE_ctrl_cmd_string’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+    1 scripts/extract-cert.c: warning: ‘ENGINE_ctrl_cmd’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+    1 scripts/extract-cert.c: warning: ‘ENGINE_init’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+    1 scripts/extract-cert.c: warning: ‘ENGINE_load_builtin_engines’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+    2 scripts/extract-cert.c: warning: ‘ERR_get_error_line’ is deprecated: Since OpenSSL 3.0 [-Wdeprecated-declarations]
+
+== the warnings only -O2 shows, against the source
+atomic_lse.h, 4 kinds (48 places): the inline assembly of the LSE compare-and-swap (__CMPXCHG_CASE) declares its memory operand
+  as "+Q" (*(unsigned long *)ptr) for objects of 1, 2 and 4 bytes. A wider memory operand only tells the compiler that more bytes
+  may be read or written, so it is more careful, not less. A scratch build with the operand of the object's real size
+  ("+Q" (*(u##sz *)ptr)) changed the code of 29 of about 54,000 functions, all only in the choice of registers. No change.
+mem_cgroup_iter 'iter', ubifs do_rename 'saved_nlink', vxlan 'nh_id' (reported in netlink.h, inlined), SCMI version_get 't':
+  the variable is set and used under the same condition (reclaim, unlink, nh, xfer_get_init() succeeded). False alarms.
+ext4_zeroout_es (6 warnings on zero_ex1/zero_ex2): the extents are set to length 0 at first; ext4_zeroout_es() reads their
+  block fields before it returns because the length is 0, and never uses them.
+mte.c 'ret' (__access_remote_tags with a zero length): only reachable when the CPU has MTE (mte_ptrace_copy_tags() returns
+  early without it); the Cortex-A76 and A55 of the RK3588 have no MTE.
+The same code is compiled with -Os; GCC only reports these places at -O2.

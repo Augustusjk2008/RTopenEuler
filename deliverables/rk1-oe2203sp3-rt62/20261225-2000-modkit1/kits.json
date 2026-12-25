@@ -1,0 +1,20 @@
+[
+  {
+    "file": "rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label.tar.xz",
+    "kit": "rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label",
+    "sha256": "545d75f5d82acc6afdf585e6a3ed1cdf4967721e535253deb6d7fb70ea258664",
+    "bytes": 7716996,
+    "kernel_release": "5.10.0-rk1-rt62",
+    "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+    "build_time_utc": "2026-12-25 07:00:00",
+    "tuning": "o2-jump-label",
+    "image_sha256": "afb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565",
+    "config_sha256": "91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af",
+    "module_symvers_sha256": "6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b",
+    "compiler": "aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508",
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "batches": [
+      "20261225-2000"
+    ]
+  }
+]

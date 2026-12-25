@@ -1,0 +1,1 @@
+{"initrd": false, "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait init=/bin/bash panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem skew_tick=1 rodata=on", "sched_rt_runtime_us": -1, "rounds_completed": 3, "kernel_faults": [], "result": "pass"}

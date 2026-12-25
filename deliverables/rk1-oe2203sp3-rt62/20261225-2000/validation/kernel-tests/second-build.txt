@@ -1,0 +1,9 @@
+Second build of the kernel of 20261225-2000 with its rebuild.sh (JOBS=4, separate source tree and output folder), compared with the batch build:
+afb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565  arch/arm64/boot/Image  identical
+91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af  .config  identical
+fddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd  System.map  identical
+6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b  Module.symvers  identical
+c9e438320b5dcf82a688239b34551900871e4865a622378f791c7abfc3a4741d  vmlinux  identical
+01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334  arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtb  identical
+modules: 22 compared, 0 differ
+krepeat exit 0 after 980 s

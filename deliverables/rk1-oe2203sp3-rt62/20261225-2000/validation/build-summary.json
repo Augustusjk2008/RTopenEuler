@@ -1,0 +1,139 @@
+{
+ "batch": "20261225-2000",
+ "built_from": "20261222-0355",
+ "finished_utc": "2026-12-25T08:03:44Z",
+ "kernel": {
+  "release": "5.10.0-rk1-rt62",
+  "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+  "compare": [
+   "Image\tafb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565\tchanged",
+   "config\t91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af\tchanged",
+   "dtb\t01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334\tchanged",
+   "System.map\tfddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd\tchanged",
+   "Module.symvers\t6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b\tchanged",
+   "modules\t22 files\t0 identical",
+   "uname -v\t#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"
+  ]
+ },
+ "disk": {
+  "file": "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz",
+  "sha256": "3c09c0fb0af64abf4a486a4ee3252138649ee5451624ad07227f894f4d3245ca",
+  "bytes": 74124644,
+  "partition_sha256": {
+   "1": "c243167fca583a3d923f78d9500c325c0bc5afa0adcc377c228046dae9c0170d",
+   "2": "8c2d904a5d417718a61665dbb4993e973f07c9c571ce99eba5914872f5566509"
+  },
+  "capacity": {
+   "fat_data_clusters": 88694,
+   "fat_free_bytes": 15318528,
+   "rootfs_total_bytes": 533725184,
+   "rootfs_used_bytes": 358891520,
+   "rootfs_free_bytes": 174833664,
+   "rootfs_reserved_bytes": 0,
+   "rootfs_nonroot_available_bytes": 174833664
+  }
+ },
+ "packages": 172,
+ "locks_vs_base": [
+  "no change"
+ ],
+ "windows": {
+  "update_img_sha256": "1ad14594c458b9c1dbcd329d1c7560ac3408447512c0e7098fe5b0c6876a9215",
+  "zip_sha256": "5121d5ea170bba6089c3726d6308fc1a21a49a01c52cfb52a8cde355a11ef865"
+ },
+ "qemu": {
+  "qemu-userspace": "pass",
+  "qemu-rt-push": "pass",
+  "qemu-rt-settings": "pass",
+  "qemu-data-partition": "pass",
+  "qemu-debug-port": "pass",
+  "qemu-root-fsck": "pass"
+ },
+ "compare": {
+  "compared_with": "20261222-0355",
+  "kernel": [
+   "# Kernel outputs compared with 20261222-0355 (its kernel tree)",
+   "Image\tafb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565\tchanged",
+   "config\t91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af\tchanged",
+   "dtb\t01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334\tchanged",
+   "System.map\tfddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd\tchanged",
+   "Module.symvers\t6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b\tchanged",
+   "modules\t22 files\t0 identical",
+   "uname -v\t#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"
+  ],
+  "same_boot_files": {
+   "Image": false,
+   "rk3588-evb7-openEuler.dtb": false,
+   "extlinux/extlinux.conf": false
+  },
+  "gpt_bounds_identical": true,
+  "rootfs": {
+   "compared_with": "20261222-0355/rootfs/light.final.img.xz",
+   "method": "both images dumped with debugfs rdump as root in the builder container, then configs/rk1/compare-rootfs.py",
+   "paths_compared": 13275,
+   "payload_uid_gid_mode_match": 13244,
+   "differences": [
+    "etc/pki/ca-trust/extracted/java/cacerts",
+    "etc/shadow",
+    "etc/shadow-",
+    "etc/sysctl.d/90-rk1-rt.conf",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/ahci.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/ahci_platform.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libahci.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libahci_platform.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libata.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/cdrom/cdrom.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/media/usb/uvc/uvcvideo.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/ethernet/aquantia/atlantic/atlantic.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/veth.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/vxlan.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/scsi_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/scsi_transport_spi.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/sd_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/sr_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/virtio_scsi.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/spi/spidev.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/usb/storage/uas.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/usb/storage/usb-storage.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/vhost/vhost_net.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/ipvs/ip_vs.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/ipvs/ip_vs_rr.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/xt_ipvs.ko",
+    "var/lib/dnf/history.sqlite",
+    "var/lib/dnf/history.sqlite-shm",
+    "var/lib/dnf/history.sqlite-wal",
+    "var/lib/rpm/Index.db",
+    "var/lib/rpm/Packages.db"
+   ],
+   "critical_differences": [
+    "etc/shadow",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/ahci.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/ahci_platform.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libahci.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libahci_platform.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/ata/libata.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/cdrom/cdrom.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/media/usb/uvc/uvcvideo.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/ethernet/aquantia/atlantic/atlantic.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/veth.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/net/vxlan.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/scsi_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/scsi_transport_spi.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/sd_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/sr_mod.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/scsi/virtio_scsi.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/spi/spidev.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/usb/storage/uas.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/usb/storage/usb-storage.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/drivers/vhost/vhost_net.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/ipvs/ip_vs.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/ipvs/ip_vs_rr.ko",
+    "usr/lib/modules/5.10.0-rk1-rt62/kernel/net/netfilter/xt_ipvs.ko"
+   ]
+  }
+ },
+ "modkit": {
+  "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+  "kit": "20261225-2000-modkit1/rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label.tar.xz"
+ }
+}

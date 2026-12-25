@@ -1,0 +1,236 @@
+{
+ "deploy_and_run": {
+  "exit": 0,
+  "library_uploaded": true,
+  "threads": {
+   "rk1_app": "normal 0 0-3",
+   "mbddf-log": "normal 0 0-3",
+   "recorder": "normal 0 3",
+   "dds-status": "normal 0 2",
+   "dds-setpoint": "normal 0 2",
+   "tmr-status": "FIFO 30 1",
+   "dds-actuator": "FIFO 75 6",
+   "rt-sensor": "FIFO 85 4",
+   "rt-control": "FIFO 80 5"
+  },
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5658,
+    "missed": 169,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5626,
+    "missed": 197,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "crc": "hardware",
+  "recorded_lost": [
+   "5725",
+   "0"
+  ],
+  "read_back_ok": true,
+  "exit_shown": true,
+  "version": "MB_DDF 1.2.1, shared memory layout 0x5004,",
+  "left_running": "0",
+  "took_s": 34
+ },
+ "together_with_mbddf_1_2_0": {
+  "segment_created_by_1.2.1": {
+   "exit": 0,
+   "set": [
+    0,
+    "cmd://motor/setpoint #7: 45.0 deg"
+   ],
+   "seen_by_main": [
+    "new target 45 deg from process 2428"
+   ],
+   "monitor": [
+    0,
+    5
+   ],
+   "loops": {
+    "rt-sensor": {
+     "cpu": 4,
+     "prio": 85,
+     "cycles": 15387,
+     "missed": 6470,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    },
+    "rt-control": {
+     "cpu": 5,
+     "prio": 80,
+     "cycles": 15002,
+     "missed": 6864,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 1
+    }
+   },
+   "main_tail": [
+    "2026-12-25 09:09:31.847 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 146",
+    "2026-12-25 09:09:32.885 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 152",
+    "2026-12-25 09:09:33.235 [INFO] angle   42.5 ->   45.0 deg, output  0.06 | missed 3940, wake-up 82799/82799 us, total 362846/362846 us",
+    "2026-12-25 09:09:33.885 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 161",
+    "2026-12-25 09:09:34.337 [INFO] angle   42.3 ->   45.0 deg, output  0.05 | missed 4600, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:34.988 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 182",
+    "2026-12-25 09:09:35.325 [INFO] angle   41.3 ->   45.0 deg, output  0.06 | missed 5158, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:35.996 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 202",
+    "2026-12-25 09:09:36.325 [INFO] angle   42.6 ->   45.0 deg, output  0.05 | missed 5582, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:37.082 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 219",
+    "2026-12-25 09:09:37.325 [INFO] angle   43.0 ->   45.0 deg, output  0.06 | missed 5794, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:38.145 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 226",
+    "2026-12-25 09:09:38.327 [INFO] angle   42.7 ->   45.0 deg, output  0.05 | missed 5952, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:39.148 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 239",
+    "2026-12-25 09:09:39.326 [INFO] angle   41.9 ->   45.0 deg, output  0.06 | missed 6172, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:40.216 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 253",
+    "2026-12-25 09:09:40.326 [INFO] angle   42.7 ->   45.0 deg, output  0.05 | missed 6558, wake-up 96574/96574 us, total 362846/362846 us",
+    "2026-12-25 09:09:41.177 [INFO] recorded 15094 control cycles to /data/app/rk1_app.sdl, lost 0",
+    "2026-12-25 09:09:41.192 [INFO] MD5 a7d945d9a02f3f6f298b36c49385156f  /data/app/rk1_app.sdl",
+    "[INFO] --------------------------------------------------------------------------------",
+    "[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.",
+    "[INFO] thread        CPU  prio    cycles  missed | wake-up latency       | loop body      |  heap  page   pre-",
+    "[INFO]                                           |   p50  p99.9     max  | p99.9     max  | alloc faults  empted",
+    "[INFO] rt-sensor       4    85     15387    6470 |    234 364309  364309 |  11564   11564 |     0      0       0",
+    "[INFO] rt-control      5    80     15002    6864 |    253  96574   96574 | 278244  278244 |     0      0       1",
+    "[INFO] publish -> actuator callback           14994 samples  p50 194  p99.9 231103  max 231103 us",
+    "[INFO] sensor sample -> actuator write        14994 samples  p50 718  p99.9 362846  max 362846 us",
+    "[INFO] --------------------------------------------------------------------------------",
+    "[WARN] rt-sensor missed 6470 periods: its loop body or a thread above its priority takes too long",
+    "[WARN] rt-control missed 6864 periods: its loop body or a thread above its priority takes too long"
+   ],
+   "monitor_text": [
+    "topic                                messages   ring KiB",
+    "log://events                               15       1024",
+    "cmd://motor/setpoint                        7       1024",
+    "rt://motor/actuator                     11510       1024",
+    "telemetry://motor/status                  165       1024",
+    "rt://motor/sensor                       11869       1024",
+    "event: 2026-12-25 09:09:35.996 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 202",
+    "angle   42.6 /   45.0 deg  output  0.05  cycles 11780  missed 5582",
+    "angle   42.7 /   45.0 deg  output  0.05  cycles 12154  missed 5708",
+    "event: 2026-12-25 09:09:37.082 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 219",
+    "angle   43.0 /   45.0 deg  output  0.06  cycles 12567  missed 5794",
+    "angle   43.1 /   45.0 deg  output  0.06  cycles 13001  missed 5861",
+    "event: 2026-12-25 09:09:38.145 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 226",
+    "angle   42.7 /   45.0 deg  output  0.05  cycles 13409  missed 5952"
+   ],
+   "host_load": [
+    "12.94",
+    "10.25",
+    "13.68"
+   ]
+  },
+  "segment_created_by_1.2.0": {
+   "exit": 0,
+   "set": [
+    0,
+    "cmd://motor/setpoint #6: 45.0 deg"
+   ],
+   "seen_by_main": [
+    "new target 45 deg from process 2542"
+   ],
+   "monitor": [
+    0,
+    5
+   ]
+  },
+  "refused": 0,
+  "old_tail": [
+   "2026-12-25 09:09:59.001 [INFO] angle   78.5 ->   45.0 deg, output -0.34 | missed 15, wake-up 1884/4961 us, total 4825/4825 us",
+   "2026-12-25 09:10:00.000 [INFO] angle   44.9 ->   45.0 deg, output  0.05 | missed 28, wake-up 4961/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:01.001 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 30, wake-up 4961/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:02.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 33, wake-up 4961/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:03.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 33, wake-up 4961/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:04.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 4961/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:05.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1973/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:06.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1960/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:07.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1958/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:08.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1889/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:09.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1884/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:10.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1873/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:11.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 35, wake-up 1847/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:12.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 36, wake-up 1847/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:13.000 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 37, wake-up 1847/4961 us, total 7679/7679 us",
+   "2026-12-25 09:10:14.004 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 50, wake-up 1958/6247 us, total 7679/7679 us",
+   "2026-12-25 09:10:14.090 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 1",
+   "2026-12-25 09:10:15.198 [INFO] recorded 24872 control cycles to /data/old/rk1_app.sdl, lost 0",
+   "2026-12-25 09:10:15.207 [INFO] MD5 5d9e672c8ca9d91ab8ba982f22f094a8  /data/old/rk1_app.sdl",
+   "[INFO] --------------------------------------------------------------------------------",
+   "[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.",
+   "[INFO] thread        CPU  prio    cycles  missed | wake-up latency       | loop body      |  heap  page   pre-",
+   "[INFO]                                           |   p50  p99.9     max  | p99.9     max  | alloc faults  empted",
+   "[INFO] rt-sensor       4    85     24757     113 |     70  10734   10734 |    199    1293 |     0      0       0",
+   "[INFO] rt-control      5    80     24772      95 |     81   8270    8270 |    761    5609 |     0      0       0",
+   "[INFO] publish -> actuator callback           24772 samples  p50 74  p99.9 5817  max 5817 us",
+   "[INFO] sensor sample -> actuator write        24772 samples  p50 344  p99.9 11798  max 11798 us",
+   "[WARN] rt-sensor missed 113 periods: its loop body or a thread above its priority takes too long",
+   "[WARN] rt-control missed 95 periods: its loop body or a thread above its priority takes too long",
+   "[INFO] --------------------------------------------------------------------------------"
+  ],
+  "monitor_text_new": [
+   "topic                                messages   ring KiB",
+   "log://events                                0       1024",
+   "cmd://motor/setpoint                        6       1024",
+   "rt://motor/actuator                     10558       1024",
+   "telemetry://motor/status                  106       1024",
+   "rt://motor/sensor                       10560       1024",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 10962  missed 30",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 11460  missed 32",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 11959  missed 33",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 12459  missed 33",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 12959  missed 33"
+  ],
+  "took_s": 70
+ },
+ "other_processes": {
+  "set": [
+   0,
+   "cmd://motor/setpoint #6: 45.0 deg"
+  ],
+  "monitor": [
+   0,
+   [
+    "topic                                messages   ring KiB",
+    "log://events                                3       1024",
+    "cmd://motor/setpoint                        6       1024",
+    "rt://motor/actuator                     11202       1024",
+    "telemetry://motor/status                  115       1024",
+    "rt://motor/sensor                       11249       1024",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 11587  missed 190"
+   ],
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 14578  missed 199"
+  ],
+  "seen_by_main": [
+   "new target 45 deg from process 2681"
+  ],
+  "usage": "usage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\nusage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\n       ./rk1_app set DEGREES (-170 to 170) | monitor [SECONDS] | dump FILE [FIRST [COUNT]]",
+  "dump": [
+   0,
+   3,
+   [
+    "angle_deg",
+    "input_stale",
+    "rate_dps",
+    "saturated",
+    "sequence",
+    "setpoint_deg",
+    "t_sample_ns",
+    "torque"
+   ]
+  ],
+  "md5_matches_md5sum": true,
+  "took_s": 31
+ }
+}

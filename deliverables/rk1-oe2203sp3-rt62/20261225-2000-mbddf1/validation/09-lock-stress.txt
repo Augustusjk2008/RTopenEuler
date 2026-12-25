@@ -1,0 +1,9 @@
+1.2.1:
+OK   priorities 0-40: 300 publishers killed; survivors sent 11068 / 11420 / 16060 messages, longest publish 735.0 / 211.8 / 20.8 ms; reader got 107799, damaged 0, overwritten 0; priorities not given back: 0
+1.2.1 and 1.2.0 mixed, memory created by 1.2.1:
+OK   priorities 0-40: 144 publishers killed; survivors sent 6893 / 5200 / 5731 messages, longest publish 2042.5 / 217.1 / 1231.1 ms; reader got 31633, damaged 0, overwritten 0; priorities not given back: 0
+mixed, memory created by 1.2.0:
+OK   priorities 0-40: 128 publishers killed; survivors sent 7586 / 3884 / 4377 messages, longest publish 606.9 / 815.3 / 140.2 ms; reader got 82161, damaged 0, overwritten 0; priorities not given back: 0
+1.2.0:
+OK   priorities 0-40: 88 publishers killed; survivors sent 3881 / 2699 / 3085 messages, longest publish 202.2 / 138.0 / 118.3 ms; reader got 66568, damaged 0, overwritten 0; priorities not given back: 0
+[exit 0, 72 s]

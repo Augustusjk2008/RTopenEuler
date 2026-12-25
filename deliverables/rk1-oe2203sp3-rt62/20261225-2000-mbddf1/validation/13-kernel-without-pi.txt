@@ -1,0 +1,8 @@
+the functional self-test of the bundle as root while every priority-inheritance futex call returns ENOSYS;
+the locks then work without priority inheritance, as in 1.2.0: only test 25, which checks it with real-time priorities, may fail
+warnings "priority inheritance unsupported": 26
+[25] FAIL  write lock: takeover, priority inheritance   1476.2 ms
+       a real-time publish() waited 647 ms: the ordinary process that holds the write lock got no CPU time while a thread of a lower real-time priority computed for 600 ms (no priority inheritance)
+RESULT functional: 24 passed, 1 failed
+SUMMARY functional: FAIL, performance: skipped   (log: /tmp/mbddf-test-19700101-000028.log)
+[exit 0, 8 s]

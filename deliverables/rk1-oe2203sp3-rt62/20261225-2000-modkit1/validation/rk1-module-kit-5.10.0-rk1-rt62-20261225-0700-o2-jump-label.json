@@ -1,0 +1,42 @@
+{
+  "kit": "rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label",
+  "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+  "host_tools_static": true,
+  "rtbench_bundle": {
+    "tool_version": "1.5.1",
+    "file": "rk1_rtbench-20261225-0700-o2-jump-label.ko",
+    "sha256": "8c55c10e28d6cc9d5359d3fc4f6dc81fb9c6172f00ff011965025d65ba5a4c71"
+  },
+  "rk1_hello": {
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "kit_sha256": "e25cf1a3f2a1560ced9cc5b0f18ce0dc2b2c00a11328039444d5c206c9c173ee",
+    "full_tree_sha256": "e25cf1a3f2a1560ced9cc5b0f18ce0dc2b2c00a11328039444d5c206c9c173ee",
+    "kit_equals_full_tree": true
+  },
+  "rk1_rtbench": {
+    "vermagic": "5.10.0-rk1-rt62 SMP preempt_rt mod_unload aarch64",
+    "kit_sha256": "8c55c10e28d6cc9d5359d3fc4f6dc81fb9c6172f00ff011965025d65ba5a4c71",
+    "full_tree_sha256": "8c55c10e28d6cc9d5359d3fc4f6dc81fb9c6172f00ff011965025d65ba5a4c71",
+    "kit_equals_full_tree": true,
+    "equals_rtbench_bundle": true
+  },
+  "kit_read_only_during_builds": true,
+  "entries": 10299,
+  "skipped_symlinks": [
+    "scripts/dtc/include-prefixes/arc",
+    "scripts/dtc/include-prefixes/arm",
+    "scripts/dtc/include-prefixes/arm64",
+    "scripts/dtc/include-prefixes/c6x",
+    "scripts/dtc/include-prefixes/h8300",
+    "scripts/dtc/include-prefixes/microblaze",
+    "scripts/dtc/include-prefixes/mips",
+    "scripts/dtc/include-prefixes/nios2",
+    "scripts/dtc/include-prefixes/openrisc",
+    "scripts/dtc/include-prefixes/powerpc",
+    "scripts/dtc/include-prefixes/sh",
+    "scripts/dtc/include-prefixes/xtensa"
+  ],
+  "build_host_paths": [],
+  "compiler": "aarch64-openeuler-linux-gnu-gcc (crosstool-NG 1.26.0) 12.3.1 20230508",
+  "tested_utc": "2026-12-25T08:03:43Z"
+}

@@ -1,0 +1,46 @@
+MB_DDF test suite, 1970-01-01 00:03:02
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+  CPUs     8, user root
+  /dev/shm 1489 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.2.1-rk1-aarch64/lib/libMB_DDF.so.1.2.1
+  version  1.2.1
+  checksum CRC-32 with the lookup table
+[01] PASS  configuration file parsing                    4.3 ms
+[02] PASS  initialize and version                      437.5 ms
+[03] PASS  in-order delivery, content check             12.0 ms
+[04] PASS  read latest message                           0.7 ms
+[05] PASS  short read buffer truncates                   0.4 ms
+[06] PASS  checksum on/off and mixed                     0.8 ms
+[07] PASS  blocking read: timeout and wake-up          124.3 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         2.6 ms
+[09] PASS  callback subscriber                         106.9 ms
+[10] PASS  observer and sequence numbers               106.3 ms
+[11] PASS  slow reader overtaken by writer              24.9 ms
+[12] PASS  size and name rules, topic list               7.2 ms
+[13] PASS  publisher in another process                426.1 ms
+[14] PASS  fan-out to 3 subscriber processes           387.4 ms
+[15] PASS  recovery: lock holder dies                  193.0 ms
+1970-01-01 00:03:05.047 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+[16] PASS  recovery: publisher killed                  495.5 ms
+[17] PASS  shutdown and re-initialize                   41.7 ms
+[18] PASS  SystemTimer 10 ms period                    504.7 ms
+[19] PASS  CRC32 instructions match the table           57.7 ms
+[20] PASS  CRC32 implementations interoperate          146.7 ms
+[21] PASS  logging while the console is stalled        712.7 ms
+[22] PASS  log queue: order, overflow, long lines      175.2 ms
+[23] PASS  log callback that publishes messages        326.0 ms
+1970-01-01 00:03:08.209 [WARN] [register_subscriber_after_sequence:738] register_subscriber reclaiming exited owner pid=621 subscriber_id=12671636915365995664
+[24] PASS  recovery: waiting subscriber killed        1593.3 ms
+1970-01-01 00:03:08.865 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:03:09.109 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:03:09.331 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:03:09.678 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:03:09.935 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+[25] PASS  write lock: takeover, priority inheritance   2249.4 ms
+RESULT functional: 25 passed, 0 failed
+
+SUMMARY functional: PASS, performance: skipped   (log: /data/mb_ddf-1.2.1-rk1-aarch64/mbddf-test-19700101-000302.log)
+[exit 0, 10 s]

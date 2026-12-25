@@ -1,0 +1,757 @@
+Kernel self-tests (tools/testing/selftests of the kernel source, built for each kernel) in QEMU, 4 CPUs, 2 GiB; src/selftests/run.sh
+runs every test program once with a limit of 60 s (exit code 124: the limit was reached; 4: skipped), then FPSIMD registers
+across context switches on every CPU while signals arrive.
+
+== kernel of 20261225-2000 (-O2, jump labels; uname -v "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"): all tests (run.sh), then the last lines of each test's output
+#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+arm64/fake_sigreturn_bad_magic 0
+arm64/fake_sigreturn_bad_size 0
+arm64/fake_sigreturn_bad_size_for_magic0 0
+arm64/fake_sigreturn_duplicated_fpsimd 0
+arm64/fake_sigreturn_misaligned_sp 0
+arm64/fake_sigreturn_missing_fpsimd 0
+arm64/mangle_pstate_invalid_compat_toggle 0
+arm64/mangle_pstate_invalid_daif_bits 0
+arm64/mangle_pstate_invalid_mode_el1h 0
+arm64/mangle_pstate_invalid_mode_el1t 0
+arm64/mangle_pstate_invalid_mode_el2h 0
+arm64/mangle_pstate_invalid_mode_el2t 0
+arm64/mangle_pstate_invalid_mode_el3h 0
+arm64/mangle_pstate_invalid_mode_el3t 0
+arm64/tags_test 0
+breakpoints/breakpoint_test_arm64 0
+cgroup/test_core 4
+cgroup/test_freezer 4
+cgroup/test_memcontrol 4
+core/close_range_test 0
+filesystems/devpts_pts 4
+filesystems/dnotify_test 124
+futex/futex_requeue_pi 0
+futex/futex_requeue_pi_mismatched_ops 0
+futex/futex_requeue_pi_signal_restart 0
+futex/futex_wait_private_mapped_file 0
+futex/futex_wait_timeout 0
+futex/futex_wait_uninitialized_heap 0
+futex/futex_wait_wouldblock 0
+ipc/msgque 1
+kcmp/kcmp_test 0
+membarrier/membarrier_test_multi_thread 0
+membarrier/membarrier_test_single_thread 0
+mincore/mincore_selftest 1
+pidfd/pidfd_fdinfo_test 0
+pidfd/pidfd_getfd_test 0
+pidfd/pidfd_open_test 0
+pidfd/pidfd_poll_test 0
+pidfd/pidfd_setns_test 0
+pidfd/pidfd_test 124
+pidfd/pidfd_wait 0
+proc/fd-001-lookup 0
+proc/fd-002-posix-eq 0
+proc/fd-003-kthread 0
+proc/proc-loadavg-001 0
+proc/proc-multiple-procfs 0
+proc/proc-pid-vm 4
+proc/proc-self-map-files-001 0
+proc/proc-self-map-files-002 0
+proc/proc-self-syscall 0
+proc/proc-self-wchan 0
+proc/proc-uptime-001 0
+proc/proc-uptime-002 0
+proc/read 0
+proc/self 0
+proc/setns-dcache 0
+proc/setns-sysvipc 0
+proc/thread-self 0
+ptrace/get_syscall_info 0
+ptrace/peeksiginfo 0
+ptrace/vmaccess 1
+rseq/basic_percpu_ops_test 124
+rseq/basic_test 0
+seccomp/seccomp_bpf 0
+sigaltstack/sas 0
+sync/sync_test 4
+timens/clock_nanosleep 0
+timens/exec 0
+timens/futex 0
+timens/procfs 0
+timens/timens 0
+timens/timer 0
+timens/timerfd 0
+timers/inconsistency-check 0
+timers/mqueue-lat 0
+timers/nanosleep 0
+timers/nsleep-lat 124
+timers/posix_timers 0
+timers/rtcpie 4
+timers/set-timer-lat 124
+timers/threadtest 0
+tmpfs/bug-link-o-tmpfile 0
+vm/map_hugetlb 1
+vm/map_populate 0
+vm/mlock2-tests 0
+vm/mremap_dontunmap 0
+vm/on-fault-limit 1
+fpsimd-test mismatches=0 runs=1
+=== 542 s
+=== arm64.fake_sigreturn_bad_magic.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+Available space:3568
+Using badly built context - ERR: BAD MAGIC !
+SIG_OK -- SP:0x7FE0FFB2C0  si_addr@:0x7fe0ffb2c0  si_code:2  token@:0x7fe0ffa060  offset:-4704
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_BAD_MAGIC :: Trigger a sigreturn with a sigframe with a bad magic
+Calling sigreturn with fake sigframe sized:4688 at SP @7FE0FFA060
+=== arm64.fake_sigreturn_bad_size.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+Available space:3568
+uc context validated.
+Using badly built context - ERR: Bad size for esr_context
+SIG_OK -- SP:0x7FE9D69E00  si_addr@:0x7fe9d69e00  si_code:2  token@:0x7fe9d68ba0  offset:-4704
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_BAD_SIZE :: Triggers a sigreturn with a overrun __reserved area
+Calling sigreturn with fake sigframe sized:4688 at SP @7FE9D68BA0
+=== arm64.fake_sigreturn_bad_size_for_magic0.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+Available space:3568
+Using badly built context - ERR: Bad size for terminator
+SIG_OK -- SP:0x7FCA036430  si_addr@:0x7fca036430  si_code:2  token@:0x7fca0351d0  offset:-4704
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_BAD_SIZE_FOR_TERMINATOR :: Trigger a sigreturn using non-zero size terminator
+Calling sigreturn with fake sigframe sized:4688 at SP @7FCA0351D0
+=== arm64.fake_sigreturn_duplicated_fpsimd.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+Available space:3568
+Using badly built context - ERR: Multiple FPSIMD_MAGIC
+SIG_OK -- SP:0x7FE12B9850  si_addr@:0x7fe12b9850  si_code:2  token@:0x7fe12b85f0  offset:-4704
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_DUPLICATED_FPSIMD :: Triggers a sigreturn including two fpsimd_context
+Calling sigreturn with fake sigframe sized:4688 at SP @7FE12B85F0
+=== arm64.fake_sigreturn_misaligned_sp.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+SIG_OK -- SP:0x7FED187783  si_addr@:0x7fed187783  si_code:2  token@:0x7fed187783  offset:0
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_MISALIGNED_SP :: Triggers a sigreturn with a misaligned sigframe
+Calling sigreturn with fake sigframe sized:4688 at SP @7FED187783
+=== arm64.fake_sigreturn_missing_fpsimd.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+GOOD CONTEXT grabbed from sig_copyctx handler
+Handled SIG_COPYCTX
+Mangling template header. Spare space:4096
+Using badly built context - ERR: Missing FPSIMD
+SIG_OK -- SP:0x7FF5262650  si_addr@:0x7ff5262650  si_code:2  token@:0x7ff52613f0  offset:-4704
+==>> completed. PASS(1)
+# FAKE_SIGRETURN_MISSING_FPSIMD :: Triggers a sigreturn with a missing fpsimd_context
+Calling sigreturn with fake sigframe sized:4688 at SP @7FF52613F0
+=== arm64.mangle_pstate_invalid_compat_toggle.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FC1E0C8F0  si_addr@:0x7fc1e0c8f0  si_code:2  token@:(nil)  offset:-548713580784
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_STATE_TOGGLE :: Mangling uc_mcontext with INVALID STATE_TOGGLE
+=== arm64.mangle_pstate_invalid_daif_bits.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FD922BF30  si_addr@:0x7fd922bf30  si_code:2  token@:(nil)  offset:-549103779632
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_DAIF_BITS :: Mangling uc_mcontext with INVALID DAIF_BITS
+=== arm64.mangle_pstate_invalid_mode_el1h.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FEFF381A0  si_addr@:0x7feff381a0  si_code:2  token@:(nil)  offset:-549486559648
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL1h :: Mangling uc_mcontext INVALID MODE EL1h
+=== arm64.mangle_pstate_invalid_mode_el1t.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FE1D032D0  si_addr@:0x7fe1d032d0  si_code:2  token@:(nil)  offset:-549249364688
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL1t :: Mangling uc_mcontext INVALID MODE EL1t
+=== arm64.mangle_pstate_invalid_mode_el2h.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FE968AB00  si_addr@:0x7fe968ab00  si_code:2  token@:(nil)  offset:-549376797440
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL2h :: Mangling uc_mcontext INVALID MODE EL2h
+=== arm64.mangle_pstate_invalid_mode_el2t.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FE7A90BC0  si_addr@:0x7fe7a90bc0  si_code:2  token@:(nil)  offset:-549347462080
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL2t :: Mangling uc_mcontext INVALID MODE EL2t
+=== arm64.mangle_pstate_invalid_mode_el3h.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FDB4FBF90  si_addr@:0x7fdb4fbf90  si_code:2  token@:(nil)  offset:-549140283280
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL3h :: Mangling uc_mcontext INVALID MODE EL3h
+=== arm64.mangle_pstate_invalid_mode_el3t.txt
+Registered handlers for all signals.
+Detected MINSTKSIGSZ:4720
+Testcase initialized.
+uc context validated.
+Handled SIG_TRIG
+SIG_OK -- SP:0x7FF5C0A740  si_addr@:0x7ff5c0a740  si_code:2  token@:(nil)  offset:-549583890240
+==>> completed. PASS(1)
+# MANGLE_PSTATE_INVALID_MODE_EL3t :: Mangling uc_mcontext INVALID MODE EL3t
+=== arm64.tags_test.txt
+=== breakpoints.breakpoint_test_arm64.txt
+ok 203 Test size = 32 write offset = 0 watchpoint offset = 0
+# child did not single-step
+ok 204 Test size = 32 write offset = 0 watchpoint offset = 32
+# child did not single-step
+ok 205 Test size = 32 write offset = 32 watchpoint offset = 0
+ok 206 Test size = 32 write offset = 32 watchpoint offset = 32
+# child did not single-step
+ok 207 Test size = 32 write offset = 32 watchpoint offset = 64
+ok 208 Test size = 1 write offset = -1 watchpoint offset = -8
+ok 209 Test size = 2 write offset = -2 watchpoint offset = -8
+ok 210 Test size = 4 write offset = -4 watchpoint offset = -8
+ok 211 Test size = 8 write offset = -8 watchpoint offset = -8
+ok 212 Test size = 16 write offset = -16 watchpoint offset = -8
+ok 213 Test size = 32 write offset = -32 watchpoint offset = -8
+# Totals: pass:213 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== cgroup.test_core.txt
+1..0 # SKIP cgroup v2 isn't mounted
+=== cgroup.test_freezer.txt
+1..0 # SKIP cgroup v2 isn't mounted
+=== cgroup.test_memcontrol.txt
+1..0 # SKIP cgroup v2 isn't mounted
+=== core.close_range_test.txt
+TAP version 13
+1..3
+# Starting 3 tests from 1 test cases.
+#  RUN           global.core_close_range ...
+#            OK  global.core_close_range
+ok 1 global.core_close_range
+#  RUN           global.close_range_unshare ...
+#            OK  global.close_range_unshare
+ok 2 global.close_range_unshare
+#  RUN           global.close_range_unshare_capped ...
+#            OK  global.close_range_unshare_capped
+ok 3 global.close_range_unshare_capped
+# PASSED: 3 / 3 tests passed.
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== filesystems.devpts_pts.txt
+Standard input file descriptor is not attached to a terminal. Skipping test
+=== filesystems.dnotify_test.txt
+=== fpsimd-test.txt
+Vector length:	128 bits
+PID:	44625
+Vector length:	128 bits
+PID:	44626Vector length:	Vector length:	
+128128 bits
+ bits
+PID:	PID:	4462844627
+
+Vector length:	128 bits
+PID:	44629
+Terminated by signal Terminated by signal Terminated by signal Terminated by signal 15Terminated by signal 151515, no error, iterations=15, no error, iterations=, no error, iterations=, no error, iter
+1
+
+
+
+=== futex.futex_requeue_pi.txt
+TAP version 13
+1..1
+# futex_requeue_pi: Test requeue functionality
+# 	Arguments: broadcast=0 locked=0 owner=0 timeout=0ns
+ok 1 futex-requeue-pi
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_requeue_pi_mismatched_ops.txt
+TAP version 13
+1..1
+# futex_requeue_pi_mismatched_ops: Detect mismatched requeue_pi operations
+ok 1 futex-requeue-pi-mismatched-ops
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_requeue_pi_signal_restart.txt
+TAP version 13
+1..1
+# futex_requeue_pi_signal_restart: Test signal handling during requeue_pi
+# 	Arguments: <none>
+ok 1 futex-requeue-pi-signal-restart
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_wait_private_mapped_file.txt
+TAP version 13
+1..1
+# futex_wait_private_mapped_file: Test the futex value of private file mappings in FUTEX_WAIT
+ok 1 futex-wait-private-mapped-file
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_wait_timeout.txt
+TAP version 13
+1..1
+# futex_wait_timeout: Block on a futex and wait for timeout
+# 	Arguments: timeout=100000ns
+ok 1 futex-wait-timeout
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_wait_uninitialized_heap.txt
+TAP version 13
+1..1
+# futex_wait_uninitialized_heap: Test the uninitialized futex value in FUTEX_WAIT
+ok 1 futex-wait-uninitialized-heap
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== futex.futex_wait_wouldblock.txt
+TAP version 13
+1..1
+# futex_wait_wouldblock: Test the unexpected futex value in FUTEX_WAIT
+ok 1 futex-wait-wouldblock
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== ipc.msgque.txt
+Failed to copy IPC message: Function not implemented (38)
+Failed to dump queue: -38
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== kcmp.kcmp_test.txt
+pid1:    766 pid2:    767 FD:  1 FILES:  1 VM:  1 FS:  1 SIGHAND:  1 IO:  0 SYSVSEM:  0 INV: -1
+PASS: 0 returned as expected
+PASS: 0 returned as expected
+PASS: 0 returned as expected
+# Planned tests != run tests (0 != 3)
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+# Planned tests != run tests (0 != 3)
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== membarrier.membarrier_test_multi_thread.txt
+1..13
+ok 1 sys_membarrier available
+ok 2 sys membarrier invalid command test: command = -1, flags = 0, errno = 22. Failed as expected
+ok 3 sys membarrier MEMBARRIER_CMD_QUERY invalid flags test: flags = 1, errno = 22. Failed as expected
+ok 4 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED not registered failure test: flags = 0, errno = 1
+ok 5 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE not registered failure test: flags = 0, errno = 1
+ok 6 sys membarrier MEMBARRIER_CMD_GLOBAL test: flags = 0
+ok 7 sys membarrier MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED test: flags = 0
+ok 8 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED test: flags = 0
+ok 9 sys membarrier MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE test: flags = 0
+ok 10 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE test: flags = 0
+ok 11 sys membarrier MEMBARRIER_CMD_GLOBAL_EXPEDITED test: flags = 0
+ok 12 sys membarrier MEMBARRIER_CMD_REGISTER_GLOBAL_EXPEDITED test: flags = 0
+ok 13 sys membarrier MEMBARRIER_CMD_GLOBAL_EXPEDITED test: flags = 0
+# Totals: pass:13 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== membarrier.membarrier_test_single_thread.txt
+1..13
+ok 1 sys_membarrier available
+ok 2 sys membarrier invalid command test: command = -1, flags = 0, errno = 22. Failed as expected
+ok 3 sys membarrier MEMBARRIER_CMD_QUERY invalid flags test: flags = 1, errno = 22. Failed as expected
+ok 4 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED not registered failure test: flags = 0, errno = 1
+ok 5 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE not registered failure test: flags = 0, errno = 1
+ok 6 sys membarrier MEMBARRIER_CMD_GLOBAL test: flags = 0
+ok 7 sys membarrier MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED test: flags = 0
+ok 8 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED test: flags = 0
+ok 9 sys membarrier MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE test: flags = 0
+ok 10 sys membarrier MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE test: flags = 0
+ok 11 sys membarrier MEMBARRIER_CMD_GLOBAL_EXPEDITED test: flags = 0
+ok 12 sys membarrier MEMBARRIER_CMD_REGISTER_GLOBAL_EXPEDITED test: flags = 0
+ok 13 sys membarrier MEMBARRIER_CMD_GLOBAL_EXPEDITED test: flags = 0
+# Totals: pass:13 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== mincore.mincore_selftest.txt
+ok 2 global.check_anonymous_locked_pages
+#  RUN           global.check_huge_pages ...
+# mincore_selftest.c:157:check_huge_pages:mmap error: Invalid argument
+# mincore_selftest.c:160:check_huge_pages:Expected 0 (0) == retval (-1)
+# check_huge_pages: Test terminated by assertion
+#          FAIL  global.check_huge_pages
+not ok 3 global.check_huge_pages
+#  RUN           global.check_file_mmap ...
+#            OK  global.check_file_mmap
+ok 4 global.check_file_mmap
+#  RUN           global.check_tmpfs_mmap ...
+#            OK  global.check_tmpfs_mmap
+ok 5 global.check_tmpfs_mmap
+# FAILED: 4 / 5 tests passed.
+# Totals: pass:4 fail:1 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_fdinfo_test.txt
+TAP version 13
+1..2
+# New child: 802, fd: 3
+# New child: 803, fd: 4
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+ok 1 pidfd check for NSpid in fdinfo test: Passed
+# New child: 804, fd: 3
+# waitpid WEXITSTATUS=0
+ok 2 pidfd check fdinfo for dead process test: Passed
+# Totals: pass:2 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_getfd_test.txt
+# Starting 4 tests from 2 test cases.
+#  RUN           global.flags_set ...
+#            OK  global.flags_set
+ok 1 global.flags_set
+#  RUN           child.disable_ptrace ...
+#            OK  child.disable_ptrace
+ok 2 child.disable_ptrace
+#  RUN           child.fetch_fd ...
+#            OK  child.fetch_fd
+ok 3 child.fetch_fd
+#  RUN           child.test_unknown_fd ...
+#            OK  child.test_unknown_fd
+ok 4 child.test_unknown_fd
+# PASSED: 4 / 4 tests passed.
+# Totals: pass:4 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_open_test.txt
+1..3
+ok 1 do not allow invalid pid test: passed
+ok 2 do not allow invalid flag test: passed
+ok 3 open a new pidfd test: passed
+# pidfd 3 refers to process with pid 821
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_poll_test.txt
+# running pidfd poll test for 10000 iterations
+ok 1 pidfd poll test: pass
+# Planned tests != run tests (0 != 1)
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_setns_test.txt
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to pid namespace of 10862 via nsfd 26
+# pidfd_setns_test.c:532:no_foul_play:Operation not permitted - Correctly failed to setns to uts namespace of 10862 via pidfd 19
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to uts namespace of 10862 via nsfd 29
+# pidfd_setns_test.c:532:no_foul_play:Operation not permitted - Correctly failed to setns to ipc namespace of 10862 via pidfd 19
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to ipc namespace of 10862 via nsfd 32
+# pidfd_setns_test.c:532:no_foul_play:Operation not permitted - Correctly failed to setns to net namespace of 10862 via pidfd 19
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to net namespace of 10862 via nsfd 35
+# pidfd_setns_test.c:532:no_foul_play:Operation not permitted - Correctly failed to setns to cgroup namespace of 10862 via pidfd 19
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to cgroup namespace of 10862 via nsfd 38
+# pidfd_setns_test.c:532:no_foul_play:Operation not permitted - Correctly failed to setns to time namespace of 10862 via pidfd 19
+# pidfd_setns_test.c:541:no_foul_play:Operation not permitted - Correctly failed to setns to time namespace of 10862 via nsfd 44
+#            OK  current_nsset.no_foul_play
+ok 7 current_nsset.no_foul_play
+# PASSED: 7 / 7 tests passed.
+# Totals: pass:7 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_test.txt
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+=== pidfd.pidfd_wait.txt
+TAP version 13
+1..3
+# Starting 3 tests from 1 test cases.
+#  RUN           global.wait_simple ...
+#            OK  global.wait_simple
+ok 1 global.wait_simple
+#  RUN           global.wait_states ...
+#            OK  global.wait_states
+ok 2 global.wait_states
+#  RUN           global.wait_nonblock ...
+#            OK  global.wait_nonblock
+ok 3 global.wait_nonblock
+# PASSED: 3 / 3 tests passed.
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== proc.fd-001-lookup.txt
+=== proc.fd-002-posix-eq.txt
+=== proc.fd-003-kthread.txt
+=== proc.proc-loadavg-001.txt
+=== proc.proc-multiple-procfs.txt
+=== proc.proc-pid-vm.txt
+=== proc.proc-self-map-files-001.txt
+=== proc.proc-self-map-files-002.txt
+=== proc.proc-self-syscall.txt
+=== proc.proc-self-wchan.txt
+=== proc.proc-uptime-001.txt
+=== proc.proc-uptime-002.txt
+=== proc.read.txt
+=== proc.self.txt
+=== proc.setns-dcache.txt
+=== proc.setns-sysvipc.txt
+=== proc.thread-self.txt
+=== ptrace.get_syscall_info.txt
+TAP version 13
+1..1
+# Starting 1 tests from 1 test cases.
+#  RUN           global.get_syscall_info ...
+#            OK  global.get_syscall_info
+ok 1 global.get_syscall_info
+# PASSED: 1 / 1 tests passed.
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== ptrace.peeksiginfo.txt
+PASS
+=== ptrace.vmaccess.txt
+TAP version 13
+1..2
+# Starting 2 tests from 1 test cases.
+#  RUN           global.vmaccess ...
+#            OK  global.vmaccess
+ok 1 global.vmaccess
+#  RUN           global.attach ...
+# attach: Test terminated by timeout
+#          FAIL  global.attach
+not ok 2 global.attach
+# FAILED: 1 / 2 tests passed.
+# Totals: pass:1 fail:1 xfail:0 xpass:0 skip:0 error:0
+=== rseq.basic_percpu_ops_test.txt
+=== rseq.basic_test.txt
+testing current cpu
+=== seccomp.seccomp_bpf.txt
+ok 83 TSYNC.two_sibling_want_nnp
+#  RUN           TSYNC.two_siblings_with_no_filter ...
+#            OK  TSYNC.two_siblings_with_no_filter
+ok 84 TSYNC.two_siblings_with_no_filter
+#  RUN           TSYNC.two_siblings_with_one_divergence ...
+#            OK  TSYNC.two_siblings_with_one_divergence
+ok 85 TSYNC.two_siblings_with_one_divergence
+#  RUN           TSYNC.two_siblings_with_one_divergence_no_tid_in_err ...
+#            OK  TSYNC.two_siblings_with_one_divergence_no_tid_in_err
+ok 86 TSYNC.two_siblings_with_one_divergence_no_tid_in_err
+#  RUN           TSYNC.two_siblings_not_under_filter ...
+#            OK  TSYNC.two_siblings_not_under_filter
+ok 87 TSYNC.two_siblings_not_under_filter
+# PASSED: 87 / 87 tests passed.
+# Totals: pass:86 fail:0 xfail:0 xpass:0 skip:1 error:0
+=== sigaltstack.sas.txt
+TAP version 13
+1..3
+ok 1 Initial sigaltstack state was SS_DISABLE
+# [RUN]	signal USR1
+ok 2 sigaltstack is disabled in sighandler
+# [RUN]	switched to user ctx
+# [RUN]	signal USR2
+# [OK]	Stack preserved
+ok 3 sigaltstack is still SS_AUTODISARM after signal
+# Totals: pass:3 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== sync.sync_test.txt
+TAP version 13
+1..0 # SKIP Sync framework not supported by kernel
+=== timens.clock_nanosleep.txt
+1..4
+ok 1 clockid: 1 abs:0
+ok 2 clockid: 1 abs:1
+ok 3 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+ok 4 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+# Totals: pass:2 fail:0 xfail:0 xpass:0 skip:2 error:0
+=== timens.exec.txt
+1..1
+ok 1 exec
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timens.futex.txt
+1..2
+ok 1 futex with the 0 clockid
+ok 2 futex with the 1 clockid
+# Totals: pass:2 fail:0 xfail:0 xpass:0 skip:0 error:0
+1..2
+=== timens.procfs.txt
+1..1
+ok 1 Passed for /proc/uptime
+# Totals: pass:1 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timens.timens.txt
+1..10
+ok 1 Passed for CLOCK_BOOTTIME (syscall)
+ok 2 Passed for CLOCK_BOOTTIME (vdso)
+ok 3 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+ok 4 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+ok 5 Passed for CLOCK_MONOTONIC (syscall)
+ok 6 Passed for CLOCK_MONOTONIC (vdso)
+ok 7 Passed for CLOCK_MONOTONIC_COARSE (syscall)
+ok 8 Passed for CLOCK_MONOTONIC_COARSE (vdso)
+ok 9 Passed for CLOCK_MONOTONIC_RAW (syscall)
+ok 10 Passed for CLOCK_MONOTONIC_RAW (vdso)
+# Totals: pass:8 fail:0 xfail:0 xpass:0 skip:2 error:0
+=== timens.timer.txt
+1..3
+ok 1 clockid=7
+ok 2 clockid=1
+ok 3 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+# Totals: pass:2 fail:0 xfail:0 xpass:0 skip:1 error:0
+1..3
+=== timens.timerfd.txt
+1..3
+ok 1 clockid=7
+ok 2 clockid=1
+ok 3 # SKIP CLOCK_BOOTTIME_ALARM isn't supported
+# Totals: pass:2 fail:0 xfail:0 xpass:0 skip:1 error:0
+1..3
+=== timers.inconsistency-check.txt
+Consistent CLOCK_REALTIME                 [OK]
+Consistent CLOCK_MONOTONIC                [OK]
+Consistent CLOCK_PROCESS_CPUTIME_ID       [OK]
+Consistent CLOCK_THREAD_CPUTIME_ID        [OK]
+Consistent CLOCK_MONOTONIC_RAW            [OK]
+Consistent CLOCK_REALTIME_COARSE          [OK]
+Consistent CLOCK_MONOTONIC_COARSE         [OK]
+Consistent CLOCK_BOOTTIME                 [OK]
+Consistent CLOCK_TAI                      [OK]
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timers.mqueue-lat.txt
+Mqueue latency :                          [OK]
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timers.nanosleep.txt
+Nanosleep CLOCK_REALTIME                  [OK]
+Nanosleep CLOCK_MONOTONIC                 [OK]
+Nanosleep CLOCK_MONOTONIC_RAW             [UNSUPPORTED]
+Nanosleep CLOCK_REALTIME_COARSE           [UNSUPPORTED]
+Nanosleep CLOCK_MONOTONIC_COARSE          [UNSUPPORTED]
+Nanosleep CLOCK_BOOTTIME                  [OK]
+Nanosleep CLOCK_REALTIME_ALARM            [UNSUPPORTED]
+Nanosleep CLOCK_BOOTTIME_ALARM            [UNSUPPORTED]
+Nanosleep CLOCK_TAI                       [OK]
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timers.nsleep-lat.txt
+nsleep latency CLOCK_REALTIME             [OK]
+nsleep latency CLOCK_MONOTONIC            [OK]
+nsleep latency CLOCK_MONOTONIC_RAW        [UNSUPPORTED]
+nsleep latency CLOCK_REALTIME_COARSE      [UNSUPPORTED]
+nsleep latency CLOCK_MONOTONIC_COARSE     [UNSUPPORTED]
+nsleep latency CLOCK_BOOTTIME             
+=== timers.posix_timers.txt
+Testing posix timers. False negative may happen on CPU execution 
+based timers if other threads run on the CPU...
+Check itimer virtual... Diff too high: 2663444..[FAIL]
+Check itimer prof... [OK]
+Check itimer real... [OK]
+Check timer_create() per thread... [OK]
+Check timer_create() per process... [OK]
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== timers.rtcpie.txt
+Default RTC /dev/rtc0 does not exist. Test Skipped!
+=== timers.set-timer-lat.txt
+=== timers.threadtest.txt
+Thu, 01 Jan 1970 00:08:35 +0000
+Testing consistency with 8 threads for 30 seconds: [OK]
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== tmpfs.bug-link-o-tmpfile.txt
+=== vm.map_hugetlb.txt
+mmap: Invalid argument
+Default size hugepages
+Mapping 256 Mbytes
+=== vm.map_populate.txt
+=== vm.mlock2-tests.txt
+=== vm.mremap_dontunmap.txt
+OK
+=== vm.on-fault-limit.txt
+mmap should have failed, but didn't
+
+== kernel of 20261222-0355 (-Os, without jump labels; uname -v "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC"): the ten tests that failed or reached the limit on the new kernel (some.sh)
+#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1
+filesystems/dnotify_test 124
+ipc/msgque 1
+mincore/mincore_selftest 1
+pidfd/pidfd_test 124
+ptrace/vmaccess 1
+rseq/basic_percpu_ops_test 124
+timers/nsleep-lat 124
+timers/set-timer-lat 124
+vm/map_hugetlb 1
+vm/on-fault-limit 1
+=== 341 s
+=== filesystems.dnotify_test.txt
+=== ipc.msgque.txt
+Failed to copy IPC message: Function not implemented (38)
+Failed to dump queue: -38
+# Totals: pass:0 fail:0 xfail:0 xpass:0 skip:0 error:0
+=== mincore.mincore_selftest.txt
+ok 2 global.check_anonymous_locked_pages
+#  RUN           global.check_huge_pages ...
+# mincore_selftest.c:157:check_huge_pages:mmap error: Invalid argument
+# mincore_selftest.c:160:check_huge_pages:Expected 0 (0) == retval (-1)
+# check_huge_pages: Test terminated by assertion
+#          FAIL  global.check_huge_pages
+not ok 3 global.check_huge_pages
+#  RUN           global.check_file_mmap ...
+#            OK  global.check_file_mmap
+ok 4 global.check_file_mmap
+#  RUN           global.check_tmpfs_mmap ...
+#            OK  global.check_tmpfs_mmap
+ok 5 global.check_tmpfs_mmap
+# FAILED: 4 / 5 tests passed.
+# Totals: pass:4 fail:1 xfail:0 xpass:0 skip:0 error:0
+=== pidfd.pidfd_test.txt
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+# waitpid WEXITSTATUS=0
+=== ptrace.vmaccess.txt
+TAP version 13
+1..2
+# Starting 2 tests from 1 test cases.
+#  RUN           global.vmaccess ...
+#            OK  global.vmaccess
+ok 1 global.vmaccess
+#  RUN           global.attach ...
+# attach: Test terminated by timeout
+#          FAIL  global.attach
+not ok 2 global.attach
+# FAILED: 1 / 2 tests passed.
+# Totals: pass:1 fail:1 xfail:0 xpass:0 skip:0 error:0
+=== rseq.basic_percpu_ops_test.txt
+=== timers.nsleep-lat.txt
+nsleep latency CLOCK_REALTIME             [OK]
+nsleep latency CLOCK_MONOTONIC            [OK]
+nsleep latency CLOCK_MONOTONIC_RAW        [UNSUPPORTED]
+nsleep latency CLOCK_REALTIME_COARSE      [UNSUPPORTED]
+nsleep latency CLOCK_MONOTONIC_COARSE     [UNSUPPORTED]
+nsleep latency CLOCK_BOOTTIME             
+=== timers.set-timer-lat.txt
+=== vm.map_hugetlb.txt
+mmap: Invalid argument
+Default size hugepages
+Mapping 256 Mbytes
+=== vm.on-fault-limit.txt
+mmap should have failed, but didn't

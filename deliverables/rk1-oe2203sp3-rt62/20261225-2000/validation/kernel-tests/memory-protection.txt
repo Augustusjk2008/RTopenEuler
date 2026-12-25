@@ -1,0 +1,84 @@
+Page tables of the linear map and memory protection in QEMU: 2 CPUs, 2 GiB, the image of 20261225-2000.
+src/ptcheck/ptcheck.c (a module that walks the kernel page tables and tries the writes) and src/ptcheck/mem.sh, which then runs the
+kernel's crash tests (LKDTM) for memory protection. Each LKDTM test must end the shell that triggers it (exit 139) with an Oops.
+
+== rodata=full (the default of all earlier batches), the kernel of 20261225-2000
+#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+skew_tick=1 rodata=on rodata=full
+linear map 2048 MiB: 0 MiB in 1 GiB blocks, 20 MiB in 2 MiB blocks, 0 KiB in 64 KiB runs, 2076672 KiB in 4 KiB pages; read-only 21264 KiB
+write to kernel code                        refused
+write to kernel code, linear map            refused
+write to module code                        refused
+write to module constants                   refused
+write to module data                        allowed
+write to module code, linear map            refused
+write to module constants, linear map       refused
+vm/mem.sh: line 6:   364 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_RO: exit 139  Internal error: Oops: 9600004e [#1] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad rodata write at ADDR|
+vm/mem.sh: line 6:   389 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_RO_AFTER_INIT: exit 139  Internal error: Oops: 9600004e [#2] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad ro_after_init write at ADDR|
+vm/mem.sh: line 6:   411 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_KERN: exit 139  Internal error: Oops: 9600004f [#3] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad 6336572 byte write at ADDR|
+vm/mem.sh: line 6:   438 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_DATA: exit 139  Internal error: Oops: 8600000f [#4] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   461 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_STACK: exit 139  Internal error: Oops: 8600000f [#5] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   483 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_KMALLOC: exit 139  Internal error: Oops: 8600000f [#6] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   504 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_VMALLOC: exit 139  Internal error: Oops: 8600000f [#7] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   528 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_RODATA: exit 139  Internal error: Oops: 8600000e [#8] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   550 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_USERSPACE: exit 139  Internal error: Oops: 8600000f [#9] PREEMPT_RT SMP|Unable to handle kernel execution of user memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   572 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_NULL: exit 139  Internal error: Oops: 86000005 [#10] PREEMPT_RT SMP|Unable to handle kernel NULL pointer dereference at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   594 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+ACCESS_USERSPACE: exit 139  Internal error: Oops: 9600000f [#11] PREEMPT_RT SMP|Unable to handle kernel access to user memory outside uaccess routines at virtual address ADDR|lkdtm: attempting bad read at ADDR|
+vm/mem.sh: line 6:   618 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+ACCESS_NULL: exit 139  Internal error: Oops: 96000005 [#12] PREEMPT_RT SMP|Unable to handle kernel NULL pointer dereference at virtual address ADDR|lkdtm: attempting bad read at ADDR|
+CORRUPT_LIST_ADD: exit 0  lkdtm: attempting corrupted list addition|lkdtm: attempting good list addition|
+CORRUPT_LIST_DEL: exit 0  lkdtm: attempting corrupted list removal|lkdtm: attempting good list removal|
+
+== rodata=on (the command line of 20261225-2000)
+#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+skew_tick=1 rodata=on
+linear map 2048 MiB: 1024 MiB in 1 GiB blocks, 1022 MiB in 2 MiB blocks, 1536 KiB in 64 KiB runs, 512 KiB in 4 KiB pages; read-only 20992 KiB
+write to kernel code                        refused
+write to kernel code, linear map            refused
+write to module code                        refused
+write to module constants                   refused
+write to module data                        allowed
+write to module code, linear map            allowed
+write to module constants, linear map       allowed
+vm/mem.sh: line 6:   361 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_RO: exit 139  Internal error: Oops: 9600004e [#1] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad rodata write at ADDR|
+vm/mem.sh: line 6:   386 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_RO_AFTER_INIT: exit 139  Internal error: Oops: 9600004e [#2] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad ro_after_init write at ADDR|
+vm/mem.sh: line 6:   412 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+WRITE_KERN: exit 139  Internal error: Oops: 9600004f [#3] PREEMPT_RT SMP|Unable to handle kernel write to read-only memory at virtual address ADDR|lkdtm: attempting bad 6336572 byte write at ADDR|
+vm/mem.sh: line 6:   427 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_DATA: exit 139  Internal error: Oops: 8600000f [#4] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   451 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_STACK: exit 139  Internal error: Oops: 8600000f [#5] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   484 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_KMALLOC: exit 139  Internal error: Oops: 8600000e [#6] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   506 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_VMALLOC: exit 139  Internal error: Oops: 8600000f [#7] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   529 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_RODATA: exit 139  Internal error: Oops: 8600000e [#8] PREEMPT_RT SMP|Unable to handle kernel execute from non-executable memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   552 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_USERSPACE: exit 139  Internal error: Oops: 8600000f [#9] PREEMPT_RT SMP|Unable to handle kernel execution of user memory at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   574 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+EXEC_NULL: exit 139  Internal error: Oops: 86000005 [#10] PREEMPT_RT SMP|Unable to handle kernel NULL pointer dereference at virtual address ADDR|lkdtm: attempting bad execution at ADDR|lkdtm: attempting ok execution at ADDR|
+vm/mem.sh: line 6:   596 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+ACCESS_USERSPACE: exit 139  Internal error: Oops: 9600000f [#11] PREEMPT_RT SMP|Unable to handle kernel access to user memory outside uaccess routines at virtual address ADDR|lkdtm: attempting bad read at ADDR|
+vm/mem.sh: line 6:   620 Segmentation fault      ( echo $t > $D ) 2> /dev/null
+ACCESS_NULL: exit 139  Internal error: Oops: 96000005 [#12] PREEMPT_RT SMP|Unable to handle kernel NULL pointer dereference at virtual address ADDR|lkdtm: attempting bad read at ADDR|
+CORRUPT_LIST_ADD: exit 0  lkdtm: attempting corrupted list addition|lkdtm: attempting good list addition|
+CORRUPT_LIST_DEL: exit 0  lkdtm: attempting corrupted list removal|lkdtm: attempting good list removal|
+REFCOUNT_INC_OVERFLOW: exit 0   refcount_warn_saturate+0x74/0xN|WARNING: CPU: 0 PID: 670 at source/lib/refcount.c:22 refcount_warn_saturate+0x74/0xN|lkdtm: Overflow detected: saturated|lkdtm: attempting bad refcount_inc() overflow|lkdtm: attempting good refcount_inc() without overflow|lr : 
+REFCOUNT_ADD_OVERFLOW: exit 0  lkdtm: Overflow detected: saturated|lkdtm: attempting bad refcount_add() overflow|lkdtm: attempting good refcount_add() without overflow|
+REFCOUNT_INC_NOT_ZERO_OVERFLOW: exit 0   __refcount_add_not_zero.constprop.0+0x8c/0xac| refcount_warn_saturate+0x9c/0xN|WARNING: CPU: 1 PID: 694 at source/lib/refcount.c:19 refcount_warn_saturate+0x9c/0xN|lkdtm: Overflow detected: saturated|lkdtm: attempting bad refcount_inc_not_zero() overflow|lr :
+REFCOUNT_DEC_ZERO: exit 0   refcount_warn_saturate+0x13c/0xN|WARNING: CPU: 1 PID: 706 at source/lib/refcount.c:31 refcount_warn_saturate+0x13c/0xN|lkdtm: Zero detected: saturated|lkdtm: attempting bad refcount_dec() to zero|lkdtm: attempting good refcount_dec()|lr : refcount_warn_satura
+REFCOUNT_DEC_NEGATIVE: exit 0  lkdtm: Negative detected: saturated|lkdtm: attempting bad refcount_dec() below zero|

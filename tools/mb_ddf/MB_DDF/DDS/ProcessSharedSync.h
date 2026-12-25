@@ -9,6 +9,13 @@ namespace MB_DDF {
 namespace DDS {
 namespace Sync {
 
+/**
+ * @brief 在共享内存中建立一个跨进程的互斥锁
+ *
+ * 锁带优先级继承：持锁的线程优先级较低而有实时线程在等时，内核让它按等待者的优先级运行，直到放开锁。
+ * 否则中等优先级的线程可以一直占着 CPU，持锁的线程得不到运行，实时线程要陪着它们一起等。
+ * 锁的种类记在锁里，由建立它的进程决定；1.2.0 建立的段里是没有优先级继承的锁，照常可用。
+ */
 bool init_process_shared_mutex(pthread_mutex_t& mutex, bool robust);
 bool mutex_is_usable(pthread_mutex_t& mutex);
 

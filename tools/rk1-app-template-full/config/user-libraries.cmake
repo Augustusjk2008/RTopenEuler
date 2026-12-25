@@ -1,4 +1,4 @@
-# 使用 sysroot 包中的 MB_DDF 1.2.0：ON 或 OFF。本模板的代码都用到它，保持 ON。
+# 使用 sysroot 包中的 MB_DDF 1.2.1：ON 或 OFF。本模板的代码都用到它，保持 ON。
 set(RK1_USE_MB_DDF ON)
 
 # 板子上的 MB_DDF 从哪里来：

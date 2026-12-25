@@ -1,0 +1,49 @@
+{
+ "kernel_command_line": "console=ttyAMA0 root=/dev/vda ro rootwait systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem skew_tick=1 rodata=on",
+ "settings": {
+  "sched_rt_runtime_us": -1,
+  "tick_offsets_ns": [
+   0,
+   62500,
+   125000,
+   187500,
+   250000,
+   312500,
+   375000,
+   437500
+  ]
+ },
+ "busy_thread": {
+  "shipped": {
+   "limit_us": -1,
+   "bandwidth_timer_runs": 0,
+   "pauses_ms": [],
+   "throttling_message": false
+  },
+  "kernel_default": {
+   "limit_us": 950000,
+   "bandwidth_timer_runs": 3,
+   "pauses_ms": [
+    49.0,
+    50.0
+   ],
+   "throttling_message": true
+  },
+  "restored": {
+   "limit_us": -1,
+   "bandwidth_timer_runs": 0,
+   "pauses_ms": [],
+   "throttling_message": true
+  }
+ },
+ "clean_poweroff": true,
+ "checks": {
+  "ticks_spread": true,
+  "no_limit_after_boot": true,
+  "test_can_tell": true,
+  "restored": true,
+  "clean_poweroff": true
+ },
+ "kernel_faults": [],
+ "result": "pass"
+}

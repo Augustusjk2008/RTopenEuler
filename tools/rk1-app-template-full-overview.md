@@ -11,8 +11,8 @@
 | 部分 | 版本 |
 |---|---|
 | 板子 | RK1 openEuler 22.03 LTS SP3 镜像（Linux 5.10 PREEMPT_RT），不必另外安装软件 |
-| 编译环境 | `rk1-oe2203-k510-windows-v2` 中的 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（含 MB_DDF 1.2.0、Ninja、gdbserver）；Arm GNU Toolchain 11.3.rel1；CMake 3.13 或更新版本 |
-| 工程脚本 | 与 `rk1-oe2203-k510-windows-v2` 中的基础模板 `rk1-app-template` 相同 |
+| 编译环境 | `rk1-oe2203-k510-windows-v3` 中的 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（含 MB_DDF 1.2.1、Ninja、gdbserver）；Arm GNU Toolchain 11.3.rel1；CMake 3.13 或更新版本 |
+| 工程脚本 | 与 `rk1-oe2203-k510-windows-v3` 中的基础模板 `rk1-app-template` 相同 |
 
 ## 文件
 
@@ -35,7 +35,7 @@
 
 ## 快速开始
 
-1. 按 `rk1-oe2203-k510-windows-v2` 的说明装好 sysroot 包（`setup.cmd`、`selftest.cmd`）、Arm GNU Toolchain 和 CMake；
+1. 按 `rk1-oe2203-k510-windows-v3` 的说明装好 sysroot 包（`setup.cmd`、`selftest.cmd`）、Arm GNU Toolchain 和 CMake；
 2. 解压 `rk1-app-template-full.zip`，把 `rk1-app-template-full` 复制为自己的工程（如 `D:\work\motor`）；
 3. 在工程目录运行 `build.bat debug`，再运行 `debug.bat run -ProgramArgs "run 10"`：程序传到板子运行 10 秒，最后显示实时性报告；或用 VS Code 打开工程按 F5 调试。
 

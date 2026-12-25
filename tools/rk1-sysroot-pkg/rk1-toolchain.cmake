@@ -4,7 +4,7 @@
 # Compiler: Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu, found through RK1_ARM_TOOLCHAIN or
 #   PATH (either its install folder or its bin folder may be on PATH).
 # Headers and libraries: the board's own, from ./sysroot (glibc 2.34, libstdc++ 10.3.1 with
-#   GLIBCXX_3.4.28, Linux 5.10 UAPI headers, MB_DDF 1.2.0). The compiler's own glibc 2.35 and
+#   GLIBCXX_3.4.28, Linux 5.10 UAPI headers, MB_DDF 1.2.1). The compiler's own glibc 2.35 and
 #   libstdc++ 11 (GLIBCXX_3.4.29) are newer than the board's, so they must not be used:
 #   -nostdinc++ with the board's C++ headers, and the board's library folders searched first.
 #

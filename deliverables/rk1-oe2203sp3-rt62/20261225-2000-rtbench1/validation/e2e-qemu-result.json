@@ -1,0 +1,86 @@
+{
+ "probe_ok": true,
+ "bad_password_rejected": true,
+ "csrf_rejected": true,
+ "streamed": true,
+ "runner_pid_logged": [
+  "板上测试已启动（PID 493），结果目录 /data/rk1-rtbench/runs/20261225-221121"
+ ],
+ "state": "done",
+ "events": 92,
+ "report": "/reports/20261225-221121/report.html",
+ "cases_ended": 12,
+ "ticks": 40,
+ "failed_cases": [],
+ "link_events": [
+  [
+   "eth0",
+   "down",
+   "carrier",
+   false
+  ],
+  [
+   "eth0",
+   "up",
+   "",
+   false
+  ],
+  [
+   "eth1",
+   "down",
+   "carrier",
+   true
+  ],
+  [
+   "eth1",
+   "up",
+   "",
+   true
+  ]
+ ],
+ "links_pulled": [
+  [
+   "other",
+   "off"
+  ],
+  [
+   "other",
+   "on"
+  ],
+  [
+   "dbg",
+   "off"
+  ],
+  [
+   "dbg",
+   "on"
+  ]
+ ],
+ "report_bytes": 400681,
+ "report_link_down": {
+  "cpu|rt": {
+   "eth0": 1.994
+  },
+  "disk|rt": {
+   "eth1": 1.991
+  }
+ },
+ "report_link_finding": "eth0 在 1 个工况的测量期间断开：CPU 计算 · 实时线程 2.0 秒，测量期间共变化 2 次；eth1（电脑经此网口连接板子）在 1 个工况的测量期间断开：eMMC 读写 · 实时线程 2.0 秒，测量期间共变化 2 次。断开期间该网口既没有收发，也没有网络中断，受影响工况的延迟结果可能偏乐观。电脑与板子之间的 SSH 流量同样中断，板上测试继续运行。检查网线、对端设备与供电后，重测这些工况。",
+ "links_ok": true,
+ "csv_rows": 12,
+ "zip_bytes": 170220,
+ "stop": {
+  "final": "partial",
+  "board": "interrupted",
+  "report": true
+ },
+ "stop_ok": true,
+ "hostkey": {
+  "refused": true,
+  "accepted": true,
+  "remembered": true
+ },
+ "history": 2,
+ "kernel_faults": [],
+ "ok": true
+}

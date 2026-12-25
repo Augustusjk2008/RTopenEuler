@@ -1,0 +1,39 @@
+{
+ "debug.ps1": {
+  "exit": 0,
+  "listening": true
+ },
+ "gdb.exe": {
+  "stopped_in_main": true,
+  "stopped_in_callback": true,
+  "threads_seen": [
+   "dds-actuator",
+   "dds-setpoint",
+   "dds-status",
+   "mbddf-log",
+   "recorder",
+   "rk1_app",
+   "rt-control",
+   "rt-sensor",
+   "tmr-status",
+   "watchdog"
+  ],
+  "command_in_callback": "= {t_sample_ns = 850328983696, sequence = 1, flags = 2, setpoint_deg = 90, angle_deg = -0.0719999969, rate_dps = -7.19999981, torque = 1}",
+  "sample_in_control": "= {t_sample_ns = 874136647968, sequence = 19, angle_deg = -0.807822108, rate_dps = -23.999918, reserved = 0}",
+  "stopped_in_control": true,
+  "mb_ddf_symbols": true,
+  "cycles_and_missed": [
+   "44410",
+   "259"
+  ],
+  "exited_normally": true
+ },
+ "watchdog_false_alarm": false,
+ "report_printed": true,
+ "run_after_debugger_kill": {
+  "killed": true,
+  "exit": 0,
+  "segment_removed": true,
+  "report": true
+ }
+}

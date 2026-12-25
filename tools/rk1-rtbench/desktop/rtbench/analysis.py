@@ -949,7 +949,8 @@ def _noisy_cpu_findings(data, per, groups, sname, bname):
     text = "。".join(t for _, t in items) + "。"
     if any(cpu == 0 for cpu, _ in items):
         text += ("设备中断（eMMC、网口、串口等）默认都送到 CPU 0，相应的中断线程和软中断也在 CPU 0 上运行。实时任务宜避开 CPU 0，"
-                 "或把设备中断改到非实时核（/proc/irq/N/smp_affinity_list，或内核参数 irqaffinity=）。")
+                 "或把设备中断改到非实时核（向 /proc/irq/N/smp_affinity_list 写入核号；内核参数 irqaffinity= 的核表总会加上 CPU 0，"
+                 "中断仍送到 CPU 0，不起作用）。")
     if any(cpu != 0 for cpu, _ in items):
         text += "其他核可查看 /proc/interrupts 中由它处理的中断，以及在它上面运行的其他任务。"
     return [dict(level="warn" if worst >= 100 else "info", title="个别核偏高", text=text)]
@@ -1063,11 +1064,11 @@ def _isolation_findings(data, be, per, stress, cell, sname, bname):
     title = "隔离核"
     params = _cmdline_params(env.get("cmdline"), ("isolcpus", "nohz_full", "rcu_nocbs", "irqaffinity"))
     have = [f"{k}={params[k]}" for k in ("isolcpus", "nohz_full", "rcu_nocbs", "irqaffinity") if k in params]
-    missing = [k + "=" for k in ("nohz_full", "rcu_nocbs", "irqaffinity") if k not in params]
+    missing = [k + "=" for k in ("nohz_full", "rcu_nocbs") if k not in params]
     kp = "内核参数：" + "；".join(x for x in ("，".join(have), f"未设置 {'、'.join(missing)}" if missing else "") if x) + "。"
     irq = mask_cpus(env.get("irq_default_affinity"))
-    if set(irq) & set(iso_all):
-        kp += f"设备中断默认送往 CPU {cpu_list_text(irq)}，包括隔离核；可用 irqaffinity= 改到非隔离核。"
+    if irq and irq[0] in iso_all:  # the GIC driver sends an interrupt to the first CPU of its mask
+        kp += f"设备中断默认送往 CPU {irq[0]}，它是隔离核；可向 /proc/irq/N/smp_affinity_list 写入非隔离核的核号来改变。"
     iso, hk = d["group_cpus"].get("isolated"), d["group_cpus"].get("housekeeping")
     if not iso or not hk:
         measured = d["group_cpus"].get(d.get("all_group") or "all") or []
@@ -1129,7 +1130,7 @@ def _isolation_findings(data, be, per, stress, cell, sname, bname):
                      "以及仍送到隔离核的中断（见 /proc/interrupts）。")
         elif a > max(1.25 * b, b + 3) or xa > max(1.5 * xb, xb + 20):
             level = "warn"
-            text += ("隔离核反而比非隔离核差：检查隔离核上是否仍有设备中断（/proc/interrupts，irqaffinity=）、"
+            text += ("隔离核反而比非隔离核差：检查隔离核上是否仍有设备中断（/proc/interrupts，用 /proc/irq/N/smp_affinity_list 改到别的核）、"
                      "周期性的内核任务与定时器（nohz_full=、rcu_nocbs=）"
                      + ("，以及两组核的类型（小核通常更慢）。" if mixed else "。"))
         else:
@@ -1199,8 +1200,15 @@ def _periodic_findings(data, sname, bname):
         text += ("其中 " + "、".join(f"{bname.get(f['b'])} · {sname.get(f['sc'])}" for f in samp)
                  + " 与本工具每秒一次的系统状态采样同时，可能是采样本身造成的。")
     if len(samp) < len(found):
-        text += ("其余与本工具的采样时刻不同，来自系统中其他每秒一次的活动，例如温度轮询、驱动或固件的周期性工作、其他程序；"
-                 "内核的实时带宽定时器（/proc/sys/kernel/sched_rt_runtime_us 不为 -1 时）也每秒运行一次，但每次通常只占几微秒。")
+        text += "其余与本工具的采样时刻不同，来自系统中其他每秒一次的活动"
+        limit = str(data["meta"]["env"].get("sched_rt_runtime_us") or "").strip()
+        if limit == "-1":
+            text += "，例如温度轮询、驱动或固件的周期性工作、其他程序。实时带宽定时器在测试时是关闭的，不是它造成的。"
+        else:
+            text += ("。首先考虑内核的实时带宽定时器：有实时线程运行时，它每秒在一个核上依次检查所有核的运行队列"
+                     + (f"（测试时 sched_rt_runtime_us 为 {limit}）" if limit else "")
+                     + "，在 RK1 的一次实测中使内存压力下的最坏延迟增加约 10 µs；用 sysctl -w kernel.sched_rt_runtime_us=-1 关闭后重测即可确认"
+                     "（RK1 镜像自 20261225-2000 起默认关闭）。其他可能有温度轮询、驱动或固件的周期性工作、其他程序。")
     return [dict(level="info", title="每秒一次的周期性延迟", text=text)]
 
 

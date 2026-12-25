@@ -48,7 +48,7 @@
 ### 3.2 `config\user-includes.cmake` 与 `config\user-libraries.cmake`
 
 - `user-includes.cmake`：`set(RK1_USER_INCLUDE_DIRS "D:/sdk/include;D:/project/include")`，用分号一次添加任意多个头文件目录；
-- `user-libraries.cmake`：`set(RK1_USE_MB_DDF ON)` 使用 sysroot 包中的 MB_DDF 1.2.0（CMake 加入它的头文件和库，并为代码定义 `RK1_MB_DDF_ENABLED`；不要在代码中 `#define RK1_USE_MB_DDF`，那样找不到头文件）；`RK1_USER_LINK_LIBRARIES` 写额外链接的库。
+- `user-libraries.cmake`：`set(RK1_USE_MB_DDF ON)` 使用 sysroot 包中的 MB_DDF 1.2.1（CMake 加入它的头文件和库，并为代码定义 `RK1_MB_DDF_ENABLED`；不要在代码中 `#define RK1_USE_MB_DDF`，那样找不到头文件）；`RK1_USER_LINK_LIBRARIES` 写额外链接的库。
 
 保存后重新编译即可，不需要其他操作。
 
@@ -112,7 +112,7 @@ debug.bat run        rem 编译 Release 版，传到板子并运行，显示输�
 | `tools\gdbserver`（Arm 工具链自带） | sysroot 包中的 gdbserver 12.1 | 原来的需要 `GLIBCXX_3.4.29`，在板子上启动不了 |
 | 必须配置 `mingw32-make` | 默认用 sysroot 包的 Ninja，也可配置 `MakePath` | 少装一个工具 |
 | 支持 Windows 7 / PowerShell 2.0 | Windows 10/11 自带的 PowerShell 5.1 | — |
-| MB_DDF_v2 2.0.4 预编译库和示例 | 不含；可用 sysroot 包中的 MB_DDF 1.2.0 | 那些库需要 `GLIBCXX_3.4.29`，要用 RK1 sysroot 包重新编译源码后才能放进 `libs\` |
+| MB_DDF_v2 2.0.4 预编译库和示例 | 不含；可用 sysroot 包中的 MB_DDF 1.2.1 | 那些库需要 `GLIBCXX_3.4.29`，要用 RK1 sysroot 包重新编译源码后才能放进 `libs\` |
 
 ## 9. 常见问题
 

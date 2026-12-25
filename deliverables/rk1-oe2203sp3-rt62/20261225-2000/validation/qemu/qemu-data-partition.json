@@ -1,0 +1,77 @@
+{
+ "kernel_command_line": "console=ttyAMA0 root=/dev/vda2 ro rootwait systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem skew_tick=1 rodata=on",
+ "boot1": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "none",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "pass": true
+ },
+ "p1_p3_unchanged": {
+  "pass": true
+ },
+ "boot2": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "keep-c5f02d4d",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "pass": true
+ },
+ "table_stable": {
+  "pass": true
+ },
+ "boot3": {
+  "start": 1181696,
+  "source": "/dev/vda4",
+  "fstype": "ext4",
+  "unit": "active",
+  "failed_units": 0,
+  "keep": "keep-c5f02d4d",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "pass": true
+ },
+ "boot4": {
+  "start": null,
+  "source": "none",
+  "fstype": "none",
+  "unit": "failed",
+  "failed_units": 1,
+  "keep": "none",
+  "root": {
+   "kernel_mount": "ro",
+   "fsck_root": "success/active",
+   "remount_fs": "success/active",
+   "options": "rw,noatime"
+  },
+  "pass": true
+ },
+ "no_kernel_faults": {
+  "pass": true
+ },
+ "root_read_only_checked_remounted": {
+  "pass": true
+ },
+ "fstab_line_tested": "LABEL=data     /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2",
+ "result": "pass"
+}

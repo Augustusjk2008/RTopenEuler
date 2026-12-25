@@ -1,0 +1,42 @@
+self-test built with 1.2.0 (24 tests), 1.2.1 library; only the check of the version number may fail:
+MB_DDF test suite, 1970-01-01 00:01:58
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+  CPUs     8, user root
+  /dev/shm 734 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/t/arm/lib-1.2.1/libMB_DDF.so.1
+  version  1.2.1
+  checksum CRC-32 with the CRC32 instructions
+[01] PASS  configuration file parsing                    9.3 ms
+[02] FAIL  initialize and version                      924.0 ms
+       library version 1.2.1, expected 1.2.0
+[03] PASS  in-order delivery, content check             12.6 ms
+[04] PASS  read latest message                           0.7 ms
+[05] PASS  short read buffer truncates                   0.4 ms
+[06] PASS  checksum on/off and mixed                     0.9 ms
+[07] PASS  blocking read: timeout and wake-up          124.2 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         2.2 ms
+[09] PASS  callback subscriber                         111.2 ms
+[10] PASS  observer and sequence numbers               116.2 ms
+[11] PASS  slow reader overtaken by writer              22.7 ms
+[12] PASS  size and name rules, topic list              14.3 ms
+[13] PASS  publisher in another process                315.7 ms
+[14] PASS  fan-out to 3 subscriber processes          1159.8 ms
+[15] PASS  recovery: lock holder dies                  279.5 ms
+1970-01-01 00:02:03.416 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+[16] PASS  recovery: publisher killed                  616.8 ms
+[17] PASS  shutdown and re-initialize                   48.6 ms
+[18] PASS  SystemTimer 10 ms period                    510.2 ms
+[19] PASS  CRC32 instructions match the table           66.6 ms
+[20] PASS  CRC32 implementations interoperate          156.3 ms
+[21] PASS  logging while the console is stalled        689.8 ms
+[22] PASS  log queue: order, overflow, long lines       45.7 ms
+[23] PASS  log callback that publishes messages        250.7 ms
+1970-01-01 00:02:05.735 [WARN] [register_subscriber_after_sequence:738] register_subscriber reclaiming exited owner pid=1351 subscriber_id=7780147059977845035
+[24] PASS  recovery: waiting subscriber killed         747.8 ms
+RESULT functional: 23 passed, 1 failed
+
+SUMMARY functional: FAIL, performance: skipped   (log: /data/t/arm/mbddf-test-19700101-000158.log)
+[exit 0, 9 s]
