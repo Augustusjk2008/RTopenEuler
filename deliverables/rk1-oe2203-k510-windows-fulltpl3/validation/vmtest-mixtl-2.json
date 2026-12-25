@@ -1,0 +1,161 @@
+{
+ "deploy_and_run": {
+  "exit": 0,
+  "library_uploaded": true,
+  "threads": {
+   "rk1_app": "normal 0 0-3",
+   "mbddf-log": "normal 0 0-3",
+   "recorder": "normal 0 3",
+   "dds-status": "normal 0 2",
+   "dds-setpoint": "normal 0 2",
+   "tmr-status": "FIFO 30 1",
+   "dds-actuator": "FIFO 75 6",
+   "rt-sensor": "FIFO 85 4",
+   "rt-control": "FIFO 80 5"
+  },
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5860,
+    "missed": 11,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5847,
+    "missed": 21,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "crc": "hardware",
+  "recorded_lost": [
+   "5946",
+   "0"
+  ],
+  "read_back_ok": true,
+  "exit_shown": true,
+  "version": "MB_DDF 1.2.1, shared memory layout 0x5004,",
+  "left_running": "0",
+  "took_s": 32
+ },
+ "mix_old_clients": {
+  "clients": "fulltpl2 (MB_DDF 1.2.0)",
+  "clients_from_to": [
+   "09:16:16.659",
+   "09:16:24.918"
+  ],
+  "missed_by_second": [
+   "09:16:06 0",
+   "09:16:07 116",
+   "09:16:08 204",
+   "09:16:09 232",
+   "09:16:10 336",
+   "09:16:11 336",
+   "09:16:12 336",
+   "09:16:13 342",
+   "09:16:14 342",
+   "09:16:15 342",
+   "09:16:16 346",
+   "09:16:17 348",
+   "09:16:18 350",
+   "09:16:19 352",
+   "09:16:20 352",
+   "09:16:21 352",
+   "09:16:22 353",
+   "09:16:23 354",
+   "09:16:24 358",
+   "09:16:25 359",
+   "09:16:26 359",
+   "09:16:27 359"
+  ],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 21556,
+    "missed": 294,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 21489,
+    "missed": 359,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "host_load": [
+   "6.80",
+   "7.80",
+   "11.32"
+  ],
+  "took_s": 35
+ },
+ "mix_new_clients": {
+  "clients": "this program",
+  "clients_from_to": [
+   "09:16:51.679",
+   "09:17:00.771"
+  ],
+  "missed_by_second": [
+   "09:16:41 0",
+   "09:16:42 0",
+   "09:16:43 0",
+   "09:16:44 0",
+   "09:16:45 0",
+   "09:16:46 0",
+   "09:16:47 0",
+   "09:16:48 0",
+   "09:16:49 0",
+   "09:16:50 0",
+   "09:16:51 57",
+   "09:16:52 294",
+   "09:16:53 384",
+   "09:16:54 601",
+   "09:16:55 874",
+   "09:16:56 883",
+   "09:16:57 890",
+   "09:16:58 893",
+   "09:16:59 893",
+   "09:17:00 893",
+   "09:17:01 895",
+   "09:17:02 895"
+  ],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 21177,
+    "missed": 673,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 20953,
+    "missed": 895,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "host_load": [
+   "8.49",
+   "8.14",
+   "11.31"
+  ],
+  "took_s": 34
+ }
+}

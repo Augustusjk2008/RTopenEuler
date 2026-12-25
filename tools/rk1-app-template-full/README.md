@@ -79,7 +79,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 
 - Arm GNU Toolchain 11.3.rel1（aarch64-none-linux-gnu），它的 `bin` 已加入 PATH；
 - CMake 3.13 或更新版本，已加入 PATH；
-- RK1 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（在 `rk1-oe2203-k510-windows-v2` 交付包中）：解压（例如到 `D:\tc\rk1-sysroot`），运行其中的 `setup.cmd` 和 `selftest.cmd`。包里有板子的头文件和库、MB_DDF 1.2.0、Ninja 和 gdbserver。电脑上已经有带 MB_DDF 1.1.0 的旧包时，先删掉旧的 `rk1-sysroot` 文件夹，再解压这一版；
+- RK1 sysroot 包 `rk1-sysroot-oe2203sp3-k5.10.zip`（在 `rk1-oe2203-k510-windows-v3` 交付包中）：解压（例如到 `D:\tc\rk1-sysroot`），运行其中的 `setup.cmd` 和 `selftest.cmd`。包里有板子的头文件和库、MB_DDF 1.2.1、Ninja 和 gdbserver。电脑上已经有带旧版 MB_DDF 的包时，先删掉旧的 `rk1-sysroot` 文件夹，再解压这一版；
 - Windows 自带的 OpenSSH 客户端（命令窗口中能运行 `ssh -V`）；
 - 推荐 VS Code 和它的 C/C++ 扩展。
 
@@ -121,7 +121,7 @@ CPU 0–3 是 Cortex-A55，4–7 是 Cortex-A76。实时线程各占一个 A76 �
 
 ## 4. 工程脚本
 
-脚本、`CMakeLists.txt` 和 `.vscode` 与 `rk1-oe2203-k510-windows-v2` 交付包中的基础模板 `rk1-app-template` 完全相同，全部选项见那份模板的 README 和 `debug.ps1` 开头的说明。常用的：
+脚本、`CMakeLists.txt` 和 `.vscode` 与 `rk1-oe2203-k510-windows-v3` 交付包中的基础模板 `rk1-app-template` 完全相同，全部选项见那份模板的 README 和 `debug.ps1` 开头的说明。常用的：
 
 ```bat
 build.bat debug                        rem Debug 版：带调试信息，不优化
@@ -234,12 +234,12 @@ angle   45.0 ->   45.0 deg, output  0.05 | missed 0, wake-up A/B us, total C/D u
 
 在 `config\user-libraries.cmake` 中：
 
-- `RK1_USE_MB_DDF ON`：使用 sysroot 包中的 MB_DDF 1.2.0。本模板的代码都用到它，保持 ON。要 1.2.0 或更新版本：实时线程直接用 `LOG_*` 写日志，更早的版本会让它们等终端和锁。
+- `RK1_USE_MB_DDF ON`：使用 sysroot 包中的 MB_DDF 1.2.1。本模板的代码都用到它，保持 ON。要 1.2.0 或更新版本：实时线程直接用 `LOG_*` 写日志，更早的版本会让它们等终端和锁。
 - `RK1_DEPLOY_MB_DDF`：
   - `ON`（默认）：编译时把 sysroot 包中的 `libMB_DDF.so.1` 复制到 `libs\lib\`，部署时随程序传到板上程序目录的 `lib/`，板上不必安装 MB_DDF。复制出来的文件不必提交；
   - `OFF`：用板上已经安装的 MB_DDF（`mb_ddf` 包的 `install.sh`，装在 `/usr/local/lib64`），同样要 1.2.0 或更新版本。`libs\lib\` 中的那份随之删除。如果 `libs\lib\` 中还有别的 `.so`，还要删掉板上程序目录中残留的 `lib/libMB_DDF.so.1`，否则程序仍用它。
 
-同一块板子上互相通信的程序，要用共享内存布局相同的 MB_DDF（启动时显示的 `shared memory layout`：1.2.0 是 `0x5004`；1.0.0 和 1.1.0 是 `0x5003`，不能与 1.2.0 混用），以及同样的共享内存设置：`/etc/mb_ddf/dds.ini`（没有这个文件时用默认值：共享内存 128 MiB，每个 Topic 1 MiB）和环境变量 `MB_DDF_SHM_NAME`。
+同一块板子上互相通信的程序，要用共享内存布局相同的 MB_DDF（启动时显示的 `shared memory layout`：1.2.0 和 1.2.1 是 `0x5004`，可以混用；1.0.0 和 1.1.0 是 `0x5003`，不能与它们混用），以及同样的共享内存设置：`/etc/mb_ddf/dds.ini`（没有这个文件时用默认值：共享内存 128 MiB，每个 Topic 1 MiB）和环境变量 `MB_DDF_SHM_NAME`。
 
 ## 9. 常见问题
 
@@ -248,7 +248,7 @@ angle   45.0 ->   45.0 deg, output  0.05 | missed 0, wake-up A/B us, total C/D u
 - **Release 版编译报 `stringop-overread` 之类的错误，Debug 版没有**：Release 版把编译器默认给出的告警当作错误，而 GCC 11 在 -O3 下对 `"文字" + std::string` 这类字符串拼接有已知的误报，改动同一文件中别处的代码也可能引出它。改写报错的那一行，例如 `LOG_INFO << "running for " << seconds << " s"` 分段输出；或者在 `config\user-libraries.cmake` 末尾加一行 `add_compile_options(-Wno-error=stringop-overread)`，让它只作为告警显示。
 - **`rk1_app is already running on this board`，退出码 1**：板上已经有一个在运行（另一个窗口启动的，或者调试会话中的）。用 `ssh root@192.168.137.100 "pgrep -a rk1_app"` 查看。`debug.bat` 部署时会先结束同一程序文件的旧进程。
 - **启动时显示 `removed shared memory ... left by an earlier run`**：正常。共享内存在程序退出后仍然保留；每次启动时，如果没有其他程序在用，就删掉旧的，由 MB_DDF 重新创建。
-- **`DDS version mismatch`，退出码 1**：板上还有程序在用 MB_DDF 1.1.0 或更早的版本，它们的共享内存布局不同。结束它们再启动；要与它们互相通信，就把它们的 `libMB_DDF.so.1` 也换成 1.2.0。
+- **`DDS version mismatch`，退出码 1**：板上还有程序在用 MB_DDF 1.1.0 或更早的版本，它们的共享内存布局不同。结束它们再启动；要与它们互相通信，就把它们的 `libMB_DDF.so.1` 也换成 1.2.1。
 - **`[watchdog] no progress for 2 s: ...`，退出码 3**：列出的实时任务停住了：卡在设备读写或等锁上，进入了死循环，或者同一个 CPU 上有别的实时线程一直在运行。按 F5 调试，在 `src/app/watchdog.cpp` 输出这行信息的地方设断点，停下后看列出的线程停在哪一行。
 - **`the program did not stop within 10 s`，退出码 4**：结束时有线程停住了，处理同上。终端堵着（按了 Ctrl+S，或者在窗口里选中了文字）也会这样，这时执行器已经先回到安全状态。
 - **启动时一串告警：`real-time scheduling not permitted`、`memory is not locked` 等**：不是以 root 运行。程序照常运行，但没有实时优先级、内存不锁定，只适合调试功能。

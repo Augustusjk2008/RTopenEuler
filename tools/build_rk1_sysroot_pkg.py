@@ -6,7 +6,7 @@
 Output (a new folder):
   rk1-sysroot-oe2203sp3-k5.10.zip rk1-sysroot\\ - the board's headers and libraries for the Arm GNU
       Toolchain 11.3.rel1: openEuler 22.03 LTS SP3 (glibc 2.34, libstdc++ 10.3.1, Linux 5.10 UAPI
-      headers), MB_DDF 1.2.0; CMake toolchain file, setup/selftest, check-binary, Ninja, gdbserver
+      headers), MB_DDF 1.2.1; CMake toolchain file, setup/selftest, check-binary, Ninja, gdbserver
   rk1-app-template.zip            rk1-app-template\\ - project template: config\\*.psd1 and *.cmake,
       build.ps1/.bat, debug.ps1/.bat, CMakeLists.txt, src\\, libs\\, .vscode\\
   README.md, SHA256SUMS
@@ -37,11 +37,11 @@ SYSROOT_NAME = "rk1-sysroot"
 SYSROOT_ZIP = "rk1-sysroot-oe2203sp3-k5.10.zip"
 APP_NAME = "rk1-app-template"
 APP_ZIP = "rk1-app-template.zip"
-STAMP = (2026, 12, 22, 0, 0, 0)
-MBDDF_VERSION = "1.2.0"
+STAMP = (2026, 12, 25, 0, 0, 0)
+MBDDF_VERSION = "1.2.1"
 MBDDF_NAME = f"mb_ddf-{MBDDF_VERSION}-rk1-aarch64"
-MBDDF_DIR = "deliverables/rk1-oe2203sp3-rt62/20261222-0355-mbddf1"
-PINNED = dict(w.PINNED, mbddf="9eb812085059ef648206093150dae6d651303fe134236af2d499a1999e60f212")
+MBDDF_DIR = "deliverables/rk1-oe2203sp3-rt62/20261225-2000-mbddf1"
+PINNED = dict(w.PINNED, mbddf="6e5c87601707d39117e3415eb547831e4cb941bac0d9d116eb1da1c58615b027")
 KHEADERS = "kernel-headers-5.10.0-182.0.0.95.oe2203sp3"
 
 

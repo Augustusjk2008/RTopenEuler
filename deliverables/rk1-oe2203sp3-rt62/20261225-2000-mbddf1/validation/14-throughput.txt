@@ -1,0 +1,25 @@
+1.2.0  1 publishers,   64 B:    360746 messages/s,   2.77 us of processor time each, longest publish    1.87 ms
+1.2.0  1 publishers, 1024 B:    175594 messages/s,   5.69 us of processor time each, longest publish    0.35 ms
+1.2.0  2 publishers,   64 B:    143677 messages/s,  13.08 us of processor time each, longest publish    2.02 ms
+1.2.0  2 publishers, 1024 B:     76663 messages/s,  23.67 us of processor time each, longest publish    0.97 ms
+1.2.0  4 publishers,   64 B:     87646 messages/s,  37.32 us of processor time each, longest publish    8.33 ms
+1.2.0  4 publishers, 1024 B:     73259 messages/s,  37.61 us of processor time each, longest publish  138.28 ms
+1.2.0  1 publishers,   64 B:      1000 messages/s,  46.78 us of processor time each, longest publish    1.18 ms  (1000 per second and publisher)
+1.2.0  1 publishers, 1024 B:      1000 messages/s,  72.93 us of processor time each, longest publish    0.58 ms  (1000 per second and publisher)
+1.2.0  2 publishers,   64 B:      2000 messages/s, 112.33 us of processor time each, longest publish    0.60 ms  (1000 per second and publisher)
+1.2.0  2 publishers, 1024 B:      2001 messages/s,  95.97 us of processor time each, longest publish    2.56 ms  (1000 per second and publisher)
+1.2.0  4 publishers,   64 B:      4001 messages/s, 109.39 us of processor time each, longest publish    4.68 ms  (1000 per second and publisher)
+1.2.0  4 publishers, 1024 B:      3999 messages/s,  88.19 us of processor time each, longest publish    3.37 ms  (1000 per second and publisher)
+1.2.1  1 publishers,   64 B:    354443 messages/s,   2.82 us of processor time each, longest publish    1.02 ms
+1.2.1  1 publishers, 1024 B:    198868 messages/s,   5.03 us of processor time each, longest publish    0.18 ms
+1.2.1  2 publishers,   64 B:     15594 messages/s,  89.46 us of processor time each, longest publish    9.05 ms
+1.2.1  2 publishers, 1024 B:     14961 messages/s,  91.83 us of processor time each, longest publish    2.88 ms
+1.2.1  4 publishers,   64 B:     12292 messages/s, 113.07 us of processor time each, longest publish    3.81 ms
+1.2.1  4 publishers, 1024 B:      8734 messages/s, 158.70 us of processor time each, longest publish    2.46 ms
+1.2.1  1 publishers,   64 B:      1000 messages/s,  45.65 us of processor time each, longest publish    0.94 ms  (1000 per second and publisher)
+1.2.1  1 publishers, 1024 B:      1001 messages/s,  94.34 us of processor time each, longest publish    0.64 ms  (1000 per second and publisher)
+1.2.1  2 publishers,   64 B:      2001 messages/s,  66.00 us of processor time each, longest publish    0.41 ms  (1000 per second and publisher)
+1.2.1  2 publishers, 1024 B:      2001 messages/s,  82.62 us of processor time each, longest publish    0.65 ms  (1000 per second and publisher)
+1.2.1  4 publishers,   64 B:      3993 messages/s,  80.78 us of processor time each, longest publish    1.38 ms  (1000 per second and publisher)
+1.2.1  4 publishers, 1024 B:      4000 messages/s,  90.91 us of processor time each, longest publish    2.07 ms  (1000 per second and publisher)
+[exit 0, 27 s]

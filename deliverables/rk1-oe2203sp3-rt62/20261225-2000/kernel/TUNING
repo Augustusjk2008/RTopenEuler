@@ -1,0 +1,3 @@
+# Tuning options for this batch, names of tuning/*.cfg separated by spaces.
+# None: the delivered kernel. Override for A/B builds with RK1_TUNING="...".
+o2 jump-label

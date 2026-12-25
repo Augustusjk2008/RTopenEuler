@@ -14,6 +14,7 @@ instead, so the address lands on the same card as before.
 
 Images from 20261218-1147 on boot without an initrd (pass initrd "-"): the kernel mounts the copy
 read-only, systemd checks it and remounts it read-write, using an fstab for the QEMU disk.
+Images from 20261225-2000 on (recognised by RT_SYSCTL) also get that image's skew_tick=1 rodata=on.
 """
 import re
 import selectors
@@ -26,6 +27,7 @@ from pathlib import Path
 DROPIN = "/etc/systemd/system/serial-getty@ttyS2.service.d/baud.conf"
 PROFILE = "/etc/NetworkManager/system-connections/debug-eth1.nmconnection"
 BOARD_PATH = "path=platform-fe1c0000.ethernet"
+RT_SYSCTL = "/etc/sysctl.d/90-rk1-rt.conf"
 # QEMU's virt machine plugs the n-th virtio -device into the transport at 0x0a000000 + (31 - n) * 0x200:
 # virtio-blk n=0, virtio-rng n=1, the debug card n=2.
 DEBUG_CARD_PATH = f"path=platform-{0x0a000000 + (31 - 2) * 0x200:x}.virtio_mmio"
@@ -57,6 +59,7 @@ class RK1VM:
         self.password, self.smp, self.mem_mb = password, smp, mem_mb
         self.append = append   # extra kernel command line, e.g. "isolcpus=2-3"
         self.log_path = Path(log) if log else None
+        self.board_args = ""   # command-line parameters of newer images, see _prepare()
         self.port = _free_port()
         self.tmp = None
         self.proc = None
@@ -75,6 +78,7 @@ class RK1VM:
                "rm /etc/shadow", f"write {scratch / 'shadow'} /etc/shadow", "set_inode_field /etc/shadow mode 0100000",
                f"write {scratch / 'empty'} /etc/rk1-enrolled"]
         paths = [getty, f"{getty}/baud.conf", "/etc/shadow", "/etc/rk1-enrolled"]
+        self.board_args = " skew_tick=1 rodata=on" if _read(copy, RT_SYSCTL) else ""
         profile = _read(copy, PROFILE).decode()
         if BOARD_PATH in profile.splitlines():
             (scratch / "profile").write_text(profile.replace(BOARD_PATH, DEBUG_CARD_PATH))
@@ -98,7 +102,7 @@ class RK1VM:
         other = _free_port()
         cmd = [
             "qemu-system-aarch64", "-nodefaults", "-machine", "virt,gic-version=3,virtualization=on",
-            "-cpu", "cortex-a72", "-smp", str(self.smp), "-m", str(self.mem_mb), "-display", "none",
+            "-cpu", "cortex-a76", "-smp", str(self.smp), "-m", str(self.mem_mb), "-display", "none",
             "-monitor", f"unix:{self.monitor},server=on,wait=off",
             "-serial", "stdio", "-no-reboot", "-kernel", str(self.image),
             *(["-initrd", str(self.initrd)] if self.initrd else []),
@@ -114,7 +118,7 @@ class RK1VM:
                         "console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance "
                         "cgroup.memory=nokmem ")
                        + "systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1"
-                       + (" " + self.append if self.append else ""),
+                       + self.board_args + (" " + self.append if self.append else ""),
         ]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
         self.sel = selectors.DefaultSelector()

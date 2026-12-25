@@ -1,0 +1,15 @@
+board.sh ran four times in QEMU with the image 20261225-2000 (8 CPUs, cortex-a76), each time in a new VM; the files NN-*.txt come from the run given here.
+
+1. all steps (3 GiB): steps 00-09. booted and filled after 48 s; mbddf-board.txt: exit 124, 1494 s; kernel faults: none
+   Step 10 did not end: the script started the programs that it then kills through its shell function new() in the background,
+   so $! was a subshell. kill ended the subshell, the programs went on waiting and kept the output pipe of the step open.
+   board.sh now starts them directly (LD_LIBRARY_PATH=... ./killwait victim &).
+2. steps 00 10 11 12 13 14 15 (1.5 GiB): steps 10, 11, 12, 14, 15. booted and filled after 27 s; mbddf-rest.txt: exit 1, 136 s; kernel faults: none
+   Step 13 failed: the script gave the self-test a configuration file that the bundle does not have (etc/dds.ini).
+   board.sh now runs the bundle's tests/run_tests.sh --func under nopi, as the PC check does.
+3. steps 00 13 (1.5 GiB): mbddf-nopi.txt: exit 1, 10 s; kernel faults: none. Without priority-inheritance futexes the library warned 26 times and
+   only test 25 failed: as root it checks the priority inheritance itself, so this failure is the expected result. The step
+   showed only the FAIL and SUMMARY lines and counted that failure as an error; board.sh now checks for exactly this outcome.
+4. steps 00 13 (1.5 GiB): step 13. booted and filled after 30 s; mbddf-nopi2.txt: exit 0, 9 s; kernel faults: none
+
+Kernel log of the four runs (BUG, WARNING, Oops, hung task, RCU stall): 0 lines

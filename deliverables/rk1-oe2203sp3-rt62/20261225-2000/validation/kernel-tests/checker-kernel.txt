@@ -1,0 +1,126 @@
+Checker kernel: the kernel of 20261225-2000 with the debug options of src/checker/dbg.cfg in addition (uname -v
+"#1+o2+jump-label+dbg ..."), QEMU 4 CPUs, 2 GiB, the root file system of 20261225-2000; src/checker/dbg.sh runs the load:
+MB_DDF 1.2.1 lock stress and killed programs, the MB_DDF functional self-test, RTBench 1.5.1 (its module built for this kernel),
+a real-time thread that runs 3 s without pause, RCU and lock torture with CPUs going offline and online, 200 memory cgroups
+created, filled and removed, every driver loaded and unloaded. "reports" counts kernel messages of the checkers.
+
+== run 1 (src/checker/dbg.sh): stopped at its step "a real-time thread that ran 3 s without pause". The step was
+   chrt -f 50 timeout 3 taskset -c 2 bash -c 'while :; do :; done': the timer of timeout can sit on CPU 2, which the loop occupies,
+   and with no limit for real-time threads ktimers/2 (SCHED_FIFO 1, which runs the expired timers of CPU 2) never runs. The run's
+   loop was still running 15 minutes later, after the time limit of the run, and the VM was stopped from outside (so the kernel
+   log of this run was not collected). Everything before that step is below; no checker had reported anything up to then.
+#1+o2+jump-label+dbg SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+[0 s] self-tests at boot:
+      1 Running RCU self tests
+      1 atomic64_test: passed
+      1 crc32: self tests passed, processed 225944 bytes in 509120 nsec
+      1 crc32_combine: 8373 self tests passed
+      1 crc32c: self tests passed, processed 225944 bytes in 274112 nsec
+      1 crc32c_combine: 8373 self tests passed
+crypto algorithms: 69, self-test not passed: 0; crypto errors: 0
+[2 s] reports so far: 0
+OK   priorities 0-40: 42 publishers killed; survivors sent 8827 / 11575 / 11219 messages, longest publish 116.1 / 34.9 / 42.2 ms; reader got 21226, damaged 0, overwritten 0; priorities not given back: 0
+OK    killed 97 waiters and 26 publishers; survivor read 50557 messages (worst delay 23.81 ms), survivor wrote 1828 (worst publish 21.16 ms); notify word: generation 50558, flags 0
+[55 s] MB_DDF locks and killed programs done, reports: 0
+RESULT functional: 25 passed, 0 failed
+SUMMARY functional: PASS, performance: skipped   (log: /data/t/arm/mbddf-test-19700101-000305.log)
+[102 s] MB_DDF self-test done, reports: 0
+rtbench exit 0, cases 12
+[337 s] RTBench load done, reports: 0
+
+== run 2 (src/checker/dbg2.sh): the remaining steps, the loop now ended by a timeout on CPU 0. A first attempt did not reach SSH
+   within the 420 s that src/vm/run.py allowed for booting (the busy PC made this kernel boot slowly); this one had 1,200 s.
+#1+o2+jump-label+dbg SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+[0 s] self-tests at boot:
+      1 Running RCU self tests
+      1 atomic64_test: passed
+      1 crc32: self tests passed, processed 225944 bytes in 511008 nsec
+      1 crc32_combine: 8373 self tests passed
+      1 crc32c: self tests passed, processed 225944 bytes in 262096 nsec
+      1 crc32c_combine: 8373 self tests passed
+crypto algorithms: 69, self-test not passed: 0; crypto errors: 0
+[2 s] reports so far: 0
+[6 s] a SCHED_FIFO 50 loop on CPU 2 for 3 s without pause, ended by a timer and a signal from CPU 0; reports: 0
+   Then RCU torture: the module's readers nest their critical sections in ways that are invalid on PREEMPT_RT (bottom halves
+   disabled or enabled with preemption off; rcutorture_extend_mask() of this tree has no PREEMPT_RT case, later upstream kernels
+   restrict the nesting there). The kernel reported it and a torture thread ended in a panic. From the serial console:
+     [  124.131448] rcu-torture: Creating rcu_torture_reader task
+     [  124.139274] rcu-torture: Creating rcu_torture_reader task
+     [  124.140984] rcu-torture: rcu_torture_reader task started
+     [  124.152310] rcu-torture: rcu_torture_reader task started
+     [  124.152337] rcu-torture: Creating rcu_torture_reader task
+     [  124.159874] rcu-torture: rcu_torture_reader task started
+     [  124.160559] BUG: using __this_cpu_add_return() in preemptible [00000000] code: rcu_torture_rea/426
+     [  124.161530]  rcutorture_one_extend+0x36c/0x4cc [rcutorture]
+     [  124.161911]  rcu_torture_one_read+0x268/0x480 [rcutorture]
+     [  124.161976]  rcu_torture_reader+0xc4/0x24c [rcutorture]
+     [  124.166839] WARNING: CPU: 0 PID: 13 at source/kernel/softirq.c:289 run_timersd+0x144/0x150
+     [  124.180032] WARNING: CPU: 1 PID: 424 at source/kernel/rcu/tree_plugin.h:404 __rcu_read_unlock+0xa8/0x1b0
+     [  124.180832]  rcutorture_one_extend+0x208/0x4cc [rcutorture]
+     [  124.181315]  rcu_torture_one_read+0x1ac/0x480 [rcutorture]
+     [  124.181426]  rcu_torture_reader+0xc4/0x24c [rcutorture]
+     [  124.219845] softirqs last disabled at (400): [<ffffffc00914b24c>] rcutorture_one_extend+0x358/0x4cc [rcutorture]
+     [  124.966895] WARNING: CPU: 2 PID: 426 at source/include/linux/local_lock_internal.h:67 __local_bh_enable+0x2fc/0x304
+     [  124.967312]  rcutorture_one_extend+0x1b0/0x4cc [rcutorture]
+     [  124.967431]  rcu_torture_one_read+0x268/0x480 [rcutorture]
+     [  124.967484]  rcu_torture_reader+0xc4/0x24c [rcutorture]
+     [  124.995405] softirqs last disabled at (78): [<ffffffc00914b24c>] rcutorture_one_extend+0x358/0x4cc [rcutorture]
+     [  126.681228] WARNING: CPU: 3 PID: 41 at source/kernel/rcu/tree_plugin.h:297 rcu_note_context_switch+0x7c/0x4e0
+     [  126.984770] WARNING: CPU: 1 PID: 424 at source/kernel/rcu/tree_plugin.h:699 rcu_sched_clock_irq+0x8dc/0x1330
+     [  126.985594]  rcu_torture_reader+0x104/0x24c [rcutorture]
+
+== run 3 (src/checker/dbg3.sh): lock torture with CPUs going offline and online, then the remaining steps
+#1+o2+jump-label+dbg SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+[0 s] self-tests at boot:
+      1 Running RCU self tests
+      1 atomic64_test: passed
+      1 crc32: self tests passed, processed 225944 bytes in 524800 nsec
+      1 crc32_combine: 8373 self tests passed
+      1 crc32c: self tests passed, processed 225944 bytes in 286976 nsec
+      1 crc32c_combine: 8373 self tests passed
+crypto algorithms: 69, self-test not passed: 0; crypto errors: 0
+[2 s] reports so far: 0
+spin_lock-torture:--- End of test: SUCCESS
+rw_lock-torture:--- End of test: SUCCESS
+mutex_lock-torture:--- End of test: SUCCESS
+rtmutex_lock-torture:--- End of test: SUCCESS
+rwsem_lock-torture:--- End of test: SUCCESS
+percpu_rwsem_lock-torture:--- End of test: SUCCESS
+   The seventh type, ww_mutex_lock, ended in a lockdep warning and a BUG in rtmutex.c: the test of this 5.10 tree calls
+   ww_acquire_fini() on its acquire context, a local variable of torture_ww_mutex_lock(), before it unlocks, so the held locks
+   keep pointing to a context that no longer exists (later upstream kernels keep the context until the unlock). From the serial console:
+     [  244.213933] WARNING: Nested lock was not taken
+     [  244.214058] ffffffc00914c6e8 (torture_ww_mutex_2.base){+.+.}-{3:3}, at: torture_ww_mutex_lock+0x1d4/0x360 [locktorture]
+     [  244.216853]  torture_ww_mutex_lock+0x28c/0x360 [locktorture]
+     [  244.217254]  torture_ww_mutex_lock+0x28c/0x360 [locktorture]
+     [  247.344351] kernel BUG at source/kernel/locking/rtmutex.c:1728!
+     [  248.345859] Internal error: Oops - BUG: 0 [#1] PREEMPT_RT SMP
+     [  248.347015] pc : rt_mutex_slowlock_locked+0x1dc/0x2e0
+     [  248.347442] lr : rt_mutex_slowlock_locked+0xa8/0x2e0
+   The torture thread died holding its locks, so unloading the module could not finish; the VM was stopped from outside.
+
+== run 4 (src/checker/dbg4.sh): a fresh boot, then memory groups, drivers and the lockdep summary
+#1+o2+jump-label+dbg SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+[0 s] self-tests at boot:
+      1 Running RCU self tests
+      1 atomic64_test: passed
+      1 crc32: self tests passed, processed 225944 bytes in 499024 nsec
+      1 crc32_combine: 8373 self tests passed
+      1 crc32c: self tests passed, processed 225944 bytes in 263552 nsec
+      1 crc32c_combine: 8373 self tests passed
+crypto algorithms: 69, self-test not passed: 0; crypto errors: 0
+[1 s] reports so far: 0
+[493 s] 200 memory groups created, filled and removed; kernel object memory charged: 0; reports: 0
+[538 s] drivers loaded and unloaded, reports: 0
+ lock-classes:                         1477 [max: 8192]
+ direct dependencies:                 13794 [max: 32768]
+ indirect dependencies:               82237
+ all direct dependencies:             55122
+ max bfs queue depth:                   530
+ debug_locks:                             1
+
+dbg4.txt: exit False, 594 s; kernel faults: none

@@ -18,6 +18,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -34,6 +35,16 @@ inline void sleep_ms(long ms) {
     timespec ts{ms / 1000, (ms % 1000) * 1000000L};
     while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {
     }
+}
+
+// Computes until the calling thread has used `ms` of CPU time.
+inline void use_cpu_ms(long ms) {
+    timespec ts{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    const int64_t end = int64_t(ts.tv_sec) * 1000000000LL + ts.tv_nsec + int64_t(ms) * 1000000LL;
+    do {
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    } while (int64_t(ts.tv_sec) * 1000000000LL + ts.tv_nsec < end);
 }
 
 // Payload: [u32 seq][u32 size][u64 send time ns][pseudo-random bytes derived from seq].
@@ -119,6 +130,7 @@ inline Child spawn(const std::vector<std::string>& args, const std::vector<std::
     if (pipe2(fds, O_CLOEXEC) != 0) return c;
     c.pid = fork();
     if (c.pid == 0) {
+        prctl(PR_SET_PDEATHSIG, SIGKILL);  // nothing stays behind when a test run is aborted
         dup2(fds[1], STDOUT_FILENO);  // dup2 clears close-on-exec on the new descriptor
         execve(argv[0], argv.data(), envp.data());
         _exit(127);

@@ -6,7 +6,7 @@
 
 **主要内容**　组合与版本、两个压缩包、快速开始、更换旧版本、校验、检查记录。
 
-> 本目录取代 `rk1-oe2203-k510-windows`：sysroot 包中的 MB_DDF 由 1.1.0 换成 1.2.0，实时线程可以直接写日志。
+> 与 `rk1-oe2203-k510-windows-v2` 相比，sysroot 包中的 MB_DDF 由 1.2.0 换成 1.2.1：Topic 的写锁带优先级继承。脚本、板子的头文件和库都相同。
 
 ## 组合与版本
 
@@ -15,7 +15,7 @@
 | 板子用户空间 | openEuler 22.03 LTS SP3（glibc 2.34，libstdc++ 10.3.1） |
 | 内核 | Linux 5.10（sysroot 中的内核头文件与之一致） |
 | 编译器 | Arm GNU Toolchain 11.3.rel1 aarch64-none-linux-gnu（Windows 上另行安装，本目录不含） |
-| MB_DDF | 1.2.0（共享内存布局 `0x5004`） |
+| MB_DDF | 1.2.1（共享内存布局 `0x5004`） |
 
 ## 两个压缩包
 
@@ -33,7 +33,9 @@
 ## 更换旧版本
 
 1. 关掉 VS Code，删掉原来的 `rk1-sysroot` 文件夹，把这一版解压到同一位置，再运行 `setup.cmd` 和 `selftest.cmd`。已有的工程不用改，下一次编译时会自动全部重新编译一次。
-2. 用到 MB_DDF 的程序：1.2.0 与 1.1.0 不能共用同一段共享内存，同一块板子上互相通信的程序要一起换。先在板子上停掉它们，用 `mb_ddf-1.2.0-rk1-aarch64` 包中的 `install.sh` 安装 1.2.0（程序自带 `lib/libMB_DDF.so.1` 的不用装），再重启板子，或者删除 `/dev/shm/MB_DDF_V2_SHM` 和 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
+2. 用到 MB_DDF 的程序：先在板子上停掉它们，用 `mb_ddf-1.2.1-rk1-aarch64` 包中的 `install.sh` 安装 1.2.1（程序自带 `lib/libMB_DDF.so.1` 的不用装），再重启板子，或者删除 `/dev/shm/MB_DDF_V2_SHM` 和 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。写锁的种类保存在共享内存里，重新创建之后优先级继承才生效。
+   - 从 1.2.0 升级：两个版本可以混用，程序可以逐个换；
+   - 从 1.1.0 升级：两个版本不能共用同一段共享内存，同一块板子上互相通信的程序要一起换。
 
 ## 校验
 

@@ -1,0 +1,91 @@
+6e5c87601707d39117e3415eb547831e4cb941bac0d9d116eb1da1c58615b027  mb_ddf-1.2.1-rk1-aarch64.tar.gz
+tar: mb_ddf-1.2.1-rk1-aarch64/uninstall.sh: time stamp 2026-12-06 11:00:00 is 1796554753.45491096 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/README.md: time stamp 2026-12-25 07:59:10 is 1798185503.441979008 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/DDSConfig.h: time stamp 2026-12-22 10:13:11 is 1797934344.438789088 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/ExternalEndpoint.h: time stamp 2026-12-22 10:13:11 is 1797934344.43023488 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/SemaphoreGuard.h: time stamp 2026-12-22 10:13:11 is 1797934344.428870976 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/ProcessSharedSync.h: time stamp 2026-12-25 07:03:29 is 1798182162.428379392 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/TopicRegistry.h: time stamp 2026-12-22 10:13:11 is 1797934344.427747328 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Gateway/DomainGateway.h: time stamp 2026-12-22 10:13:11 is 1797934344.426481136 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Gateway/GatewayLocalBus.h: time stamp 2026-12-22 10:13:11 is 1797934344.425845328 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Gateway/DdsGatewayLocalBus.h: time stamp 2026-12-22 10:13:11 is 1797934344.419272624 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Gateway/GatewayEnvelope.h: time stamp 2026-12-22 10:13:11 is 1797934344.418314032 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Gateway: time stamp 2026-12-25 08:00:05 is 1798185558.417952656 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Publisher.h: time stamp 2026-12-22 10:13:11 is 1797934344.40878608 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/SharedMemory.h: time stamp 2026-12-22 10:13:11 is 1797934344.407796768 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Message.h: time stamp 2026-12-22 10:13:11 is 1797934344.407158 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/RingBuffer.h: time stamp 2026-12-22 11:12:47 is 1797937920.40587912 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/BeforeVisibleContext.h: time stamp 2026-12-22 10:13:11 is 1797934344.4048644 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Crc32.h: time stamp 2026-12-22 10:13:11 is 1797934344.40039288 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/DDSCore.h: time stamp 2026-12-22 10:13:11 is 1797934344.39782608 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/RegistryLock.h: time stamp 2026-12-22 10:13:11 is 1797934344.396854288 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/EntityId.h: time stamp 2026-12-22 10:13:11 is 1797934344.395908288 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/RuntimeState.h: time stamp 2026-12-22 10:13:11 is 1797934344.39413912 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/ExternalPort.h: time stamp 2026-12-22 10:13:11 is 1797934344.393002 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS/Subscriber.h: time stamp 2026-12-22 10:13:11 is 1797934344.383966032 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/DDS: time stamp 2026-12-25 08:00:05 is 1798185558.383552352 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Timer/ChronoHelper.h: time stamp 2026-12-22 10:13:11 is 1797934344.3822576 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Timer/SystemTimer.h: time stamp 2026-12-22 10:13:11 is 1797934344.381791904 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Timer: time stamp 2026-12-25 08:00:05 is 1798185558.381597968 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Debug/Logger.h: time stamp 2026-12-22 10:22:10 is 1797934883.377996656 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Debug/LoggerExtensions.h: time stamp 2026-12-22 10:13:11 is 1797934344.376141648 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Debug: time stamp 2026-12-25 08:00:05 is 1798185558.375876384 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Tools/SelfDescribingLogReader.h: time stamp 2026-12-22 10:13:11 is 1797934344.374727744 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Tools/md5.h: time stamp 2026-12-22 10:13:11 is 1797934344.374157536 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Tools/SelfDescribingLog.h: time stamp 2026-12-22 10:13:11 is 1797934344.37367712 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Tools/Version.h: time stamp 2026-12-22 10:13:11 is 1797934344.37323432 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF/Tools: time stamp 2026-12-25 08:00:05 is 1798185558.347686768 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include/MB_DDF: time stamp 2026-12-25 08:00:05 is 1798185558.343377376 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/include: time stamp 2026-12-25 08:00:05 is 1798185558.343064352 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/etc/dds.ini.example: time stamp 2026-12-06 11:00:00 is 1796554753.338790352 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/etc: time stamp 2026-12-25 08:00:05 is 1798185558.335092064 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/install.sh: time stamp 2026-12-06 11:00:00 is 1796554753.334276784 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/libMB_DDF.so: time stamp 2026-12-25 08:00:05 is 1798185558.3249468 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/libMB_DDF.so.1.2.1: time stamp 2026-12-25 08:00:05 is 1798185558.235715712 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/pkgconfig/MB_DDF.pc: time stamp 2026-12-25 07:59:26 is 1798185519.233526912 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/pkgconfig: time stamp 2026-12-25 08:00:05 is 1798185558.233243744 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/libMB_DDF.so.1: time stamp 2026-12-25 08:00:05 is 1798185558.231060976 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake/MB_DDF/MB_DDFTargets.cmake: time stamp 2026-12-25 07:59:26 is 1798185519.227995056 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake/MB_DDF/MB_DDFTargets-noconfig.cmake: time stamp 2026-12-25 07:59:26 is 1798185519.226990176 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake/MB_DDF/MB_DDFConfigVersion.cmake: time stamp 2026-12-25 07:59:26 is 1798185519.225207776 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake/MB_DDF/MB_DDFConfig.cmake: time stamp 2026-12-25 07:59:26 is 1798185519.224372272 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake/MB_DDF: time stamp 2026-12-25 08:00:05 is 1798185558.224125168 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib/cmake: time stamp 2026-12-25 08:00:05 is 1798185558.223206864 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/lib: time stamp 2026-12-25 08:00:05 is 1798185558.222535312 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/tests/mbddf_perf: time stamp 2026-12-25 08:00:05 is 1798185558.203345472 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/tests/run_tests.sh: time stamp 2026-12-06 11:00:00 is 1796554753.197633856 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/tests/mbddf_selftest: time stamp 2026-12-25 08:00:05 is 1798185558.173112928 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/tests: time stamp 2026-12-25 08:00:05 is 1798185558.169884672 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/examples/CMakeLists.txt: time stamp 2026-12-06 11:00:00 is 1796554753.16439648 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/examples/hello_mbddf.cpp: time stamp 2026-12-06 11:00:00 is 1796554753.163669344 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64/examples: time stamp 2026-12-25 08:00:05 is 1798185558.161992768 s in the future
+tar: mb_ddf-1.2.1-rk1-aarch64: time stamp 2026-12-25 08:00:05 is 1798185558.16092704 s in the future
+/data/mb_ddf-1.2.1-rk1-aarch64:
+total 52
+-rw-r--r-- 1 root root 20998 Dec 25  2026 README.md
+drwxrwxr-x 2 root root  4096 Dec 25  2026 etc
+drwxrwxr-x 2 root root  4096 Dec 25  2026 examples
+drwxrwxr-x 3 root root  4096 Dec 25  2026 include
+-rwxr-xr-x 1 root root  1141 Dec  6  2026 install.sh
+drwxrwxr-x 4 root root  4096 Dec 25  2026 lib
+drwxrwxr-x 2 root root  4096 Dec 25  2026 tests
+-rwxr-xr-x 1 root root   425 Dec  6  2026 uninstall.sh
+
+/data/mb_ddf-1.2.1-rk1-aarch64/lib:
+total 524
+drwxrwxr-x 3 root root   4096 Dec 25  2026 cmake
+lrwxrwxrwx 1 root root     14 Dec 25  2026 libMB_DDF.so -> libMB_DDF.so.1
+lrwxrwxrwx 1 root root     18 Dec 25  2026 libMB_DDF.so.1 -> libMB_DDF.so.1.2.1
+-rw-r--r-- 1 root root 526480 Dec 25  2026 libMB_DDF.so.1.2.1
+drwxrwxr-x 2 root root   4096 Dec 25  2026 pkgconfig
+
+/data/mb_ddf-1.2.1-rk1-aarch64/tests:
+total 336
+-rwxr-xr-x 1 root root 134160 Dec 25  2026 mbddf_perf
+-rwxr-xr-x 1 root root 200912 Dec 25  2026 mbddf_selftest
+-rwxr-xr-x 1 root root   3566 Dec  6  2026 run_tests.sh
+Linux rk1 5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC aarch64 aarch64 aarch64 GNU/Linux
+8
+console=ttyAMA0 root=/dev/vda ro rootwait rootfstype=ext4 cpufreq.default_governor=performance cgroup.memory=nokmem systemd.mask=serial-getty@ttyS2.service systemd.show_status=yes panic=-1 skew_tick=1 rodata=on
+-1
+[exit 0, 1 s]

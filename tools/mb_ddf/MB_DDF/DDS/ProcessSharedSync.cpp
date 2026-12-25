@@ -26,7 +26,16 @@ bool init_process_shared_mutex(pthread_mutex_t& mutex, bool robust) {
         }
     }
     if (ok) {
-        ok = pthread_mutex_init(&mutex, &attr) == 0;
+        ok = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT) == 0;
+    }
+    if (ok) {
+        int rc = pthread_mutex_init(&mutex, &attr);
+        if (rc == ENOTSUP) {
+            LOG_WARN << "priority inheritance unsupported by this kernel, topic locks work without it";
+            pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_NONE);
+            rc = pthread_mutex_init(&mutex, &attr);
+        }
+        ok = rc == 0;
     }
 
     pthread_mutexattr_destroy(&attr);

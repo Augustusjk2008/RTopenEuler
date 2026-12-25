@@ -1,0 +1,203 @@
+The kernel's own test modules, lock torture, the 22 drivers of the image and the crypto algorithms (src/kmods/kmt.sh) in QEMU, 4 CPUs.
+The test modules are built as external modules for each kernel from its own source and build tree (src/kmods/build.sh).
+Crypto (src/kmods/alg.py): hashes through AF_ALG against Python's hashlib, every AES and ChaCha implementation against the generic one.
+
+== kernel of 20261225-2000 (-O2, jump labels; uname -v "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC")
+#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+test_bitops: insmod 0, lines with fail/warning/error 0; test_bitops: Completed bitops test|
+test_bitmap: insmod 0, lines with fail/warning/error 0; test_bitmap: all 1679 tests passed|
+test_hash: insmod 0, lines with fail/warning/error 0; test_hash: 33152 tests passed.|
+test_hexdump: insmod 0, lines with fail/warning/error 0; test_hexdump: all 1184 tests passed|
+test_ida: insmod 1, lines with fail/warning/error 0; IDA: 147353 of 147353 tests passed|
+test-kstrtox: insmod 1, lines with fail/warning/error 0; 
+test_list_sort: insmod 0, lines with fail/warning/error 0; 
+test_memcat_p: insmod 0, lines with fail/warning/error 0; test_memcat_p: test passed|
+test_min_heap: insmod 0, lines with fail/warning/error 0; min_heap_test: test passed|
+test_overflow: insmod 0, lines with fail/warning/error 1; test_overflow: all tests passed|
+test_printf: insmod 0, lines with fail/warning/error 0; test_printf: all 384 tests passed|
+test_siphash: insmod 0, lines with fail/warning/error 0; test_siphash: self-tests: pass|
+test_sort: insmod 0, lines with fail/warning/error 0; test passed|
+test-string_helpers: insmod 1, lines with fail/warning/error 0; test_string_helpers: Running tests...|
+test_string: insmod 0, lines with fail/warning/error 0; String selftests succeeded|
+test_strscpy: insmod 0, lines with fail/warning/error 0; test_strscpy: all 32 tests passed|
+test_uuid: insmod 0, lines with fail/warning/error 0; test_uuid: all 18 tests passed|
+test_xarray: insmod 0, lines with fail/warning/error 0; XArray: 6782354 of 6782354 tests passed|
+globtest: insmod 0, lines with fail/warning/error 1; glob: 64 self-tests passed, 0 failed|
+crc32test: insmod 0, lines with fail/warning/error 0; crc32c_combine: 8373 self tests passed|
+atomic64_test: insmod 0, lines with fail/warning/error 0; atomic64_test: passed|
+percpu_test: insmod 1, lines with fail/warning/error 0; percpu test done|
+rbtree_test: insmod 1, lines with fail/warning/error 0;  -> test 2 (latency of nnodes cached insert+delete): 5000 cycles|
+interval_tree_test: insmod 1, lines with fail/warning/error 0;  -> 25294 cycles (2692 results)|
+test_blackhole_dev: insmod 0, lines with fail/warning/error 0; dev_queue_xmit() returned NET_XMIT_SUCCESS|
+test_free_pages: insmod 0, lines with fail/warning/error 0; 
+test_meminit: insmod 1, lines with fail/warning/error 3; test_meminit: failures: 69 out of 130|
+test_stackinit: insmod 1, lines with fail/warning/error 23; test_stackinit: failures: 23|
+test_user_copy: insmod 0, lines with fail/warning/error 0; test_user_copy: tests passed.|
+test_rhashtable: insmod 0, lines with fail/warning/error 1; Started 10 threads, 0 failed, rhltable test returns 0|
+test_static_keys: insmod 0, 0
+test-ww_mutex: 0, 0; 
+locktorture spin_lock: Writes:  Total: 199715 End of test: SUCCESS  warnings 10
+locktorture spin_lock_irq: Writes:  Total: 499788 End of test: SUCCESS  warnings 0
+locktorture rw_lock: Writes:  Total: 62742 End of test: SUCCESS  warnings 0
+locktorture rw_lock_irq: Writes:  Total: 30667 End of test: SUCCESS  warnings 0
+locktorture mutex_lock: Writes:  Total: 92 End of test: SUCCESS  warnings 0
+locktorture ww_mutex_lock: Writes:  Total: 100 End of test: SUCCESS  warnings 0
+locktorture rtmutex_lock: Writes:  Total: 54068 End of test: SUCCESS  warnings 0
+locktorture rwsem_lock: Writes:  Total: 5 End of test: SUCCESS  warnings 0
+locktorture percpu_rwsem_lock: Writes:  Total: 47 End of test: SUCCESS  warnings 0
+1
+drivers:
+  ahci: load 0, unload 0 
+  ahci_platform: load 0, unload 0 
+  atlantic: load 0, unload 0 
+  cdrom: load 0, unload 0 
+  ip_vs: load 0, unload 0 
+  ip_vs_rr: load 0, unload 0 
+  libahci: load 0, unload 0 
+  libahci_platform: load 0, unload 0 
+  libata: load 0, unload 0 
+  scsi_mod: load 0, unload 0 
+  scsi_transport_spi: load 0, unload 0 
+  sd_mod: load 0, unload 0 
+  spidev: load 0, unload 0 
+  sr_mod: load 0, unload 0 
+  uas: load 0, unload 0 
+  usb-storage: load 0, unload 0 
+  uvcvideo: load 0, unload 0 
+  veth: load 0, unload 0 
+  vhost_net: load 0, unload 0 
+  virtio_scsi: load 0, unload 0 
+  vxlan: load 0, unload 0 
+  xt_ipvs: load 0, unload 0 
+kernel messages with errors while loading drivers: 0
+  md5        md5-generic                  58 messages, 0 wrong
+  sha1       sha1-ce                      58 messages, 0 wrong
+  sha1       sha1-generic                 58 messages, 0 wrong
+  sha224     sha224-arm64-neon            58 messages, 0 wrong
+  sha224     sha224-arm64                 58 messages, 0 wrong
+  sha224     sha224-ce                    58 messages, 0 wrong
+  sha224     sha224-generic               58 messages, 0 wrong
+  sha256     sha256-arm64-neon            58 messages, 0 wrong
+  sha256     sha256-arm64                 58 messages, 0 wrong
+  sha256     sha256-ce                    58 messages, 0 wrong
+  sha256     sha256-generic               58 messages, 0 wrong
+  sha384     sha384-generic               58 messages, 0 wrong
+  sha512     sha512-generic               58 messages, 0 wrong
+  sha3-256   sha3-256                     not available: [Errno 2] No such file or directory
+  sm3        sm3-generic                  58 messages, 0 wrong
+  hmac(sha256): 0 wrong
+  hmac(sha1): 0 wrong
+  ecb(aes)       ecb(aes)                           60 cases, 0 not decrypted, 0 different from ecb(aes)
+  ecb(aes)       ecb-aes-ce                         60 cases, 0 not decrypted, 0 different from ecb(aes)
+  cbc(aes)       cbc(aes)                           60 cases, 0 not decrypted, 0 different from cbc(aes)
+  cbc(aes)       cbc-aes-ce                         60 cases, 0 not decrypted, 0 different from cbc(aes)
+  ctr(aes)       ctr(aes)                           60 cases, 0 not decrypted, 0 different from ctr(aes)
+  ctr(aes)       ctr-aes-ce                         60 cases, 0 not decrypted, 0 different from ctr(aes)
+  xts(aes)       xts(aes)                           60 cases, 0 not decrypted, 0 different from xts(aes)
+  xts(aes)       xts-aes-ce                         60 cases, 0 not decrypted, 0 different from xts(aes)
+  chacha20       chacha20                           60 cases, 0 not decrypted, 0 different from chacha20
+  chacha20       chacha20-neon                      60 cases, 0 not decrypted, 0 different from chacha20
+  xchacha20      xchacha20                          60 cases, 0 not decrypted, 0 different from xchacha20
+  xchacha20      xchacha20-neon                     60 cases, 0 not decrypted, 0 different from xchacha20
+  cts(cbc(aes))  cts(cbc(aes))                      60 cases, 0 not decrypted, 0 different from cts(cbc(aes))
+  cts(cbc(aes))  cts-cbc-aes-ce                     60 cases, 0 not decrypted, 0 different from cts(cbc(aes))
+
+== kernel of 20261222-0355 (-Os, without jump labels; uname -v "#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC")
+#1 SMP PREEMPT_RT 2026-12-18 03:35:00 UTC
+test_bitops: insmod 0, lines with fail/warning/error 0; test_bitops: Completed bitops test|
+test_bitmap: insmod 0, lines with fail/warning/error 0; test_bitmap: all 1679 tests passed|
+test_hash: insmod 0, lines with fail/warning/error 0; test_hash: 33152 tests passed.|
+test_hexdump: insmod 0, lines with fail/warning/error 0; test_hexdump: all 1184 tests passed|
+test_ida: insmod 1, lines with fail/warning/error 0; IDA: 147353 of 147353 tests passed|
+test-kstrtox: insmod 1, lines with fail/warning/error 0; 
+test_list_sort: insmod 0, lines with fail/warning/error 0; 
+test_memcat_p: insmod 0, lines with fail/warning/error 0; test_memcat_p: test passed|
+test_min_heap: insmod 0, lines with fail/warning/error 0; min_heap_test: test passed|
+test_overflow: insmod 0, lines with fail/warning/error 1; test_overflow: all tests passed|
+test_printf: insmod 0, lines with fail/warning/error 0; test_printf: all 384 tests passed|
+test_siphash: insmod 0, lines with fail/warning/error 0; test_siphash: self-tests: pass|
+test_sort: insmod 0, lines with fail/warning/error 0; test passed|
+test-string_helpers: insmod 1, lines with fail/warning/error 0; test_string_helpers: Running tests...|
+test_string: insmod 0, lines with fail/warning/error 0; String selftests succeeded|
+test_strscpy: insmod 0, lines with fail/warning/error 0; test_strscpy: all 32 tests passed|
+test_uuid: insmod 0, lines with fail/warning/error 0; test_uuid: all 18 tests passed|
+test_xarray: insmod 0, lines with fail/warning/error 0; XArray: 6782354 of 6782354 tests passed|
+globtest: insmod 0, lines with fail/warning/error 1; glob: 64 self-tests passed, 0 failed|
+crc32test: insmod 0, lines with fail/warning/error 0; crc32c_combine: 8373 self tests passed|
+atomic64_test: insmod 0, lines with fail/warning/error 0; atomic64_test: passed|
+percpu_test: insmod 1, lines with fail/warning/error 0; percpu test done|
+rbtree_test: insmod 1, lines with fail/warning/error 0;  -> test 2 (latency of nnodes cached insert+delete): 1922 cycles|
+interval_tree_test: insmod 1, lines with fail/warning/error 0;  -> 10895 cycles (2692 results)|
+test_blackhole_dev: insmod 0, lines with fail/warning/error 0; dev_queue_xmit() returned NET_XMIT_SUCCESS|
+test_free_pages: insmod 0, lines with fail/warning/error 0; 
+test_meminit: insmod 1, lines with fail/warning/error 3; test_meminit: failures: 70 out of 130|
+test_stackinit: insmod 1, lines with fail/warning/error 22; test_stackinit: failures: 22|
+test_user_copy: insmod 0, lines with fail/warning/error 0; test_user_copy: tests passed.|
+test_rhashtable: insmod 0, lines with fail/warning/error 1; Started 10 threads, 0 failed, rhltable test returns 0|
+test_static_keys: insmod 0, 0
+test-ww_mutex: 0, 0; 
+locktorture spin_lock: Writes:  Total: 363679 End of test: SUCCESS  warnings 0
+locktorture spin_lock_irq: Writes:  Total: 607460 End of test: SUCCESS  warnings 0
+locktorture rw_lock: Writes:  Total: 12355 End of test: SUCCESS  warnings 0
+locktorture rw_lock_irq: Writes:  Total: 89015 End of test: SUCCESS  warnings 0
+locktorture mutex_lock: Writes:  Total: 293 End of test: SUCCESS  warnings 2
+locktorture ww_mutex_lock: Writes:  Total: 284 End of test: SUCCESS  warnings 0
+locktorture rtmutex_lock: Writes:  Total: 136263 End of test: SUCCESS  warnings 0
+locktorture rwsem_lock: Writes:  Total: 80 End of test: SUCCESS  warnings 1
+locktorture percpu_rwsem_lock: Writes:  Total: 169 End of test: SUCCESS  warnings 0
+3
+drivers:
+  ahci: load 0, unload 0 
+  ahci_platform: load 0, unload 0 
+  atlantic: load 0, unload 0 
+  cdrom: load 0, unload 0 
+  ip_vs: load 0, unload 0 
+  ip_vs_rr: load 0, unload 0 
+  libahci: load 0, unload 0 
+  libahci_platform: load 0, unload 0 
+  libata: load 0, unload 0 
+  scsi_mod: load 0, unload 0 
+  scsi_transport_spi: load 0, unload 0 
+  sd_mod: load 0, unload 0 
+  spidev: load 0, unload 0 
+  sr_mod: load 0, unload 0 
+  uas: load 0, unload 0 
+  usb-storage: load 0, unload 0 
+  uvcvideo: load 0, unload 0 
+  veth: load 0, unload 0 
+  vhost_net: load 0, unload 0 
+  virtio_scsi: load 0, unload 0 
+  vxlan: load 0, unload 0 
+  xt_ipvs: load 0, unload 0 
+kernel messages with errors while loading drivers: 0
+  md5        md5-generic                  58 messages, 0 wrong
+  sha1       sha1-ce                      58 messages, 0 wrong
+  sha1       sha1-generic                 58 messages, 0 wrong
+  sha224     sha224-arm64-neon            58 messages, 0 wrong
+  sha224     sha224-arm64                 58 messages, 0 wrong
+  sha224     sha224-ce                    58 messages, 0 wrong
+  sha224     sha224-generic               58 messages, 0 wrong
+  sha256     sha256-arm64-neon            58 messages, 0 wrong
+  sha256     sha256-arm64                 58 messages, 0 wrong
+  sha256     sha256-ce                    58 messages, 0 wrong
+  sha256     sha256-generic               58 messages, 0 wrong
+  sha384     sha384-generic               58 messages, 0 wrong
+  sha512     sha512-generic               58 messages, 0 wrong
+  sha3-256   sha3-256                     not available: [Errno 2] No such file or directory
+  sm3        sm3-generic                  58 messages, 0 wrong
+  hmac(sha256): 0 wrong
+  hmac(sha1): 0 wrong
+  ecb(aes)       ecb(aes)                           60 cases, 0 not decrypted, 0 different from ecb(aes)
+  ecb(aes)       ecb-aes-ce                         60 cases, 0 not decrypted, 0 different from ecb(aes)
+  cbc(aes)       cbc(aes)                           60 cases, 0 not decrypted, 0 different from cbc(aes)
+  cbc(aes)       cbc-aes-ce                         60 cases, 0 not decrypted, 0 different from cbc(aes)
+  ctr(aes)       ctr(aes)                           60 cases, 0 not decrypted, 0 different from ctr(aes)
+  ctr(aes)       ctr-aes-ce                         60 cases, 0 not decrypted, 0 different from ctr(aes)
+  xts(aes)       xts(aes)                           60 cases, 0 not decrypted, 0 different from xts(aes)
+  xts(aes)       xts-aes-ce                         60 cases, 0 not decrypted, 0 different from xts(aes)
+  chacha20       chacha20                           60 cases, 0 not decrypted, 0 different from chacha20
+  chacha20       chacha20-neon                      60 cases, 0 not decrypted, 0 different from chacha20
+  xchacha20      xchacha20                          60 cases, 0 not decrypted, 0 different from xchacha20
+  xchacha20      xchacha20-neon                     60 cases, 0 not decrypted, 0 different from xchacha20
+  cts(cbc(aes))  cts(cbc(aes))                      60 cases, 0 not decrypted, 0 different from cts(cbc(aes))
+  cts(cbc(aes))  cts-cbc-aes-ce                     60 cases, 0 not decrypted, 0 different from cts(cbc(aes))

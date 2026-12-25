@@ -1,4 +1,4 @@
-# MB_DDF 共享库 1.2.0（RK1）
+# MB_DDF 共享库 1.2.1（RK1）
 
 **文档目的**　说明怎样在 RK1 上运行随包测试、检查 MB_DDF 的功能与性能，怎样把库装到板上，以及怎样在电脑上编译链接它的应用。
 
@@ -10,7 +10,7 @@
 
 | 路径 | 内容 |
 |---|---|
-| `lib/libMB_DDF.so.1.2.0` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
+| `lib/libMB_DDF.so.1.2.1` | 共享库，SONAME 为 `libMB_DDF.so.1`；`libMB_DDF.so.1`、`libMB_DDF.so` 是指向它的软链接 |
 | `include/MB_DDF/` | 头文件，应用按 C++17 或更新标准包含 |
 | `lib/cmake/MB_DDF/`、`lib/pkgconfig/MB_DDF.pc` | CMake 包配置（导入目标 `MB_DDF::MB_DDF`）与 pkg-config 描述 |
 | `etc/dds.ini.example` | 运行配置示例 |
@@ -18,7 +18,7 @@
 | `examples/` | 最小示例 `hello_mbddf.cpp` 及其 CMake 工程 |
 | `install.sh`、`uninstall.sh` | 在板上安装或卸载库 |
 
-适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261222-0355`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
+适用于 RK1 openEuler 22.03 SP3 轻量镜像 `20261128-0245` 及由它派生的各批镜像（包括 `20261222-0355` 和 `20261225-2000`），这些镜像的 C/C++ 运行库相同：glibc 2.34、`libstdc++.so.6.0.28`（提供到 `GLIBCXX_3.4.28`）。本库最高需要 `GLIBC_2.34` 与 `GLIBCXX_3.4.26`，只依赖 `libstdc++`、`libgcc_s` 和 `libc`。库与测试程序用 SDK `rk1-sdk-20261128-0245`（sdk2）交叉编译。
 
 ## 2. 在板上运行测试
 
@@ -26,12 +26,12 @@
 
 ```bash
 # 电脑上
-scp mb_ddf-1.2.0-rk1-aarch64.tar.gz root@192.168.137.100:/data/
+scp mb_ddf-1.2.1-rk1-aarch64.tar.gz root@192.168.137.100:/data/
 # 板上（20261222-0355 及以后的镜像带 tar；更早的镜像没有 tar，改用注释里的 Python 3 命令）
 cd /data
-tar -xzf mb_ddf-1.2.0-rk1-aarch64.tar.gz
-# python3 -m tarfile -e mb_ddf-1.2.0-rk1-aarch64.tar.gz .
-cd mb_ddf-1.2.0-rk1-aarch64
+tar -xzf mb_ddf-1.2.1-rk1-aarch64.tar.gz
+# python3 -m tarfile -e mb_ddf-1.2.1-rk1-aarch64.tar.gz .
+cd mb_ddf-1.2.1-rk1-aarch64
 ./tests/run_tests.sh
 ```
 
@@ -52,7 +52,7 @@ cd mb_ddf-1.2.0-rk1-aarch64
 
 ## 3. 测试项与结果的读法
 
-**功能测试**（`mbddf_selftest`，24 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
+**功能测试**（`mbddf_selftest`，25 项，每项一行 `PASS` 或 `FAIL`，失败时下一行写明原因；单项超过 60 秒判为失败并结束）：
 
 | 序号 | 检查内容 |
 |---|---|
@@ -80,8 +80,9 @@ cd mb_ddf-1.2.0-rk1-aarch64
 | 22 | 日志队列：600 行放进 512 行的队列，多出的被丢弃，丢弃数写进日志；保留的行按顺序输出；写日志不分配堆内存；超长的行截断时不切开汉字 |
 | 23 | 日志回调把每一行日志再发布到一个 Topic，级别为 DEBUG（库在 `publish()` 中也写日志）：回调次数有限，不会自己引发下一次 |
 | 24 | 正在等待消息的 3 个订阅进程被 `kill -9` 后，同一 Topic 仍能逐条发布 200 条，并唤醒正在等待的订阅者 |
+| 25 | 写锁：持锁的进程被 `kill -9` 时，正在等锁的发布者接手并发布成功；普通进程持锁、一个中等优先级的实时线程同时占着这个核时，高优先级实时线程的 `publish()` 只等持锁的进程放开锁，不等中等优先级的线程（优先级继承）。后一项需要 root，否则只检查前一项 |
 
-第 15、16 项有意让进程在持锁时退出，第 24 项有意结束正在等待的进程。库恢复时可能打印 `WARN ... recovering robust mutex after owner death` 或 `WARN ... reclaiming exited owner`，这正是被检查的恢复动作，属正常。
+第 15、16、25 项有意让进程在持锁时退出，第 24 项有意结束正在等待的进程。库恢复时可能打印 `WARN ... recovering robust mutex after owner death` 或 `WARN ... reclaiming exited owner`，这正是被检查的恢复动作，属正常。
 
 **性能测试**（`mbddf_perf`，数值单位为微秒或每秒条数）：
 
@@ -96,7 +97,7 @@ cd mb_ddf-1.2.0-rk1-aarch64
 ## 4. 安装到板上
 
 ```bash
-cd /data/mb_ddf-1.2.0-rk1-aarch64
+cd /data/mb_ddf-1.2.1-rk1-aarch64
 ./install.sh        # 库装到 /usr/local/lib64，写入 /etc/ld.so.conf.d/mb_ddf.conf 并执行 ldconfig
 ./uninstall.sh      # 卸载
 ```
@@ -109,7 +110,7 @@ cd /data/mb_ddf-1.2.0-rk1-aarch64
 
 ```bash
 source ~/rk1-sdk-20261128-0245-linux-x86_64/environment-setup.sh
-B=~/mb_ddf-1.2.0-rk1-aarch64          # 解开的本包
+B=~/mb_ddf-1.2.1-rk1-aarch64          # 解开的本包
 "$CXX" -std=c++17 -O2 app.cpp -I$B/include -L$B/lib -lMB_DDF -pthread -o app
 ```
 
@@ -127,7 +128,10 @@ SDK 的工具链文件只在 SDK 目录内查找软件包，因此需要用 `MB_
 
 - 所有使用 MB_DDF 的进程共用一段共享内存 `/dev/shm/MB_DDF_V2_SHM`（编译时的默认名），段大小必须一致。段在最后一个进程退出后仍然保留，直到被删除或重启。
 - 环境变量 `MB_DDF_SHM_NAME=/名字`：进程改用另一段共享内存，信号量和初始化锁文件随之改名。测试用它与应用隔离；也可用来运行互不相干的几组进程。名字须以 `/` 开头、不含其他 `/`，不合法时忽略并沿用默认值。
-- 布局版本为 `0x5004`。1.0.0、1.1.0（`0x5003`）和更早的程序不能与 1.2.0 共用同一段：后启动的一方初始化失败，日志写明 `DDS version mismatch`。同一块板上互相通信的程序要一起换到 1.2.0；换之前停掉它们，再重启板子，或删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
+- 布局版本为 `0x5004`，与 1.2.0 相同，1.2.0 和 1.2.1 的程序可以共用同一段。1.0.0、1.1.0（`0x5003`）和更早的程序不能：后启动的一方初始化失败，日志写明 `DDS version mismatch`。同一块板上互相通信的程序要一起换到 1.2.x；换之前停掉它们，再重启板子，或删除 `/dev/shm/MB_DDF_V2_SHM` 与 `/dev/shm/sem.MB_DDF_V2_SHM_sem`。
+- **写锁**：每个 Topic 有一个写锁，`publish()` 写入消息期间、`begin_message()` 到提交或取消之间由发布者持有，同一 Topic 的其他发布者要等它放开；读取和等待消息不用锁。写锁带优先级继承：持锁的线程优先级较低而有实时线程在等时，它按等待者的优先级运行，直到放开锁，所以实时线程最多等它把手上的消息写完。`begin_message()` 到提交之间只填数据，不要睡眠、读写文件或做很长的计算。
+- 几个线程或进程**不停地**向同一个 Topic 发布时，写锁每次都由内核直接转交给等待者，每次转交要切换线程，所以总速率比 1.2.0 低得多：在 x86-64 电脑上，2–4 个进程同时不停发布 64 字节的消息，1.2.0 合计每秒约 190 万条，1.2.1 为几千到几万条。只有一个发布者时速度不变；4 个发布者各每秒 1000 条时也没有差别。需要很高的总速率时，让每个发布者用自己的 Topic。
+- 锁的种类在建立 Topic 时写进共享内存。从 1.2.0 换到 1.2.1 时，也要停掉所有使用 MB_DDF 的程序，再重启板子或删除上面两个文件，优先级继承才对全部 Topic 生效；不删除时，已有的 Topic 照常可用，写锁和 1.2.0 一样没有优先级继承。
 - 一个进程在发布、读取或等待消息时被强行结束（`kill -9`、崩溃、停止调试）后，其他进程可以继续使用这一段：它持有的写锁和注册锁由下一个使用者接手，它留下的订阅槽在以后创建订阅者时回收。
 - Topic 名的格式为 `域://地址`（例如 `sensor://imu`），两部分都不能为空，总长不超过 63 字节，否则创建发布者或订阅者时返回空指针。
 - 容量：每段最多 128 个 Topic，每个 Topic 最多 64 个订阅者，单条消息不能超过该 Topic 的环形缓冲区。
@@ -160,23 +164,22 @@ SDK 的工具链文件只在 SDK 目录内查找软件包，因此需要用 `MB_
 - **退出**：从 `main` 返回或调用 `exit()` 时，队列中的日志自动写出。这时终端堵着（例如按了 Ctrl+S），进程要等终端恢复才会结束，1.1.0 也是这样；必须按时结束的程序，要由看门狗线程调用 `_exit()`，在那之前不要用 `LOG_*` 或 `printf`。被信号杀死或调用 `_exit()` 时，实时线程最后写的几行可能丢失；需要时在普通线程中先调用 `Logger::instance().flush()`：它等待此前的日志写出；输出线程卡在终端或文件上时，约 1 秒后放弃。
 - **回调**：`add_callback()` 注册的函数在写出日志的普通线程或输出线程中运行，不会在实时线程中运行。回调里再写日志，或者在回调里发布消息而库因此写日志时，要用标志防止递归；其中走队列的日志只写到终端和文件，不再调用回调。
 - **不要在实时线程中使用**：`LoggerExtensions.h` 的标题、进度条等宏（拼接文字时要分配内存），`set_file_output()`、`add_callback()`、`clear_callbacks()`（要等日志的锁）和 `flush()`。
-- **按 1.1.0 头文件编译的程序**可以直接使用 1.2.0 的库：库内部的日志立即按上表处理，程序自己写的日志在重新编译之后才按上表处理。按 1.2.0 头文件编译的程序需要 1.2.0 的库。
+- **按 1.1.0 头文件编译的程序**可以直接使用 1.2.x 的库：库内部的日志立即按上表处理，程序自己写的日志在重新编译之后才按上表处理。按 1.2.0 或 1.2.1 头文件编译的程序需要 1.2.x 的库，两者可以互换。
 
 ## 9. 从源码构建
 
-源码包 `MB_DDF-1.2.0-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
+源码包 `MB_DDF-1.2.1-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
 
 ```bash
 ./build-rk1.sh ~/rk1-sdk-20261128-0245-linux-x86_64 out
 ```
 
-脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.2.0-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.0.debug`，用于分析崩溃转储。
+脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.2.1-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.1.debug`，用于分析崩溃转储。
 
 库按 C++20 编译（源码用到少量 C++20 接口），选项 `-O2 -g -fPIC`，链接时用 `-Wl,-z,defs` 确保没有未解析的符号，并启用完整 RELRO。符号保持默认可见性：`Logger::instance()` 等头文件中的单例必须在库与应用之间共用一份。默认共享内存名可用 `-DMBDDF_SHM_NAME=/名字` 修改。
 
 ## 10. 已知限制
 
-- 进程共享互斥锁没有优先级继承。
 - `Subscriber::bind_to_cpu()` 未指定优先级时使用 SCHED_FIFO 99。
 - `ChronoHelper` 存在数据竞争（11 月审查的第 7 项）。
 - 一个线程正在 `read_blocking()` 中等待时，不要由另一个线程取消同一个订阅（`unsubscribe()` 或销毁它），两者存在数据竞争；先让读取的线程退出。
@@ -184,6 +187,7 @@ SDK 的工具链文件只在 SDK 目录内查找软件包，因此需要用 `MB_
 
 ## 变更记录
 
+- 2026-12-25　1.2.1：Topic 的写锁和注册锁带优先级继承，持锁的线程不再被中等优先级的线程挡住，实时线程的 `publish()` 等锁的时间因此缩短；共享内存布局版本、头文件中的接口和 SONAME 不变。测试新增第 25 项。
 - 2026-12-22　1.2.0：
   - 日志：实时线程和正持有跨进程锁的线程写日志时只放进无锁队列，由输出线程 `mbddf-log` 写出，不再等终端、文件或其他线程的锁；新增 `Logger::start_output_thread()`、`Logger::flush()`。
   - 等待消息：阻塞读和回调订阅者改为在共享内存的 futex 上等待。进程在等待时被强行结束后，同一 Topic 的 `publish()` 不再卡住。共享内存布局版本改为 `0x5004`，不能与 1.1.0 及更早的程序共用同一段。

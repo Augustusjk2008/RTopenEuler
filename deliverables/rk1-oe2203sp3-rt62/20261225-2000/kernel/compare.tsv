@@ -1,0 +1,8 @@
+# Kernel outputs compared with 20261222-0355 (its kernel tree)
+Image	afb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565	changed
+config	91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af	changed
+dtb	01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334	changed
+System.map	fddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd	changed
+Module.symvers	6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b	changed
+modules	22 files	0 identical
+uname -v	#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC

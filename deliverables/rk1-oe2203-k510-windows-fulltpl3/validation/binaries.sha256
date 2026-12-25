@@ -1,0 +1,8 @@
+ae3c48dc08a655193442b301e502956cbf2bb6c0df5a575c5fc7a45c354f540f  rk1-app-template-full.zip (the delivered file, unpacked for the builds below)
+311f53578925d33f76b269d8ce587395e7197a7f395d385e6a76052ac12ccda2  Linux-hosted Arm GNU 11.3, build.ps1 debug
+e7992dfef9cdae4df63b6907110f190a464ad6945233d0939003fa37816cafda  Linux-hosted Arm GNU 11.3, build.ps1 release (run in vmtest.json, vmtest-mixed-*.json, gateway.txt)
+d72490e82bb50e1f8f8dcdae4db5b850b89d32e051d59d7b05a812163fec8757  the same project with an endless loop in rt-control, release (vmtest.json: endless_loop_in_a_realtime_thread)
+d808dff4ca4c00e123c52eb76fd366903cc65508e19022d1326365328a69e57b  Windows-hosted Arm GNU 11.3 under Wine, Debug (debugged in gdbtest.json)
+7b152f52a0f23d138416df7e012d4a15026e9224779e614bc88baa555746d441  Windows-hosted Arm GNU 11.3 under Wine, Release
+c84eb7b5b1723d580fffc2e53123de3d9c9aa3a0041f16cff3a1faeb5939bc65  RK1_DEPLOY_MB_DDF OFF, release (deploy-off.txt; the hash off.sh recorded before it removed the build)
+14f9769ea945933f7c6c00f26f0027598b9e0539b85aff5152341270578ab0c7  libMB_DDF.so.1 copied from the sysroot package (= MB_DDF 1.2.1 of 20261225-2000-mbddf1)

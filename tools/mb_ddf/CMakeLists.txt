@@ -4,7 +4,7 @@
 #   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=$RK1_SDK_ROOT/rk1-toolchain.cmake
 #   cmake --build build && cmake --install build --prefix out/stage --strip
 cmake_minimum_required(VERSION 3.16)
-project(MB_DDF VERSION 1.2.0 LANGUAGES CXX)
+project(MB_DDF VERSION 1.2.1 LANGUAGES CXX)
 
 option(MBDDF_BUILD_TESTS "Build the board test suite (mbddf_selftest, mbddf_perf)" ON)
 set(MBDDF_SHM_NAME "/MB_DDF_V2_SHM" CACHE STRING "Default shared memory name; MB_DDF_SHM_NAME overrides it at run time")

@@ -55,6 +55,24 @@ RELEASES = {
         ],
         "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
     },
+    # A pre-release: published with gh release create --prerelease; irtos-1.2 stays the current release.
+    "irtos-1.2.1-beta": {
+        "kernel_source": "20261225-2000",
+        "files": [
+            ("rk1-oe2203sp3-rt62/20261225-2000", "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"),
+            ("rk1-oe2203sp3-rt62/20261225-2000-win1", "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip"),
+            ("rk1-oe2203-k510-windows-v3", "rk1-sysroot-oe2203sp3-k5.10.zip"),
+            ("rk1-oe2203-k510-windows-v3", "rk1-app-template.zip"),
+            ("rk1-oe2203-k510-windows-fulltpl3", "rk1-app-template-full.zip"),
+            ("rk1-oe2203sp3-rt62/20261128-0245-sdk2", "rk1-sdk-20261128-0245-linux-x86_64.tar.xz"),
+            ("rk1-oe2203sp3-rt62/20261225-2000-modkit1", "rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label.tar.xz"),
+            ("rk1-oe2203sp3-rt62/20261225-2000-mbddf1", "mb_ddf-1.2.1-rk1-aarch64.tar.gz"),
+            ("rk1-oe2203sp3-rt62/20261225-2000-mbddf1", "MB_DDF-1.2.1-UserGuide.docx"),
+            ("rk1-oe2203sp3-rt62/20261222-0355-topic2", "mbddf-topic-1.0.1.zip"),
+            ("rk1-oe2203sp3-rt62/20261225-2000-rtbench1", "RK1-RTBench-1.5.1.zip"),
+        ],
+        "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
+    },
 }
 
 
@@ -106,7 +124,7 @@ RK1 智能实时操作系统 {batch} 的内核源码
   结果应与 RK1/SHA256SUMS 中的 {dtb} 一致。
 编译外部驱动不需要本源码，用与镜像配套的驱动模块编译包（rk1-module-kit-{release}-{kit}）。
 重新编译整个内核需要 aarch64 交叉编译器，并设置 KBUILD_BUILD_TIMESTAMP='{stamp}'、
-KBUILD_BUILD_USER=rk1、KBUILD_BUILD_HOST=builder（见 rebuild.sh），内核版本串才与本批镜像相同。
+{version}KBUILD_BUILD_USER=rk1、KBUILD_BUILD_HOST=builder（见 rebuild.sh），内核版本串才与本批镜像相同。
 """
 
 
@@ -125,17 +143,23 @@ def kernel_facts(batch):
     patches = sorted((kernel / "patches").glob("*.patch"))
     require(patches and [p.name[:4] for p in patches] == [f"{n:04d}" for n in range(1, len(patches) + 1)],
             f"{kernel}/patches are not numbered 0001, 0002, ...")
+    # The tuning options of the batch are in uname -v and in the name of its module-build kit, as in rebuild.sh.
+    tuning = []
     if (kernel / "TUNING").is_file():
-        chosen = [l for l in (kernel / "TUNING").read_text().splitlines() if l.strip() and not l.startswith("#")]
-        require(not chosen, f"{kernel}/TUNING selects {chosen}: only the delivered kernel is released")
+        for line in (kernel / "TUNING").read_text().splitlines():
+            tuning += [] if line.startswith("#") else line.split()
+    for option in tuning:
+        require((kernel / "tuning" / f"{option}.cfg").is_file(), f"{kernel}/tuning/{option}.cfg is missing")
+    version = "+".join(["1", *tuning])
     dtbs = [p.name for p in kernel.glob("*.dtb")]
     require(len(dtbs) == 1, f"{kernel} must hold one device tree")
     compared = re.match(r"# Kernel outputs compared with (\d{8}-\d{4})\b", (kernel / "compare.tsv").read_text())
     require(compared, f"{kernel}/compare.tsv does not name the batch it compares with")
     return {
         "batch": batch, "kernel": kernel, "base": base[1], "stamp": stamp[1], "patches": patches, "dtb": dtbs[0],
-        "release": (kernel / "KERNELRELEASE").read_text().strip(), "uts": f"#1 SMP PREEMPT_RT {stamp[1]}",
-        "kit": datetime.strptime(stamp[1], "%Y-%m-%d %H:%M:%S UTC").strftime("%Y%m%d-%H%M"),
+        "release": (kernel / "KERNELRELEASE").read_text().strip(), "uts": f"#{version} SMP PREEMPT_RT {stamp[1]}",
+        "kit": "-".join([datetime.strptime(stamp[1], "%Y-%m-%d %H:%M:%S UTC").strftime("%Y%m%d-%H%M"), *tuning]),
+        "tuning": tuning, "version": f"KBUILD_BUILD_VERSION='{version}'、" if tuning else "",
         "compared": compared[1], "dtb_sha256": listed_sha256(kernel, dtbs[0]),
     }
 
@@ -166,11 +190,12 @@ def kernel_tree(facts, top):
         shutil.copyfile(path, records / rel)
         names.append(rel.as_posix())
     diffs = [n for n in names if re.fullmatch(r"[a-z]+-diff-\d{8}-\d{4}\.txt", n)]
-    tuning = "  TUNING、tuning/  可选的调优配置片段；本批没有选用（TUNING 为空）\n" if "TUNING" in names else ""
+    chosen = f"本批选用 {'、'.join(facts['tuning'])}" if facts["tuning"] else "本批没有选用（TUNING 为空）"
+    tuning = f"  TUNING、tuning/  可选的调优配置片段；{chosen}\n" if "TUNING" in names else ""
     (records / "README.txt").write_text(README.format(
         first=facts["patches"][0].name[:4], last=facts["patches"][-1].name[:4], tuning=tuning,
         compare="、".join(["compare.tsv"] + diffs), **{k: facts[k] for k in
-                                                     ("batch", "base", "release", "uts", "compared", "dtb", "kit", "stamp")}),
+                                                     ("batch", "base", "release", "uts", "compared", "dtb", "kit", "stamp", "version")}),
         encoding="utf-8")
     for path in [records, *records.rglob("*")]:
         path.chmod(0o775 if path.is_dir() or path.name == "rebuild.sh" else 0o664)

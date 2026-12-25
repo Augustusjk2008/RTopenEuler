@@ -1,0 +1,216 @@
+PREEMPT_RT: run the timer softirqs in a per-CPU ktimers thread (SCHED_FIFO 1).
+
+On 5.10-rt62 TIMER_SOFTIRQ and HRTIMER_SOFTIRQ (timer_list, timerfd, POSIX
+timers, soft hrtimers) are handled like every other softirq: at the end of a
+threaded interrupt, in ksoftirqd, or by whatever task re-enables bottom halves.
+ksoftirqd is not woken while any task on the CPU holds a bottom-half disabled
+section, so when an ordinary task is preempted inside such a section the timer
+softirq waits until the scheduler runs that task again. On the RK1 board under
+mixed load this held soft timers on the Cortex-A76 cores for 7-13 ms at P99.9.
+
+Backport of the PREEMPT_RT timer thread from the v6.1-rt patch queue
+(patches-6.1.195-rt75), folded into one change:
+  0012 softirq: Use a dedicated thread for timer wakeups.
+       (Sebastian Andrzej Siewior)
+  0013 rcutorture: Also force sched priority to timersd on boosting test.
+       (Frederic Weisbecker) - only the non-static timersd declaration; the
+       5.10 rcutorture does not boost ksoftirqd, so it is left unchanged.
+  0014 tick: Fix timer storm since introduction of timersd.
+       (Frederic Weisbecker)
+  0015 softirq: Wake ktimers thread also in softirq.
+       (Junxiao Chang)
+The timer softirq bits are kept in pending_timer_softirq and served by
+ktimers/N, which is woken on interrupt exit and blocks on the softirq lock
+(priority inheritance) instead of waiting for the bottom-half holder to be
+scheduled. Non-RT builds are unchanged.
+
+--- a/include/linux/interrupt.h
++++ b/include/linux/interrupt.h
+@@ -582,6 +582,35 @@
+ extern void raise_softirq_irqoff(unsigned int nr);
+ extern void raise_softirq(unsigned int nr);
+ 
++#ifdef CONFIG_PREEMPT_RT
++DECLARE_PER_CPU(struct task_struct *, timersd);
++DECLARE_PER_CPU(unsigned long, pending_timer_softirq);
++
++extern void raise_timer_softirq(void);
++extern void raise_hrtimer_softirq(void);
++
++static inline unsigned int local_pending_timers(void)
++{
++	return __this_cpu_read(pending_timer_softirq);
++}
++
++#else
++static inline void raise_timer_softirq(void)
++{
++	raise_softirq(TIMER_SOFTIRQ);
++}
++
++static inline void raise_hrtimer_softirq(void)
++{
++	raise_softirq_irqoff(HRTIMER_SOFTIRQ);
++}
++
++static inline unsigned int local_pending_timers(void)
++{
++	return local_softirq_pending();
++}
++#endif
++
+ DECLARE_PER_CPU(struct task_struct *, ksoftirqd);
+ DECLARE_PER_CPU(__u32, active_softirqs);
+ 
+--- a/kernel/softirq.c
++++ b/kernel/softirq.c
+@@ -655,6 +655,24 @@
+ #endif
+ }
+ 
++#ifdef CONFIG_PREEMPT_RT
++DEFINE_PER_CPU(struct task_struct *, timersd);
++DEFINE_PER_CPU(unsigned long, pending_timer_softirq);
++
++static void wake_timersd(void)
++{
++	struct task_struct *tsk = __this_cpu_read(timersd);
++
++	if (tsk)
++		wake_up_process(tsk);
++}
++
++#else
++
++static inline void wake_timersd(void) { }
++
++#endif
++
+ static inline void __irq_exit_rcu(void)
+ {
+ #ifndef __ARCH_IRQ_EXIT_IRQS_DISABLED
+@@ -667,6 +685,10 @@
+ 	if (!in_interrupt() && local_softirq_pending())
+ 		invoke_softirq();
+ 
++	if (IS_ENABLED(CONFIG_PREEMPT_RT) && local_pending_timers() &&
++	    !(in_nmi() | in_hardirq()))
++		wake_timersd();
++
+ 	tick_irq_exit();
+ }
+ 
+@@ -1027,12 +1049,70 @@
+ 	.thread_comm		= "ksoftirqd/%u",
+ };
+ 
++#ifdef CONFIG_PREEMPT_RT
++static void timersd_setup(unsigned int cpu)
++{
++	sched_set_fifo_low(current);
++}
++
++static int timersd_should_run(unsigned int cpu)
++{
++	return local_pending_timers();
++}
++
++static void run_timersd(unsigned int cpu)
++{
++	unsigned int timer_si;
++
++	ksoftirqd_run_begin();
++
++	timer_si = local_pending_timers();
++	__this_cpu_write(pending_timer_softirq, 0);
++	or_softirq_pending(timer_si);
++
++	__do_softirq();
++
++	ksoftirqd_run_end();
++}
++
++static void raise_ktimers_thread(unsigned int nr)
++{
++	trace_softirq_raise(nr);
++	__this_cpu_or(pending_timer_softirq, 1 << nr);
++}
++
++void raise_hrtimer_softirq(void)
++{
++	raise_ktimers_thread(HRTIMER_SOFTIRQ);
++}
++
++void raise_timer_softirq(void)
++{
++	unsigned long flags;
++
++	local_irq_save(flags);
++	raise_ktimers_thread(TIMER_SOFTIRQ);
++	wake_timersd();
++	local_irq_restore(flags);
++}
++
++static struct smp_hotplug_thread timer_threads = {
++	.store			= &timersd,
++	.setup			= timersd_setup,
++	.thread_should_run	= timersd_should_run,
++	.thread_fn		= run_timersd,
++	.thread_comm		= "ktimers/%u",
++};
++#endif
++
+ static __init int spawn_ksoftirqd(void)
+ {
+ 	cpuhp_setup_state_nocalls(CPUHP_SOFTIRQ_DEAD, "softirq:dead", NULL,
+ 				  takeover_tasklets);
+ 	BUG_ON(smpboot_register_percpu_thread(&softirq_threads));
+-
++#ifdef CONFIG_PREEMPT_RT
++	BUG_ON(smpboot_register_percpu_thread(&timer_threads));
++#endif
+ 	return 0;
+ }
+ early_initcall(spawn_ksoftirqd);
+--- a/kernel/time/hrtimer.c
++++ b/kernel/time/hrtimer.c
+@@ -1703,7 +1703,7 @@
+ 	if (!ktime_before(now, cpu_base->softirq_expires_next)) {
+ 		cpu_base->softirq_expires_next = KTIME_MAX;
+ 		cpu_base->softirq_activated = 1;
+-		raise_softirq_irqoff(HRTIMER_SOFTIRQ);
++		raise_hrtimer_softirq();
+ 	}
+ 
+ 	__hrtimer_run_queues(cpu_base, now, flags, HRTIMER_ACTIVE_HARD);
+@@ -1816,7 +1816,7 @@
+ 	if (!ktime_before(now, cpu_base->softirq_expires_next)) {
+ 		cpu_base->softirq_expires_next = KTIME_MAX;
+ 		cpu_base->softirq_activated = 1;
+-		raise_softirq_irqoff(HRTIMER_SOFTIRQ);
++		raise_hrtimer_softirq();
+ 	}
+ 
+ 	__hrtimer_run_queues(cpu_base, now, flags, HRTIMER_ACTIVE_HARD);
+--- a/kernel/time/timer.c
++++ b/kernel/time/timer.c
+@@ -1795,7 +1795,7 @@
+ 		if (time_before(jiffies, base->next_expiry))
+ 			return;
+ 	}
+-	raise_softirq(TIMER_SOFTIRQ);
++	raise_timer_softirq();
+ }
+ 
+ /*
+--- a/kernel/time/tick-sched.c
++++ b/kernel/time/tick-sched.c
+@@ -682,7 +682,7 @@
+ 
+ static inline bool local_timer_softirq_pending(void)
+ {
+-	return local_softirq_pending() & BIT(TIMER_SOFTIRQ);
++	return local_pending_timers() & BIT(TIMER_SOFTIRQ);
+ }
+ 
+ static ktime_t tick_nohz_next_event(struct tick_sched *ts, int cpu)

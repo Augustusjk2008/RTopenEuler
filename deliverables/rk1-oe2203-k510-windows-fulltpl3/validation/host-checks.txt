@@ -1,0 +1,40 @@
+# Host checks (x86-64 Linux, g++ 13.3.0): native builds of the final sources with MB_DDF 1.2.1 compiled from tools/mb_ddf
+
+## strict warnings: -Wall -Wextra -pedantic -Wshadow -Wconversion (scripts/nb.sh, native, tsan and asan builds): 0 warnings
+
+## ThreadSanitizer, session 1 (scripts/native_session.sh: main program 9 s + set + monitor + dump; TSAN_OPTIONS=report_thread_leaks=0)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## ThreadSanitizer, session 2 (scripts/native_session.sh: main program 9 s + set + monitor + dump; TSAN_OPTIONS=report_thread_leaks=0)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## AddressSanitizer + UndefinedBehaviorSanitizer (scripts/native_session.sh: main program 9 s + set + monitor + dump)
+exit codes: set 0, monitor 0, main 0, dump 0; data races reported: 0; sanitizer errors: 0
+
+## building blocks (scripts/limits.cpp)
+histogram: n 10002 p50 6 p99.9 901 max 7000000
+periodic: calls 214, missed 3, shortest gap after the overrun 0.0 ms, heap 0
+stale input: 72 times in 3.5 s, 4 lines, last: [WARN] [control:81] rt-control: sensor data is stale, output set to 0; times so far: 64
+stale for 1.5 s without a break: 0 more line(s)
+recovered, stale again after more than a second: 1 more line(s): [WARN] [control:81] rt-control: sensor data is stale, output set to 0; times so far: 74
+all checks passed
+
+
+## record limit: copy of the final sources with kRecordLimit = 3'000, host build, 6 s run
+exit 0
+rk1_app.sdl has reached its limit of 3000 records, recording stops
+recorded 3000 control cycles to rk1_app.sdl, lost 0
+rk1_app.sdl: 3000 records, fields: t_sample_ns sequence setpoint_deg angle_deg rate_dps torque input_stale saturated
+dump from 2998, 5 asked: 2 records, sequences [2999, 3000]
+
+## main program stopped (SIGSTOP, like all-stop at a breakpoint) while another process publishes to a topic it waits on
+main stopped
+set 10: exit 0 after 36 ms
+set 20: exit 0 after 31 ms
+set 30: exit 0 after 34 ms
+main continued
+main exit 0, received:
+cmd://motor/setpoint #3: new target 10 deg from process 2844587
+cmd://motor/setpoint #4: new target 20 deg from process 2844601
+cmd://motor/setpoint #5: new target 30 deg from process 2844606
+watchdog alarms: 0

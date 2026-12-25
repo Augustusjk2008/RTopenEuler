@@ -58,7 +58,7 @@
 #include <vector>
 #include "rtbench_abi.h"
 
-#define TOOL_VERSION "1.5.0"
+#define TOOL_VERSION "1.5.1"
 static const char *DEVICE = "/dev/rk1-rtbench";
 
 using u64 = uint64_t;

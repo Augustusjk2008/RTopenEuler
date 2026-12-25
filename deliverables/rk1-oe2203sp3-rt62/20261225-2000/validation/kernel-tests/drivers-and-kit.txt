@@ -1,0 +1,13 @@
+QEMU 4 CPUs, 1.5 GiB, the image of 20261225-2000 (src/misc/misc.sh): rk1_hello.ko built with the module-build kit of
+20261225-2000-modkit1 is loaded and unloaded, then every driver module of the image. (The last part of the run, the topic library
+with MB_DDF 1.2.1, is recorded in 20261225-2000-mbddf1/validation/.)
+
+## uname -v: #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+## rk1_hello.ko built with the module-build kit
+rk1_hello              16384  0
+[   23.520678] rk1_hello: loaded into 5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+[   23.683738] rk1_hello: unloaded
+## the drivers of the image: every module loads and unloads
+22 modules
+
+misc.txt: exit 0, 13 s; kernel faults: none

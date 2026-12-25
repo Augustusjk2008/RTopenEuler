@@ -1,0 +1,20 @@
+1970-01-01 00:03:40.267 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:40.455 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:41.222 [INFO] [set_publisher:594] set_publisher 15462859663418616730 hello-direct
+1970-01-01 00:03:41.871 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:41.949 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:41.953 [INFO] [set_publisher:594] set_publisher 15216701527329657738 hello_mbddf
+1970-01-01 00:03:35.250 [INFO] [read_settings:83] DDS config /etc/mb_ddf/dds.ini is absent, using defaults
+1970-01-01 00:03:37.368 [INFO] [zero_initialize_if_needed:139] Shared memory segment "/MB_DDF_V2_SHM" zero initialized
+1970-01-01 00:03:37.501 [INFO] [initialize_locked:460] DDSCore initialized, shared memory=/MB_DDF_V2_SHM, config=/etc/mb_ddf/dds.ini, shared memory bytes=134217728, new Topic ring bytes=1048576
+1970-01-01 00:03:37.504 [INFO] [register_topic:172] Registered topic: hello://world with ID: 1 at offset: 16448 (aligned size: 1048576)
+waiting on topic hello://world, Ctrl+C to quit
+received: hello 0
+received: hello 1
+received: hello 2
+received: hello 3
+received: hello 4
+received: hello 0
+received: hello 1
+received: hello 2
+[exit 0, 14 s]

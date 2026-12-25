@@ -1,0 +1,5 @@
+# GCC 13's libtsan does not know pthread_mutex_clocklock(), so it sees the unlock without the lock.
+mutex:MB_DDF::Debug::Detail::LogOutput::after_fork_in_parent
+# Unchanged since 1.1.0: unsubscribe() clears the plain pointer subscriber_state_, which a reader blocked in
+# another thread has read before it went to sleep; after waking it checks subscribed_ first.
+race:MB_DDF::DDS::Subscriber::unsubscribe

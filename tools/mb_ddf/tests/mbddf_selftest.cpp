@@ -151,6 +151,21 @@ static int role_main(int argc, char** argv) {
         raise(SIGSTOP);
         return publish_seq(w, 1, 64) ? 0 : 6;
     }
+    if (role == "hold") {  // hold <topic> <cpu> <ms>: take the topic's write lock, use <ms> of CPU time, commit
+        auto w = core().create_writer(argv[3]);
+        if (!w) return 4;
+        if (arg(4, -1) >= 0) tu::pin_thread(int(arg(4, -1)), 0);
+        auto m = w->begin_message(64);
+        if (!m.valid()) return 5;
+        tu::fill_payload(static_cast<uint8_t*>(m.data()), 64, 1);
+        std::printf("LOCKED\n");
+        std::fflush(stdout);
+        tu::use_cpu_ms(arg(5, 0));
+        const uint64_t t_ns = now_ns();
+        if (!m.commit(64)) return 6;
+        std::printf("COMMIT=%llu\n", (unsigned long long)t_ns);
+        return 0;
+    }
     if (role == "wait") {  // wait <topic>: a callback subscriber that waits for messages until killed
         auto r = core().create_reader_after_current_sequence(argv[3], true, [](const void*, size_t, uint64_t) {});
         if (!r) return 4;
@@ -927,6 +942,97 @@ static bool t_killed_waiter() {
     return true;
 }
 
+// A thread that publishes one message, at a real-time priority when `prio` > 0. Shared like BlockedReader.
+struct BlockedPublisher {
+    explicit BlockedPublisher(const char* topic) : writer(core().create_writer(topic)) {}
+    static void start(const std::shared_ptr<BlockedPublisher>& self, uint32_t seq, int cpu, int prio) {
+        std::thread([self, seq, cpu, prio] {
+            self->ready = tu::pin_thread(cpu, prio);
+            uint8_t b[64];
+            tu::fill_payload(b, sizeof b, seq);
+            self->begin = now_ns();
+            self->ok = self->writer->publish(b, sizeof b);
+            self->end = now_ns();
+        }).detach();
+    }
+    double ms() const { return double(end - begin) / 1e6; }
+    std::shared_ptr<dds::Publisher> writer;
+    std::atomic<bool> ready{false}, ok{false};
+    std::atomic<uint64_t> begin{0}, end{0};
+};
+
+static bool t_priority_inheritance() {
+    const char* topic = "selftest://inherit";
+    auto r = core().create_reader(topic);
+    EXPECT(r, "cannot create reader");
+    std::vector<uint8_t> buf(256);
+    tu::PayloadInfo info;
+    // 1. The process that holds the write lock is killed while a publisher waits for the lock.
+    for (uint32_t seq = 10; seq < 15; ++seq) {
+        auto p = std::make_shared<BlockedPublisher>(topic);  // before the lock is taken: this needs it, too
+        EXPECT(p->writer, "cannot create writer");
+        auto c = tu::spawn({"--config", g_config, "--role", "hold", topic, "-1", "60000"});
+        EXPECT(tu::wait_for(c, "LOCKED", 15000), "process that holds the lock did not start: %s", c.text.c_str());
+        BlockedPublisher::start(p, seq, -1, 0);
+        tu::sleep_ms(30);
+        const bool waited = p->begin != 0 && p->end == 0;
+        kill(c.pid, SIGKILL);
+        tu::wait_exit(c, 5000);
+        for (int i = 0; i < 3000 && p->end == 0; ++i) tu::sleep_ms(1);
+        EXPECT(waited, "publish() did not wait for the process that holds the write lock");
+        EXPECT(p->end != 0 && p->ok, "publish() %s after the process that held the write lock was killed",
+               p->end == 0 ? "never returned" : "failed");
+        const size_t got = r->poll(buf.data(), buf.size(), false);
+        EXPECT(got == 64 && tu::check_payload(buf.data(), got, info) && info.seq == seq,
+               "after the takeover: %zu bytes, seq %u (expected seq %u)", got, info.seq, seq);
+    }
+    // 2. On one CPU: an ordinary process holds the write lock and needs 50 ms of CPU time before it lets go, a real-time
+    // thread wants to publish, and a real-time thread with a priority between them computes for 600 ms. Only priority
+    // inheritance lets the holder run before the computation is over.
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    sched_getaffinity(0, sizeof set, &set);
+    int cpu = CPU_SETSIZE - 1;
+    while (cpu > 0 && !CPU_ISSET(cpu, &set)) --cpu;
+    double publish_ms = 0;
+    bool conclusive = false;
+    for (int attempt = 0; attempt < 5 && !conclusive; ++attempt) {
+        auto p = std::make_shared<BlockedPublisher>(topic);
+        EXPECT(p->writer, "cannot create writer");
+        auto c = tu::spawn({"--config", g_config, "--role", "hold", topic, std::to_string(cpu), "50"});
+        EXPECT(tu::wait_for(c, "LOCKED", 15000), "process that holds the lock did not start: %s", c.text.c_str());
+        bool realtime = false;
+        std::thread middle([&] {
+            realtime = tu::pin_thread(cpu, 20);
+            if (!realtime) return;
+            BlockedPublisher::start(p, 100 + uint32_t(attempt), cpu, 20);  // inherits this thread's priority and CPU,
+            tu::pin_thread(-1, 10);                                        // so it runs now, before the computation
+            const uint64_t end = now_ns() + 600000000ULL;
+            while (now_ns() < end) {
+            }
+        });
+        middle.join();
+        const int rc = tu::wait_exit(c, 15000);
+        if (!realtime) {
+            note("publish() takes the write lock over when its holder is killed; no permission for real-time priorities: "
+                 "priority inheritance was not checked");
+            return true;
+        }
+        for (int i = 0; i < 5000 && p->end == 0; ++i) tu::sleep_ms(1);
+        const size_t at = c.text.find("COMMIT=");
+        EXPECT(rc == 0 && at != std::string::npos, "process that holds the lock: exit %d, output %s", rc, c.text.c_str());
+        EXPECT(p->ready && p->ok && p->end != 0, "the real-time thread could not publish");
+        conclusive = p->begin < std::strtoull(c.text.c_str() + at + 7, nullptr, 10);  // it came while the lock was held
+        publish_ms = p->ms();
+    }
+    EXPECT(conclusive, "the real-time thread never met the held lock in 5 attempts");
+    EXPECT(publish_ms < 300, "a real-time publish() waited %.0f ms: the ordinary process that holds the write lock got no CPU time "
+           "while a thread of a lower real-time priority computed for 600 ms (no priority inheritance)", publish_ms);
+    note("publish() takes the write lock over when its holder is killed; real-time publish() waited %.0f ms for a holder that "
+         "needed 50 ms, while a thread of a priority between them wanted the CPU for 600 ms", publish_ms);
+    return true;
+}
+
 // ------------------------------------------------------------------ main
 int main(int argc, char** argv) {
     std::vector<std::string> args(argv + 1, argv + argc);
@@ -981,6 +1087,7 @@ int main(int argc, char** argv) {
         {"log queue: order, overflow, long lines", t_log_queue},
         {"log callback that publishes messages", t_log_callback},
         {"recovery: waiting subscriber killed", t_killed_waiter},
+        {"write lock: takeover, priority inheritance", t_priority_inheritance},
     };
 
     // Watchdog: a hung test (for example a lock that is never recovered) fails the run instead of blocking it.

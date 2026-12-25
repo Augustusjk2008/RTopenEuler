@@ -16,7 +16,7 @@
 #   image     disk image, SHA256SUMS
 #   readback  read the disk image back and check it
 #   windows   RKDevTool package NEW_ID-win1 (docs/rk1-rkdevtool-windows.txt must name NEW_ID)
-#   qemu      the five QEMU tests in parallel (validation/qemu)
+#   qemu      the six QEMU tests (validation/qemu), one VM at a time; QEMU_JOBS=N runs N at once
 #   compare   root file system and boot files against BASE (validation/compare-BASE.json)
 #   modkit    module-build kit for this kernel in NEW_ID-modkit1, unless a kit for it exists;
 #             RK1_MODKIT_EXTRA="KSRC KOUT ..." adds kits for further kernels to the same folder
@@ -39,7 +39,7 @@ MTOOLS_DEB=$W/deliverables/irtos-1.0/sources/mtools_4.0.43-1build1_amd64.deb
 SCHEMATICS="$R/20261128-0245/baseline/offline/3588资料（公开）.zip"
 DTB=arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtb
 DISK=rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz
-QEMU_TESTS=(qemu-userspace qemu-rt-push qemu-data-partition qemu-debug-port qemu-root-fsck)
+QEMU_TESTS=(qemu-userspace qemu-rt-push qemu-rt-settings qemu-data-partition qemu-debug-port qemu-root-fsck)
 ALL_STEPS=(prepare locks kernel rootfs image readback windows qemu compare modkit finish)
 export TZ=UTC LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 export CROSS_COMPILE=${CROSS_COMPILE:-$W/openeuler-sbc-sig/scripts/build/openeuler_gcc_arm64le/bin/aarch64-openeuler-linux-gnu-}
@@ -306,10 +306,13 @@ PY
 
 step_qemu() {
     local q=$T/qemu img=$T/kernel-out/arch/arm64/boot/Image root=$T/rootfs/rootfs.img t
+    local jobs=${QEMU_JOBS:-1}
     [[ -f $root ]] || die "run the rootfs step first"
+    [[ $jobs =~ ^[1-9]$ ]] || die "QEMU_JOBS must be 1 to 9: $jobs"
     mkdir -p "$q" "$D/validation/qemu"
     local -a pids=()
     for t in "${QEMU_TESTS[@]}"; do
+        while (( $(jobs -rp | wc -l) >= jobs )); do sleep 1; done
         python3 "$SPEC/$t.py" "$img" - "$root" "$q/$t.serial.log" > "$q/$t.json" 2> "$q/$t.stderr" &
         pids+=($!)
     done
@@ -470,6 +473,10 @@ run_step() {
     fi
 }
 
-log "batch $id from $base, steps: ${steps[*]}"
-for s in "${steps[@]}"; do run_step "$s"; done
-log "done: ${steps[*]}"
+# Bash reads a script while it runs it: with the braces and the exit, editing this file does not disturb a running batch.
+{
+    log "batch $id from $base, steps: ${steps[*]}"
+    for s in "${steps[@]}"; do run_step "$s"; done
+    log "done: ${steps[*]}"
+    exit 0
+}

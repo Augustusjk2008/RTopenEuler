@@ -1,0 +1,30 @@
+--- on the other side: set 33, sent only into its own segment
+cmd://motor/setpoint #4: 33.0 deg
+--- topics of the other side
+topic                                messages   ring KiB
+log://events                                8       1024
+cmd://motor/setpoint                        4       1024
+rt://motor/actuator                      6822       1024
+telemetry://motor/status                  152       1024
+rt://motor/sensor                        7221       1024
+event: 2026-12-25 08:57:20.123 [WARN] rt-control: sensor data is stale, output set to 0; times so far: 9
+angle   31.7 /   33.0 deg  output  0.04  cycles 7116  missed 827
+A exit 0
+B exit 0
+--- UDP link n1 -> n2: 326 packets in 34 s (both rt:// topics together are 2000 messages/s)
+--- A
+2026-12-25 08:57:12.179 [INFO] gateway: domain 1, UDP port 15000, peer 10.9.0.2
+2026-12-25 08:57:12.210 [INFO]   rt-control       FIFO          80  5
+2026-12-25 08:57:12.214 [INFO] cmd://motor/setpoint #1: new target 90 deg from process 4575
+2026-12-25 08:57:14.194 [INFO] cmd://motor/setpoint #2: new target 0 deg from process 4575
+2026-12-25 08:57:16.222 [INFO] cmd://motor/setpoint #3: new target 90 deg from process 4575
+2026-12-25 08:57:16.229 [INFO] cmd://motor/setpoint #4: new target 33 deg from process 4616
+[INFO] rt-control      5    80     26682    3223 |    158 214190  214190 |  13111   13111 |     0      0       0
+--- B
+2026-12-25 08:57:12.090 [INFO] gateway: domain 2, UDP port 15000, peer 10.9.0.1
+2026-12-25 08:57:12.113 [INFO]   rt-control       FIFO          80  5
+2026-12-25 08:57:12.168 [INFO] cmd://motor/setpoint #1: new target 90 deg from the built-in demo
+2026-12-25 08:57:14.193 [INFO] cmd://motor/setpoint #2: new target 0 deg from the built-in demo
+2026-12-25 08:57:16.220 [INFO] cmd://motor/setpoint #3: new target 90 deg from the built-in demo
+2026-12-25 08:57:16.228 [INFO] cmd://motor/setpoint #4: new target 33 deg from process 4616
+[INFO] rt-control      5    80     26520    3406 |    181 228522  228522 |  24924   24924 |     0      0       0

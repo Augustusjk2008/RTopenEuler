@@ -171,7 +171,7 @@ class NewFindings(unittest.TestCase):
         self.assertEqual(len(f), 1)
         self.assertIn("CPU 0：内核软定时器在 3/4 个工况中", f[0]["text"])
         self.assertIn("综合压力 最大 6.44 ms", f[0]["text"])        # the most striking example comes first
-        self.assertIn("irqaffinity", f[0]["text"])
+        self.assertIn("向 /proc/irq/N/smp_affinity_list 写入核号", f[0]["text"])
         self.assertNotIn("CPU 1", f[0]["text"])
 
     def test_chip_wide_event(self):
@@ -200,6 +200,15 @@ class NewFindings(unittest.TestCase):
         self.assertIn("实时线程 · CPU 计算 22/25 个（CPU 0，每秒第 0.80 秒前后", t)
         self.assertIn("实时线程 · 综合压力 与本工具每秒一次的系统状态采样同时", t)
         self.assertNotIn("间歇突发", t)                            # the burst load has its own 1 s cycle
+        # The bandwidth timer runs once a second unless the limit is -1; the board's setting decides what is said.
+        self.assertIn("首先考虑内核的实时带宽定时器", t)
+        self.assertNotIn("测试时 sched_rt_runtime_us", t)          # not recorded in this case
+        for limit, there, absent in (("950000", "测试时 sched_rt_runtime_us 为 950000", "是关闭的"),
+                                     ("-1", "实时带宽定时器在测试时是关闭的", "首先考虑")):
+            d["meta"]["env"]["sched_rt_runtime_us"] = limit
+            t = analysis._periodic_findings(d, {"cpu": "CPU 计算", "mixed": "综合压力"}, {"rt": "实时线程"})[0]["text"]
+            self.assertIn(there, t)
+            self.assertNotIn(absent, t)
 
     def test_no_deep_samples_explained_with_warmup(self):
         d = self.base()
@@ -334,7 +343,7 @@ class IsolatedCpus(unittest.TestCase):
         self.assertIn("同为 A55 核相比", t)                     # judged against CPU 0, not the faster A76 cores
         self.assertIn("非隔离的 CPU 0", t)
         self.assertIn("isolcpus=1-3，irqaffinity=0,4-7；未设置 nohz_full=、rcu_nocbs=", t)
-        self.assertIn("设备中断默认送往 CPU 0-7，包括隔离核", t)          # fake env: default_smp_affinity ff
+        self.assertNotIn("设备中断默认送往", t)                       # default_smp_affinity ff: they go to CPU 0, not isolated
         self.assertEqual(analysis.mask_cpus("00000000,0000000f"), [0, 1, 2, 3])
         self.assertEqual(analysis.mask_cpus("f1"), [0, 4, 5, 6, 7])
         self.assertEqual(analysis.mask_cpus(""), [])
@@ -357,7 +366,10 @@ class IsolatedCpus(unittest.TestCase):
         f = analysis._isolation_findings(d, "rt", 1000, ["cpu"], lambda *a: None, {}, {})
         self.assertEqual(len(f), 1)
         self.assertIn("隔离了 CPU 1-3，本次隔离核没有测量", f[0]["text"])
-        self.assertIn("未设置 nohz_full=、rcu_nocbs=、irqaffinity=", f[0]["text"])
+        self.assertIn("未设置 nohz_full=、rcu_nocbs=。", f[0]["text"])
+        d["meta"]["env"].update(isolated_cpus=[0, 1], irq_default_affinity="ff")
+        t = analysis._isolation_findings(d, "rt", 1000, ["cpu"], lambda *a: None, {}, {})[0]["text"]
+        self.assertIn("设备中断默认送往 CPU 0，它是隔离核", t)
 
     def test_single_core_type_board(self):
         # QEMU-like board: one core type, isolcpus=2-3; the type group holds every measured CPU

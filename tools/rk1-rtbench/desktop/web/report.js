@@ -799,7 +799,7 @@
             ? (env.cpuidle.states.filter((s) => s.class === 'deep' && (s.disabled_cpus || []).length)
               .map((s) => `${s.name}：CPU ${cpuList(s.disabled_cpus)}`).join('；') || '无') : null],
           ['定时器软中断线程', env.timer_thread ? (env.timer_thread === 'ktimers' ? 'ktimers（每核一个，SCHED_FIFO 1）' : 'ksoftirqd（内核没有定时器线程）') : null],
-          ['实时带宽限制', env.sched_rt_runtime_us ? `${env.sched_rt_runtime_us} / ${env.sched_rt_period_us} µs` : ''],
+          ['实时带宽限制', env.sched_rt_runtime_us ? (String(env.sched_rt_runtime_us).trim() === '-1' ? '关闭（-1）' : `${env.sched_rt_runtime_us} / ${env.sched_rt_period_us} µs`) : ''],
           ['时钟源', env.clocksource], ['内核命令行', env.cmdline],
           ['网口（测试开始时）', env.net_links ? (env.net_links.filter((l) => l.physical).map((l) => `${l.name} ${linkText(l.state, l.why)}`
             + (l.control ? '（电脑经此连接）' : '')).join('；') || '无') : null],

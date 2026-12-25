@@ -1,0 +1,152 @@
+# Host checks of the MB_DDF 1.2.1 source: x86-64 Linux, g++ 13.3.0, 12 CPUs
+# (hostval.sh; the PC was busy with other work, so the longest delays of ordinary programs mean little)
+
+## functional suite (mbddf_selftest), ordinary user
+native
+    RESULT functional: 25 passed, 0 failed
+    [exit 0] 5 s
+tsan
+    RESULT functional: 25 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 9 s
+asan
+    RESULT functional: 25 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 6 s
+
+## functional suite with real-time priorities (rtbox.sh: root in a container); only then test 25 checks the priority inheritance
+native
+    RESULT functional: 25 passed, 0 failed
+    [exit 0] 4 s
+tsan
+    RESULT functional: 25 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 5 s
+asan
+    RESULT functional: 25 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 4 s
+
+## functional suite when the kernel refuses every priority-inheritance futex call (lock/nopi.c): 24 warnings, the locks then work as in 1.2.0
+native
+    RESULT functional: 25 passed, 0 failed
+    [exit 0] 5 s
+
+## the new test must fail on the library without priority inheritance: the final self-test with the 1.2.0 library, real-time priorities
+1.2.0
+    [25] FAIL  write lock: takeover, priority inheritance    876.1 ms
+    a real-time publish() waited 650 ms: the ordinary process that holds the write lock got no CPU time while a thread of a lower real-time priority computed for 600 ms (no priority inheritance)
+    RESULT functional: 24 passed, 1 failed
+    [exit 1] 5 s
+
+## programs that wait or publish are killed at random moments for 20 s; one waiter without a timeout and one publisher must not notice (stress/stress.cpp wait)
+native
+    OK    killed 2309 waiters and 507 publishers; survivor read 5698909 messages (worst delay 116.02 ms), survivor wrote 7896 (worst publish 116.00 ms); notify word: generation 8911322, flags 0
+    [exit 0] 20 s
+tsan
+    OK    killed 428 waiters and 88 publishers; survivor read 2241797 messages (worst delay 165.10 ms), survivor wrote 8949 (worst publish 109.98 ms); notify word: generation 3438679, flags 0
+    reports of the sanitizer: 0
+    [exit 0] 21 s
+asan
+    OK    killed 789 waiters and 160 publishers; survivor read 1594441 messages (worst delay 135.07 ms), survivor wrote 8837 (worst publish 68.50 ms); notify word: generation 2363283, flags 0
+    reports of the sanitizer: 0
+    [exit 0] 20 s
+
+## a reader blocked without a timeout: unsubscribed by another thread, shared by two threads, its slot reused, its thread cancelled (unsub/unsub.cpp)
+native
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    [exit 0] 8 s
+asan
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    reports of the sanitizer: 0
+    [exit 0] 9 s
+
+## the write lock: nine processes publish to one topic without pause, six of them are killed at random moments and started again; three survivors and a reader must not notice, nobody may keep an inherited priority (lock/lockstress.cpp), ordinary user
+native
+    OK   ordinary priorities: 1147 publishers killed; survivors sent 22167 / 23136 / 22426 messages, longest publish 15.1 / 15.2 / 15.0 ms; reader got 237024, damaged 0, overwritten 0; priorities not given back: 0
+    [exit 0] 15 s
+tsan
+    OK   ordinary priorities: 263 publishers killed; survivors sent 15837 / 16154 / 15521 messages, longest publish 23.3 / 23.4 / 23.4 ms; reader got 110496, damaged 0, overwritten 0; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+asan
+    OK   ordinary priorities: 405 publishers killed; survivors sent 20951 / 21030 / 20512 messages, longest publish 14.4 / 13.9 / 16.9 ms; reader got 174286, damaged 0, overwritten 0; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+
+## the same with SCHED_FIFO priorities 0 (ordinary), 10-40 (rtbox.sh); the three numbers of the survivors are for the priorities 0, 20 and 40
+native
+    OK   priorities 0-40: 748 publishers killed; survivors sent 2083 / 16627 / 39058 messages, longest publish 403.0 / 199.9 / 0.3 ms; reader got 3075163, damaged 0, overwritten 192059; priorities not given back: 0
+    [exit 0] 21 s
+tsan
+    OK   priorities 0-40: 236 publishers killed; survivors sent 4550 / 8159 / 28155 messages, longest publish 243.1 / 199.5 / 0.2 ms; reader got 392113, damaged 0, overwritten 73756; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 17 s
+asan
+    OK   priorities 0-40: 337 publishers killed; survivors sent 4277 / 9136 / 29513 messages, longest publish 224.3 / 199.7 / 0.2 ms; reader got 1533285, damaged 0, overwritten 28066; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+
+## the same with half of the processes on 1.2.0
+1.2.1 and 1.2.0, ordinary user
+    OK   ordinary priorities: 1297 publishers killed; survivors sent 14444 / 14330 / 14240 messages, longest publish 13.3 / 12.6 / 11.7 ms; reader got 193101, damaged 0, overwritten 0; priorities not given back: 0
+    [exit 0] 15 s
+1.2.1 and 1.2.0, real-time priorities, memory created by 1.2.1
+    OK   priorities 0-40: 526 publishers killed; survivors sent 1831 / 12269 / 29508 messages, longest publish 401.0 / 199.6 / 0.1 ms; reader got 2229240, damaged 0, overwritten 225632; priorities not given back: 0
+    [exit 0] 17 s
+1.2.1 and 1.2.0, real-time priorities, memory created by 1.2.0
+    OK   priorities 0-40: 1160 publishers killed; survivors sent 21073 / 18209 / 28452 messages, longest publish 24.5 / 6.8 / 5.4 ms; reader got 3179619, damaged 0, overwritten 45306; priorities not given back: 0
+    [exit 0] 16 s
+only 1.2.0, real-time priorities
+    OK   priorities 0-40: 776 publishers killed; survivors sent 13120 / 11959 / 19085 messages, longest publish 17.0 / 7.1 / 4.1 ms; reader got 2113088, damaged 0, overwritten 10532; priorities not given back: 0
+    [exit 0] 11 s
+
+## many threads log at once, with and without the topic lock, while others change settings and flush; every line comes out once or is counted as dropped (stress/stress.cpp log)
+native, with fork()
+    OK    queued 8185480 + direct 0 lines; came out 4669463, reported dropped 3516017, damaged 0, lines of the library 6 of 6; 211 forks, 0 children failed
+    [exit 0] 12 s
+native, normal threads write directly
+    OK    queued 7563800 + direct 1643480 lines; came out 4449110, reported dropped 4758170, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    [exit 0] 12 s
+tsan
+    OK    queued 2880160 + direct 462852 lines; came out 812627, reported dropped 2530385, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    reports of the sanitizer: 0
+    [exit 0] 12 s
+
+## the program ends with 100 lines in the queue (stress/exitlog.cpp)
+native
+    exitlog-native plain: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0] 2 s
+native, no DDSCore: no output thread was started
+    exitlog-native nodds: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0] 1 s
+tsan
+    exitlog-tsan plain: 12 runs, 0 with an error, 0 with lines missing
+    reports of the sanitizer: 0
+    [exit 0] 1 s
+asan
+    exitlog-asan plain: 12 runs, 0 with an error, 0 with lines missing
+    reports of the sanitizer: 0
+    [exit 0] 1 s
+
+## how many messages 1, 2 and 4 processes publish to ONE topic (lock/contend.cpp, ordinary priority, three runs each in turn): lowest - highest total per second
+                                                                 1.2.0                   1.2.1
+    1 publisher ,   64 B, without pause      2,524,643 - 2,999,689   1,710,465 - 2,725,861
+    1 publisher , 1024 B, without pause          263,054 - 406,142       205,528 - 330,284
+    2 publishers,   64 B, without pause      1,753,922 - 1,974,283          9,919 - 50,228
+    2 publishers, 1024 B, without pause          296,278 - 328,665          2,617 - 85,429
+    4 publishers,   64 B, without pause      1,665,212 - 1,919,357          2,510 - 54,239
+    4 publishers, 1024 B, without pause          211,869 - 291,322          3,614 - 17,401
+    1 publisher ,   64 B, 1000/s each                  996 - 1,001             993 - 1,000
+    1 publisher , 1024 B, 1000/s each                  998 - 1,000             998 - 1,000
+    2 publishers,   64 B, 1000/s each                1,997 - 2,002           1,988 - 2,002
+    2 publishers, 1024 B, 1000/s each                1,998 - 2,002           1,998 - 2,001
+    4 publishers,   64 B, 1000/s each                3,988 - 4,003           3,997 - 4,001
+    4 publishers, 1024 B, 1000/s each                3,992 - 4,003           3,996 - 3,999
+    processor time of one publish() of 64 B with one publisher: 1.2.0 0.33 us, 1.2.1 0.34 us (median)

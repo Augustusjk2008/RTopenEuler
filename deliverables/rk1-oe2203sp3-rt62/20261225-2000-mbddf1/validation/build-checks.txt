@@ -1,0 +1,28 @@
+Build (build-rk1.sh, SDK rk1-sdk-20261128-0245 sdk2):
+checked libMB_DDF.so.1.2.1: GLIBC_2.34 GLIBCXX_3.4.26; needs: libstdc++.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_perf: GLIBC_2.34 GLIBCXX_3.4.21; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_selftest: GLIBC_2.34 GLIBCXX_3.4.22; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+hardening: full RELRO (GNU_RELRO, BIND_NOW), stack not executable, no text relocations
+
+CRC32 instructions in libMB_DDF.so.1.2.1 (objdump):
+      2 crc32b
+      1 crc32h
+      1 crc32w
+      5 crc32x
+
+Compiler warnings: 12, all "may be used uninitialized" or "is used uninitialized" from GCC 12 inside std::function of libstdc++ 10 (bits/move.h), reached from MB_DDF/DDS/Subscriber.cpp, MB_DDF/Timer/SystemTimer.cpp; the same number as for 1.2.0.
+
+Source archive and patch (src/make-deliv.sh):
+patch: 1.2.0 source + patch = 1.2.1 source
+checked libMB_DDF.so.1.2.1: GLIBC_2.34 GLIBCXX_3.4.26; needs: libstdc++.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_selftest: GLIBC_2.34 GLIBCXX_3.4.22; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+checked mbddf_perf: GLIBC_2.34 GLIBCXX_3.4.21; needs: libMB_DDF.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 
+clean build: the same 552 exported symbols as the bundle
+clean build: lib/libMB_DDF.so.1.2.1: the same 83118 instructions as in the bundle (addresses and constants not compared)
+clean build: tests/mbddf_selftest: the same 18503 instructions as in the bundle (addresses and constants not compared)
+clean build: tests/mbddf_perf: the same 11695 instructions as in the bundle (addresses and constants not compared)
+clean build: same files as the bundle
+
+Exported symbols (nm -DC): 1.2.0 478, 1.2.1 478 different names; the same list.
+Headers that differ from 1.2.0: MB_DDF/DDS/ProcessSharedSync.h (internal header; only comments differ: yes)
+Undefined symbols of programs built with 1.2.0 (mbddf_selftest, mbddf_perf) that 1.2.1 does not export: 0

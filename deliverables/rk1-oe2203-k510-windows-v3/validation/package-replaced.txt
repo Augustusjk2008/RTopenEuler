@@ -1,0 +1,18 @@
+Projects made with the published packages (rk1-oe2203-k510-windows-v2, MB_DDF 1.2.0), built, then the sysroot package replaced by
+this one (src/sp/upgrade.sh): objects built and programs linked by each build.ps1 debug.
+
+CMake 4.5.1
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0
+
+CMake 3.13.5
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0
