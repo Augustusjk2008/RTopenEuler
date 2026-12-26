@@ -305,15 +305,16 @@ PY
 }
 
 step_qemu() {
-    local q=$T/qemu img=$T/kernel-out/arch/arm64/boot/Image root=$T/rootfs/rootfs.img t
+    local q=$T/qemu img=$T/kernel-out/arch/arm64/boot/Image dtb=$T/kernel-out/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtb root=$T/rootfs/rootfs.img t
     local jobs=${QEMU_JOBS:-1}
     [[ -f $root ]] || die "run the rootfs step first"
+    [[ -f $dtb ]] || die "run the kernel step first"
     [[ $jobs =~ ^[1-9]$ ]] || die "QEMU_JOBS must be 1 to 9: $jobs"
     mkdir -p "$q" "$D/validation/qemu"
     local -a pids=()
     for t in "${QEMU_TESTS[@]}"; do
         while (( $(jobs -rp | wc -l) >= jobs )); do sleep 1; done
-        python3 "$SPEC/$t.py" "$img" - "$root" "$q/$t.serial.log" > "$q/$t.json" 2> "$q/$t.stderr" &
+        RK1_QEMU_DTB=$dtb python3 "$SPEC/$t.py" "$img" - "$root" "$q/$t.serial.log" > "$q/$t.json" 2> "$q/$t.stderr" &
         pids+=($!)
     done
     local rc=0 i

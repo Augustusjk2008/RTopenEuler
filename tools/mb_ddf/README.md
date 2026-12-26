@@ -171,10 +171,10 @@ SDK 的工具链文件只在 SDK 目录内查找软件包，因此需要用 `MB_
 源码包 `MB_DDF-1.2.1-src.tar.gz` 包含库源码、`CMakeLists.txt`、测试、示例和 `build-rk1.sh`。在 x86-64 Linux 电脑上，需要 RK1 SDK 与 CMake 3.16 或更新版本（`pip install cmake` 亦可）：
 
 ```bash
-./build-rk1.sh ~/rk1-sdk-20261128-0245-linux-x86_64 out
+./build-rk1.sh ~/rk1-sdk-20261128-0245-linux-x86_64 "$PWD/../mbddf-build"
 ```
 
-脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `out/mb_ddf-1.2.1-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.1.debug`，用于分析崩溃转储。
+脚本编译库和测试，核对目标架构、SONAME 以及所需的 GLIBC/GLIBCXX 版本不超过板上版本，生成 `../mbddf-build/mb_ddf-1.2.1-rk1-aarch64.tar.gz`，并保留未剥离调试信息的 `libMB_DDF.so.1.2.1.debug`，用于分析崩溃转储。
 
 库按 C++20 编译（源码用到少量 C++20 接口），选项 `-O2 -g -fPIC`，链接时用 `-Wl,-z,defs` 确保没有未解析的符号，并启用完整 RELRO。符号保持默认可见性：`Logger::instance()` 等头文件中的单例必须在库与应用之间共用一份。默认共享内存名可用 `-DMBDDF_SHM_NAME=/名字` 修改。
 

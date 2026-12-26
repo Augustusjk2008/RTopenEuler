@@ -54,7 +54,7 @@ GDB_CONFIGURE = ["--host=aarch64-openeuler-linux-gnu", "--build=x86_64-pc-linux-
                  "--disable-gdb", "--disable-sim", "--disable-ld", "--disable-gas", "--disable-binutils",
                  "--disable-gprof", "--disable-gold", "--disable-gdbsupport-tests", "--disable-nls",
                  "--disable-werror", "--without-python", "--disable-inprocess-agent",
-                 "--with-pkgversion=rk1-irtos-1.0"]
+                 "--with-pkgversion=rk1-openEuler-22.03-sp3"]
 # Links that only make sense on Linux: /lib and /lib64 point into /usr, and the openEuler
 # compiler's triplet name for the libstdc++ target headers. Only the program loader is put back,
 # as a file in lib/ (see main).
@@ -176,7 +176,7 @@ def board_abi(readelf, sysroot):
             found = elf_versions(readelf, p)
             if found and found[1]:
                 abi.setdefault(found[0], set()).update(found[1])
-    lines = ["# Library versions provided by RK1 / 智能实时操作系统 1.0, read from the package sysroot.",
+    lines = ["# Library versions provided by RK1 openEuler 22.03 LTS SP3, read from the package sysroot.",
              "# <soname> <version> ...   (used by tools/check-binary.ps1)"]
     for soname in sorted(abi):
         lines.append(soname + " " + " ".join(sorted(abi[soname])))
@@ -238,7 +238,7 @@ def board_libs(rootfs_xz, scratch):
                 names.add(parts[-1])
     image.unlink()
     require("libc.so.6" in names and "libstdc++.so.6" in names, "unexpected root filesystem listing")
-    header = ["# Shared library files in /usr/lib64 and /usr/lib of the 1.0 root filesystem",
+    header = ["# Shared library files in /usr/lib64 and /usr/lib of the RK1 root filesystem",
               "# (rootfs/light.final.img.xz). libMB_DDF.so.1 is added by MB_DDF's install.sh."]
     return "\n".join(header + sorted(names)) + "\n"
 

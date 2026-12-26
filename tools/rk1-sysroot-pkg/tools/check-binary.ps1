@@ -1,4 +1,4 @@
-# Check that built programs and shared libraries can run on an RK1 with 智能实时操作系统 1.0:
+# Check that built programs and shared libraries can run on an RK1 with openEuler 22.03 LTS SP3:
 #   check-binary.cmd <file> [<file> ...]
 # For each file: AArch64 ELF; program loader /lib/ld-linux-aarch64.so.1; every library version it
 # needs (GLIBC_x, GLIBCXX_x, CXXABI_x, GCC_x, ...) exists in the board's libraries (board-abi.txt);
