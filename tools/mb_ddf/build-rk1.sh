@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Cross-build libMB_DDF.so and the board test suite with the RK1 SDK, check the result against the
 # board's runtime libraries, and pack the board bundle.
-#   ./build-rk1.sh /path/to/rk1-sdk-20261128-0245-linux-x86_64 [output dir]
+#   ./build-rk1.sh /path/to/rk1-sdk-20261128-0245-linux-x86_64 /path/to/output-dir
 # Needs CMake 3.16 or newer on the PC (pip install cmake also works).
 set -euo pipefail
 SRC=$(cd "$(dirname "$0")" && pwd)
-SDK=$(cd "${1:?usage: build-rk1.sh <RK1 SDK dir> [output dir]}" && pwd)
-OUT=${2:-$SRC/out}
+SDK=$(cd "${1:?usage: build-rk1.sh <RK1 SDK dir> <output dir>}" && pwd)
+OUT=${2:?usage: build-rk1.sh <RK1 SDK dir> <output dir>}
+OUT=$(realpath -m "$OUT")
+case "$OUT/" in
+    "$SRC/"*) echo "build-rk1.sh: output directory must be outside $SRC" >&2; exit 2 ;;
+esac
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 # shellcheck disable=SC1091
@@ -20,7 +24,9 @@ BUNDLE=$OUT/$NAME
 rm -rf "$OUT/build" "$BUNDLE" "$BUNDLE.tar.gz"
 
 cmake -S "$SRC" -B "$OUT/build" -DCMAKE_TOOLCHAIN_FILE="$SDK/rk1-toolchain.cmake" -DCMAKE_INSTALL_PREFIX="$BUNDLE"
-cmake --build "$OUT/build" -j"$(nproc)"
+JOBS=${JOBS:-3}
+[[ $JOBS =~ ^[1-9][0-9]*$ ]] || { echo "build-rk1.sh: JOBS must be a positive integer" >&2; exit 2; }
+cmake --build "$OUT/build" -j"$JOBS"
 cmake --install "$OUT/build" --strip
 # Unstripped copy, for symbolising crash dumps (gdb: symbol-file libMB_DDF.so.X.Y.Z.debug).
 cp "$OUT/build/libMB_DDF.so.$VERSION" "$OUT/libMB_DDF.so.$VERSION.debug"

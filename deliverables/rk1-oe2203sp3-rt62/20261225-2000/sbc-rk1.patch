@@ -2357,6 +2357,7 @@ index 0000000..bf6eeae
 +"""
 +import argparse
 +import json
++import os
 +import re
 +import secrets
 +import selectors
@@ -2390,11 +2391,28 @@ index 0000000..bf6eeae
 +    return out.stdout
 +
 +
++def board_boot_options():
++    """Read the board command-line options from the DTB supplied by the batch runner."""
++    dtb = os.environ.get("RK1_QEMU_DTB")
++    if not dtb:
++        return []
++    try:
++        out = subprocess.run(["fdtget", "-t", "s", dtb, "/chosen", "bootargs"],
++                             capture_output=True, text=True, check=True).stdout
++    except (OSError, subprocess.CalledProcessError) as error:
++        raise SystemExit(f"could not read QEMU DTB bootargs from {dtb}: {error}")
++    wanted = ("rootfstype=", "cpufreq.default_governor=", "cgroup.memory=", "skew_tick=", "rodata=")
++    options = [word for word in out.split() if word.startswith(wanted)]
++    if len(options) != len(wanted):
++        raise SystemExit(f"QEMU DTB {dtb} is missing a required board option: {out.strip()}")
++    return options
++
++
 +def kernel_args(image, initrd, append):
 +    """QEMU arguments for the kernel, the initrd and the command line.
 +
 +    With an initrd (releases up to 20261208-2102) the command line is used as given. Without
-+    one (INITRD "-") it follows the board's DTB: "rw" becomes "ro", dracut's rd.* options and
++    one (INITRD "-") it follows the board's DTB when RK1_QEMU_DTB is supplied: "rw" becomes "ro", dracut's rd.* options and
 +    fstab=no are dropped (the copy gets a QEMU fstab instead), and rootfstype=ext4,
 +    cpufreq.default_governor=performance (QEMU virt has no cpufreq driver),
 +    cgroup.memory=nokmem (board command line from 20261218-1928), skew_tick=1 and
@@ -2403,8 +2421,9 @@ index 0000000..bf6eeae
 +    if str(initrd) != NO_INITRD:
 +        return ["-kernel", str(image), "-initrd", str(initrd), "-append", append]
 +    words = ["ro" if w == "rw" else w for w in append.split() if not w.startswith("rd.") and w != "fstab=no"]
-+    words += [w for w in ("rootfstype=ext4", "cpufreq.default_governor=performance", "cgroup.memory=nokmem",
-+                          "skew_tick=1", "rodata=on") if w not in words]
++    board = board_boot_options() or ["rootfstype=ext4", "cpufreq.default_governor=performance", "cgroup.memory=nokmem",
++                                    "skew_tick=1", "rodata=on"]
++    words += [w for w in board if w not in words]
 +    return ["-kernel", str(image), "-append", " ".join(words)]
 +
 +
