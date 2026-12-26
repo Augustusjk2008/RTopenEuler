@@ -1,9 +1,0 @@
-测试命令：
-  CMAKE=tmp/cmake-old/3.15.7/bin/cmake JOBS=3 OUT=tmp/uav-health-build tools/uav-health/tests/run_tests.sh
-结果：PASS
-覆盖：协议布局、C API no-op 回退、SCM_RIGHTS 注册、heartbeat 原子路径、malformed registration、stale 恢复、断开回收、64 个客户端槽位和实时路径静态检查。
-附加命令：
-  CMAKE=tmp/cmake-old/3.15.7/bin/cmake JOBS=3 OUT=tmp/uav-health-asan tools/uav-health/tests/run_tests.sh --asan
-  CMAKE=tmp/cmake-old/3.15.7/bin/cmake JOBS=3 OUT=tmp/uav-health-ubsan tools/uav-health/tests/run_tests.sh --ubsan
-  CMAKE=tmp/cmake-old/3.15.7/bin/cmake JOBS=3 OUT=tmp/uav-health-tsan2 tools/uav-health/tests/run_tests.sh --tsan
-结果：全部 PASS。TSan 使用 run_tests.sh 自动加入 setarch -R。
