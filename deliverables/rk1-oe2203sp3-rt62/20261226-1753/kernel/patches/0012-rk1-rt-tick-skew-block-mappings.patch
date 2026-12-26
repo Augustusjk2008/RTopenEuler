@@ -1,0 +1,23 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dts
+@@ -24,8 +24,19 @@
+ 	 * opposite order; both are sleeping locks on RT, so two tasks on one CPU
+ 	 * can deadlock (lockdep: circular dependency at service stop/shutdown).
+ 	 * Without kernel memory accounting neither path runs.
++	 *
++	 * skew_tick=1: the 1 ms scheduler tick of CPU n runs n * 62.5 us after the
++	 * whole millisecond, not on all CPUs at once. Periodic threads that sleep
++	 * with an absolute clock_nanosleep() mostly wake at whole milliseconds; on
++	 * CPU 1-7 they no longer have to wait for the tick of their CPU.
++	 *
++	 * rodata=on: kernel and module code and constants stay write-protected at
++	 * their own addresses. The default (rodata=full) also write-protects the
++	 * second address of module code in the linear map, which forces the whole
++	 * linear map into 4 KiB pages; without that it uses blocks of 2 MiB and
++	 * 1 GiB, so kernel memory accesses need fewer page-table walks.
+ 	 */
+-	bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance cgroup.memory=nokmem";
++	bootargs = "console=ttyS2,1500000n8 ro root=/dev/mmcblk0p2 rootfstype=ext4 init=/sbin/init rootwait cpufreq.default_governor=performance cgroup.memory=nokmem skew_tick=1 rodata=on";
+ };
+ 
+ &fiq_debugger {

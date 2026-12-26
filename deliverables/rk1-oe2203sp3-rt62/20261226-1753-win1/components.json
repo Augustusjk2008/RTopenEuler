@@ -1,0 +1,57 @@
+{
+  "firmware": "update.img",
+  "firmware_bytes": 585007690,
+  "firmware_sha256": "a5e13d43214e8e23e68273952b630d0ba88ec59add40971d0af48a90b08afeee",
+  "linux_input_sha256": "0fe44911eff98e6cb9f36c145eb47e1181fab5b308194f2fc33878d07632b888",
+  "members_sha256": {
+    "package-file": "60999a255f7466e8db3c0c8ca7c0b3d23b937b7824d1e929a974fdcb2f194216",
+    "parameter.txt": "2616ec3152d2e6783cc087752543626eb7b541b3de7df4113a4aa0a6010aa0f1",
+    "MiniLoaderAll.bin": "170e505fd1e57b1fa16d90bc6dce165981908c68707c79c4ed59196d7f7db7f2",
+    "boot.img": "0203015701b253e68bdc8b020c3b12f4fbf20a580f5f27d38786d8fa3cd64b71",
+    "rootfs.img": "fddbe82d58fdd08bb5f6496dc175ceffff424e53abcca99310491feb9d315ce3",
+    "uboot.img": "59c3eb96235d465a5f9dcc23398210e0a68b61b0c71cfa3b357df7288bd6d245"
+  },
+  "fit_components_sha256": {
+    "uboot": "3dd5dd44a8a394c6fec449249399e87b099753a50b3626afb1cf882c00d1eb30",
+    "atf-1": "a7d1d8d19101bafd813ff03c2321f6210b6df377f9dc6fb58b6d5ca31122c1ac",
+    "atf-2": "4b2065349bc028b70175cc0314f4f5ddf6f86034ab55cb4ac31667bd467b68e0",
+    "atf-3": "aa71013e72d7ab4be264c1093b155ef06e65d0a263d552be25b13c8ddf285586",
+    "optee": "4b2d406bfcf3aaed41877fd2356ac694a808f6788e9ec2545742fd2911ef5d5d",
+    "fdt": "f036c9812dc22e2da069d62877c720881178b166b9fc8ecbe5db53ff3f101666"
+  },
+  "gpt": [
+    {
+      "number": 1,
+      "name": "boot",
+      "start_lba": 40960,
+      "sectors": 90112
+    },
+    {
+      "number": 2,
+      "name": "rootfs",
+      "start_lba": 131072,
+      "sectors": 1042432
+    },
+    {
+      "number": 3,
+      "name": "uboot",
+      "start_lba": 1173504,
+      "sectors": 8192
+    }
+  ],
+  "sector_bytes": 512,
+  "uboot_control_bootcmd": "setenv kernel_addr_r 0x00400000; setenv fdt_addr_r 0x08300000; setenv ramdisk_addr_r 0x0a200000; if mmc dev 0 0; then sysboot mmc 0:1 fat 0x05480000 /extlinux/extlinux.conf; fi",
+  "root_init": [
+    "/usr/lib/systemd/systemd",
+    "/usr/lib/ld-linux-aarch64.so.1"
+  ],
+  "fat_files_sha256": {
+    "Image": "afb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565",
+    "rk3588-evb7-openEuler.dtb": "01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334",
+    "extlinux/extlinux.conf": "d139e4fc2c144d6086051c1c9613e3b9f57dcee00e465a4c61c447ec004bb96b"
+  },
+  "tools_sha256": {
+    "afptool": "c93fb6321b5b193e7462e0a1dc1ca86d3e608589035f030fd150a8e3bce8c111",
+    "rkImageMaker": "dbfadc52afad7c59c988df9d83ac86c701140a24d665fc1c016c7dd0b4136270"
+  }
+}

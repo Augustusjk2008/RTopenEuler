@@ -2329,10 +2329,10 @@ index 0000000..6db6059
 +    main()
 diff --git a/scripts/configs/rk1/qemu-userspace.py b/scripts/configs/rk1/qemu-userspace.py
 new file mode 100644
-index 0000000..bf6eeae
+index 0000000..fc09d2c
 --- /dev/null
 +++ b/scripts/configs/rk1/qemu-userspace.py
-@@ -0,0 +1,298 @@
+@@ -0,0 +1,317 @@
 +#!/usr/bin/env python3
 +"""Boot the release userspace in QEMU and drive the real first-boot path on the serial console.
 +

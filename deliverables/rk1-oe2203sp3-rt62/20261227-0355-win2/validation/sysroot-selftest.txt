@@ -1,0 +1,69 @@
+# setup.cmd / selftest.cmd 的脚本，在 Linux 上用 PowerShell 7 运行
+
+## syntax of the scripts
+env.ps1: 0 errors
+selftest.ps1: 0 errors
+setup.ps1: 0 errors
+check-binary.ps1: 0 errors
+common.ps1: 0 errors
+rk1-healthctl.ps1: 0 errors
+## setup.ps1
+RK1 sysroot 包：$INSTALL/rk1-sysroot
+编译器：$ARM_GNU/bin/aarch64-none-linux-gnu-gcc（GCC 11.3.1）
+调试器：$ARM_GNU/bin/aarch64-none-linux-gnu-gdb
+已写入命令行编译用的选项文件 rk1-c.rsp、rk1-cxx.rsp。
+
+设置完成。下一步：运行 selftest.cmd，确认能编译出可以在板子上运行的程序。
+exit 0
+## selftest.ps1
+== 编译 C 测试
+== 编译 C++17 测试
+== 编译 MB_DDF 测试
+== 编译内核头文件（5.10）测试
+== 检查命令行编译的程序
+[通过] /tmp/rk1-selftest-20261227-045933/hello-c
+[通过] /tmp/rk1-selftest-20261227-045933/hello-cxx
+[通过] /tmp/rk1-selftest-20261227-045933/mbddf-demo
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+[通过] /tmp/rk1-selftest-20261227-045933/kheaders
+== CMake 配置 tests
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: $ARM_GNU/bin/aarch64-none-linux-gnu-gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: $ARM_GNU/bin/aarch64-none-linux-gnu-g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (0.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/rk1-selftest-20261227-045933/cmake
+== CMake 编译 tests
+[1/10] Building C object CMakeFiles/hello-c.dir/hello.c.o
+[2/10] Building C object CMakeFiles/kheaders.dir/kheaders.c.o
+[3/10] Linking C executable hello-c
+[4/10] Linking C executable kheaders
+[5/10] Building CXX object CMakeFiles/hello-cxx.dir/hello.cpp.o
+[6/10] Linking CXX executable hello-cxx
+[7/10] Building CXX object CMakeFiles/cxx20.dir/cxx20.cpp.o
+[8/10] Linking CXX executable cxx20
+[9/10] Building CXX object CMakeFiles/mbddf-demo.dir/mbddf_demo.cpp.o
+[10/10] Linking CXX executable mbddf-demo
+== 检查 CMake 编译的程序
+[通过] /tmp/rk1-selftest-20261227-045933/cmake/hello-c
+[通过] /tmp/rk1-selftest-20261227-045933/cmake/hello-cxx
+[通过] /tmp/rk1-selftest-20261227-045933/cmake/cxx20
+[通过] /tmp/rk1-selftest-20261227-045933/cmake/mbddf-demo
+       提示：需要 libMB_DDF.so.1：先在板子上安装 MB_DDF（mb_ddf 包中的 install.sh），或把它和程序放在一起。
+[通过] /tmp/rk1-selftest-20261227-045933/cmake/kheaders
+
+自检通过：编出的程序都能在 RK1（openEuler 22.03 LTS SP3 用户空间）上运行。
+编出的程序在 /tmp/rk1-selftest-20261227-045933。
+exit 0

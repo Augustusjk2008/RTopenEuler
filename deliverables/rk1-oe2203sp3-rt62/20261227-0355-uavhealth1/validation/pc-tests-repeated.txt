@@ -1,0 +1,25 @@
+# service_test.py 和 health_client_test 在 run_tests.sh 之后的重复运行，依次进行，电脑上同时有其他负载。
+# 普通版本 6 次服务测试；ASan 版本各 6 次；TSan 版本各 2 次。每行一次完整运行。
+
+ok service
+ok service asan
+ok client asan
+ok service tsan
+ok client tsan
+ok service
+ok service asan
+ok client asan
+ok service tsan
+ok client tsan
+ok service
+ok service asan
+ok client asan
+ok service
+ok service asan
+ok client asan
+ok service
+ok service asan
+ok client asan
+ok service
+ok service asan
+ok client asan

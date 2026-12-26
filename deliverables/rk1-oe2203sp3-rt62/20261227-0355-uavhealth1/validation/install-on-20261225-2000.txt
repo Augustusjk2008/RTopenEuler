@@ -1,0 +1,44 @@
+# 在镜像 20261225-2000 的虚拟机中：解开安装包，install.sh，模拟一次崩溃，两个自检程序，uninstall.sh --purge
+
+#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+ls: cannot access '/usr/libexec/rk1-uav-healthd': No such file or directory
+bundle intact
+Created symlink /etc/systemd/system/sockets.target.wants/rk1-uav-health.socket → /etc/systemd/system/rk1-uav-health.socket.
+Created symlink /etc/systemd/system/multi-user.target.wants/rk1-uav-health.service → /etc/systemd/system/rk1-uav-health.service.
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 0.0 s)
+  cpu 0.0 %  memory 7.0 %  temperature no sensor  data partition not-mounted  links not-watched
+
+  no application is registered
+
+  no fault since the service started
+install: exit 0
+enabled
+enabled
+active
+active
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 0.4 s)
+  cpu 0.0 %  memory 7.0 %  temperature no sensor  data partition not-mounted  links not-watched
+
+  no application is registered
+
+  no fault since the service started
+healthctl: exit 0
+demo pid 495: registered
+/root/vmsh.sh: line 7:   495 Killed                  rk1-healthctl simulate --app demo --period-ms 200 --plan run:2,kill
+RK1 health: FAULT, 1 active fault (service 0.2.0, running for 3.8 s)
+  cpu 4.2 %  memory 7.0 %  temperature no sensor  data partition not-mounted  links not-watched
+
+  no application is registered
+
+  FAULT              SOURCE          PID  COUNT  LAST BEGAN     ENDED
+  app-exited         demo            495      1  1.3 s ago      ACTIVE
+healthctl after a crash: exit 2
+737 checks, 0 unexpected
+1837 checks, 0 unexpected
+Removed /etc/systemd/system/multi-user.target.wants/rk1-uav-health.service.
+Removed /etc/systemd/system/sockets.target.wants/rk1-uav-health.socket.
+the RK1 health service has been removed
+uninstall: exit 0
+ls: cannot access '/usr/libexec/rk1-uav-healthd': No such file or directory
+ls: cannot access '/etc/rk1/uav-health.conf': No such file or directory
+ls: cannot access '/usr/local/lib64/libRK1_UAV_Health.so.0.2': No such file or directory

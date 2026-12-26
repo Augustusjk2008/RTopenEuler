@@ -1,0 +1,15 @@
+[Unit]
+Description=Socket of the RK1 UAV health service
+
+# systemd holds this socket from early in the boot and while the service restarts, so an application can register at any
+# time and is served as soon as the service runs. The service is also started by the first connection. To switch it off,
+# stop both: systemctl disable --now rk1-uav-health.socket rk1-uav-health.service
+[Socket]
+ListenSequentialPacket=/run/rk1/uav-healthd.sock
+# Programs of every user may register and read the report. Neither can harm the service.
+SocketMode=0666
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,7 @@
+测试命令：
+  CMAKE=tmp/cmake-old/3.15.7/bin/cmake JOBS=3 tools/uav-health/build-rk1.sh \
+    tmp/rk1-sdk2-extract.29bm/rk1-sdk-20261128-0245-linux-x86_64 \
+    tmp/uav-health-rk1-mbddf-final \
+    tmp/uav-health-mbddf-input.5xHM0v/mb_ddf-1.2.0-rk1-aarch64
+结果：PASS
+检查：AArch64 healthd、healthctl 和共享库，libRK1_UAV_Health.so.0 SONAME，healthd 的 libMB_DDF.so.1 依赖，固定 manifest 和可复现 tar 归档。

@@ -1,0 +1,37 @@
+# 在镜像 20261227-0355 的虚拟机中。两个登记的应用用 Linux SDK 编译；hdr-win 和 hdr-winpp 用 Windows 包的工具链（GCC 11.3.1）
+# 和协议头文件编译，不用客户端库，直接向服务读取报告。condition 2 即 ok，退出状态是总体状态。
+
+sdk-c: status 0
+sdk-cxx: status 0
+== rk1-healthctl
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 2.5 s)
+  cpu 0.2 %  memory 7.1 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  APPLICATION     PID  STATE     LAST BEAT        PERIOD  MISSED  LONGEST  FAULT BITS PROGRESS
+  sdk-c           399  ok        0.0 s ago        200 ms       0    0.0 s  0x00000000 19
+  sdk-cxx         400  ok        0.0 s ago        200 ms       0    0.0 s  0x00000000 19
+
+  no fault since the service started
+exit 0
+== hdr-win (C, protocol header of the Windows package)
+overall 0, 0 active faults, service 0.2.0
+sdk-c pid 399 condition 2 heartbeats 20
+sdk-cxx pid 400 condition 2 heartbeats 20
+exit 0
+== hdr-winpp (C++)
+overall 0, 0 active faults, service 0.2.0
+sdk-c pid 399 condition 2 heartbeats 21
+sdk-cxx pid 400 condition 2 heartbeats 21
+exit 0
+same applications as rk1-healthctl: True 2
+== after the end: sdk-c has unregistered, sdk-cxx has not
+RK1 health: FAULT, 1 active fault (service 0.2.0, running for 7.6 s)
+  cpu 1.7 %  memory 7.1 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  no application is registered
+
+  FAULT              SOURCE          PID  COUNT  LAST BEGAN     ENDED
+  app-exited         sdk-cxx         400      1  1.1 s ago      ACTIVE
+exit 2
+overall 2, 1 active faults, service 0.2.0
+exit 2

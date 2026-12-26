@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Build one RK1 system batch with one command, starting from the inputs of an earlier batch.
 #
-#   bash tools/build_rk1_batch.sh --from BASE_ID [--id NEW_ID] [--tuning "o2 jump-label"] [STEP...]
+#   bash tools/build_rk1_batch.sh --from BASE_ID [--id NEW_ID] [--tuning "o2 jump-label"]
+#                                 [--uav-health BUNDLE|none] [STEP...]
 #
 # NEW_ID defaults to the current New Zealand time (YYYYMMDD-HHMM). With no STEP a new batch runs
 # every step; a batch that is already prepared (e.g. to edit its kernel patches or rebuild.sh
-# first) runs every step after prepare. Steps, in order:
+# first) runs every step after prepare.
+#
+# --uav-health puts the health service into the image, exactly the files of BUNDLE, a published archive
+# (NEW_ID-uavhealth1/rk1-uav-health-*.tar.gz, made with tools/uav-health/build-rk1.sh). "none" leaves it out.
+# Without the option a new batch follows BASE. rootfs/uav-health.json records the bundle and its checksum;
+# the choice can be changed until the rootfs step has run.
+#
+# Steps, in order:
 #   prepare   new deliverables/rk1-oe2203sp3-rt62/NEW_ID and tmp/rk1-NEW_ID with BASE's kernel inputs
 #             (patches, rt.fragment, tuning, rebuild.sh), package locks, signed RPM pool, can-utils source
 #   locks     re-solve the package locks from configs/rk1/*.rpmlist on the frozen SP3 index; fetch the
@@ -16,7 +24,8 @@
 #   image     disk image, SHA256SUMS
 #   readback  read the disk image back and check it
 #   windows   RKDevTool package NEW_ID-win1 (docs/rk1-rkdevtool-windows.txt must name NEW_ID)
-#   qemu      the six QEMU tests (validation/qemu), one VM at a time; QEMU_JOBS=N runs N at once
+#   qemu      the six QEMU tests, and a seventh when the image has the health service (validation/qemu);
+#             one VM at a time, QEMU_JOBS=N runs N at once
 #   compare   root file system and boot files against BASE (validation/compare-BASE.json)
 #   modkit    module-build kit for this kernel in NEW_ID-modkit1, unless a kit for it exists;
 #             RK1_MODKIT_EXTRA="KSRC KOUT ..." adds kits for further kernels to the same folder
@@ -48,12 +57,13 @@ die() { echo "build_rk1_batch: $*" >&2; exit 1; }
 log() { printf '\n==== %s  %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 note() { echo ">> $*"; }   # summary lines, shown on the console
 
-base= id= tuning= tuning_set=0 steps=()
+base= id= tuning= tuning_set=0 uav_health= steps=()
 while (( $# )); do
     case $1 in
     --from) base=${2:?}; shift 2 ;;
     --id) id=${2:?}; shift 2 ;;
     --tuning) tuning=${2-}; tuning_set=1; shift 2 ;;
+    --uav-health) uav_health=${2:?}; shift 2 ;;
     -h|--help) sed -n '2,/^# Host:/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown option: $1" ;;
     *) steps+=("$1"); shift ;;
@@ -90,6 +100,29 @@ uts_of_batch() {
 image_of_batch() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot_sha256"]["Image"])' "$1/validation/readback.json"; }
 need_docker() { docker image inspect "$BUILDER" >/dev/null 2>&1 || die "Docker or the builder image $BUILDER is not available"; }
 
+# Records which health service the image gets. With the option it says so; a new batch follows BASE otherwise.
+choose_uav_health() {
+    local record=$D/rootfs/uav-health.json bundle
+    if [[ -z $uav_health ]]; then
+        [[ ! -f $B/rootfs/uav-health.json ]] || cp "$B/rootfs/uav-health.json" "$record"
+        return
+    fi
+    [[ ! -e $D/rootfs/light.final.img.xz ]] || die "the root file system of $id is built already; the health service cannot be changed any more"
+    if [[ $uav_health == none ]]; then rm -f "$record"; return; fi
+    bundle=$(realpath "$uav_health")
+    [[ -f $bundle && $bundle == "$R"/*/rk1-uav-health-*.tar.gz ]] ||
+        die "--uav-health needs a published bundle below ${R#"$W"/}, so that the batch can be built again: $uav_health"
+    printf '{\n "bundle": "%s",\n "sha256": "%s"\n}\n' "${bundle#"$R"/}" "$(sha256sum < "$bundle" | cut -d' ' -f1)" > "$record"
+}
+# Prints the path of the recorded bundle after checking it; nothing when the batch has no health service.
+uav_health_bundle() {
+    local record=$D/rootfs/uav-health.json file sha
+    [[ -f $record ]] || return 0
+    IFS=$'\t' read -r file sha < <(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["bundle"], r["sha256"], sep="\t")' "$record")
+    echo "$sha  $R/$file" | sha256sum --quiet -c - >&2 || die "the health bundle is missing or not the recorded one: $file"
+    echo "$R/$file"
+}
+
 step_prepare() {
     [[ ! -e $D && ! -e $D-win1 && ! -e $D-modkit1 ]] || die "$D exists: published outputs are never overwritten; choose another --id"
     if [[ -e $T ]] && [[ -n $(ls -A "$T" | grep -v '^logs$' || true) ]]; then die "work folder is not empty: $T"; fi
@@ -111,6 +144,7 @@ step_prepare() {
     else
         cp -a "$B/rootfs/rpms" "$D/rootfs/"
     fi
+    choose_uav_health
     # mtools for the boot FAT (packing, readback, Windows package), from the frozen IRTOS 1.0 sources.
     mkdir -p "$T/pack/tools"
     dpkg-deb -x "$MTOOLS_DEB" "$T/pack/tools"
@@ -237,6 +271,18 @@ step_rootfs() {
     need_docker
     [[ -e $T/kernel-out/.config ]] || die "run the kernel step first"
     mkdir -p "$T/rootfs"
+    local health
+    health=$(uav_health_bundle)
+    if [[ -n $health ]]; then
+        rm -rf "$T/uav-health"
+        mkdir "$T/uav-health"
+        tar -xzf "$health" -C "$T/uav-health"
+        export RK1_UAV_HEALTH_STAGE=$T/uav-health/$(basename "$health" .tar.gz)   # inside.sh installs it
+        note "health service: ${health#"$R"/}"
+    else
+        unset RK1_UAV_HEALTH_STAGE
+        note "health service: none"
+    fi
     bash "$SPEC/build-can-utils.sh"
     for phase in verify userspace finalize; do
         log "root file system, phase $phase"
@@ -311,6 +357,9 @@ step_qemu() {
     [[ -f $dtb ]] || die "run the kernel step first"
     [[ $jobs =~ ^[1-9]$ ]] || die "QEMU_JOBS must be 1 to 9: $jobs"
     mkdir -p "$q" "$D/validation/qemu"
+    RK1_UAV_HEALTH_BUNDLE=$(uav_health_bundle)
+    export RK1_UAV_HEALTH_BUNDLE
+    [[ -z $RK1_UAV_HEALTH_BUNDLE ]] || QEMU_TESTS+=(qemu-uav-health)
     local -a pids=()
     for t in "${QEMU_TESTS[@]}"; do
         while (( $(jobs -rp | wc -l) >= jobs )); do sleep 1; done
@@ -331,7 +380,7 @@ step_qemu() {
         [[ ! -s $q/$t.serial.log ]] || xz -T2 -c "$q/$t.serial.log" > "$D/validation/qemu/$t.serial.log.xz"
     done
     local left
-    left=$(pgrep -a qemu-system-aarch64 | grep -F "$T" || true)
+    left=$(pgrep -a qemu-system | grep -F "$T" || true)   # names are cut at 15 characters
     [[ -z $left ]] || note "QEMU still running after the tests (end these by PID): $left"
     return $rc
 }
@@ -441,6 +490,7 @@ summary = {
              "sha256": layout.get("image_sha256"), "bytes": layout.get("compressed_bytes"),
              "partition_sha256": layout.get("partition_sha256"), "capacity": layout.get("capacity")},
     "packages": sum(1 for _ in (d / "rootfs/light.final.rpm.tsv").open()) if (d / "rootfs/light.final.rpm.tsv").exists() else None,
+    "uav_health": read(d / "rootfs/uav-health.json"),
     "locks_vs_base": (d / f"validation/locks-vs-{base}.diff").read_text().splitlines() if (d / f"validation/locks-vs-{base}.diff").exists() else None,
     "windows": {"update_img_sha256": next((l.split()[0] for l in (win / "SHA256SUMS.txt").read_text().splitlines() if l.endswith("update.img")), None) if win.exists() else None,
                 "zip_sha256": next(iter(p.read_text().split()), None) if win.exists() and (p := next(win.glob("*.zip.sha256"), None)) else None},
@@ -476,6 +526,7 @@ run_step() {
 
 # Bash reads a script while it runs it: with the braces and the exit, editing this file does not disturb a running batch.
 {
+    [[ -z $uav_health || ${steps[0]} == prepare ]] || choose_uav_health
     log "batch $id from $base, steps: ${steps[*]}"
     for s in "${steps[@]}"; do run_step "$s"; done
     log "done: ${steps[*]}"

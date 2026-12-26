@@ -1,0 +1,169 @@
+# 在镜像 20261227-0355 的虚拟机（QEMU，4 个核）中：解开安装包；SDK 编译的程序；board_test.py check；实时线程占满 CPU1–3；board_test.py latency（1 轮，每项 1 s）
+# 虚拟机没有 /data 分区、温度传感器和网线，分别用临时文件系统、模拟的传感器文件和虚拟网卡 dummy0 代替，拔插由脚本完成。
+# 虚拟机的延迟是模拟器的噪声，只有 1 轮时标记多半出于偶然：这里只看 latency 能否跑完并给出结果。
+
+RTNETLINK answers: File exists
+bundle intact
+board_test.py  health_client_test  health_logic_test
+=== programs built with the SDK, reports read with the protocol header of the Windows package
+sdk-c: status 0
+sdk-cxx: status 0
+== rk1-healthctl
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 2.5 s)
+  cpu 0.2 %  memory 7.1 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  APPLICATION     PID  STATE     LAST BEAT        PERIOD  MISSED  LONGEST  FAULT BITS PROGRESS
+  sdk-c           399  ok        0.0 s ago        200 ms       0    0.0 s  0x00000000 19
+  sdk-cxx         400  ok        0.0 s ago        200 ms       0    0.0 s  0x00000000 19
+
+  no fault since the service started
+exit 0
+== hdr-win (C, protocol header of the Windows package)
+overall 0, 0 active faults, service 0.2.0
+sdk-c pid 399 condition 2 heartbeats 20
+sdk-cxx pid 400 condition 2 heartbeats 20
+exit 0
+== hdr-winpp (C++)
+overall 0, 0 active faults, service 0.2.0
+sdk-c pid 399 condition 2 heartbeats 21
+sdk-cxx pid 400 condition 2 heartbeats 21
+exit 0
+same applications as rk1-healthctl: True 2
+== after the end: sdk-c has unregistered, sdk-cxx has not
+RK1 health: FAULT, 1 active fault (service 0.2.0, running for 7.6 s)
+  cpu 1.7 %  memory 7.1 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  no application is registered
+
+  FAULT              SOURCE          PID  COUNT  LAST BEGAN     ENDED
+  app-exited         sdk-cxx         400      1  1.1 s ago      ACTIVE
+exit 2
+overall 2, 1 active faults, service 0.2.0
+exit 2
+=== check
+
+real	1m10.389s
+user	0m28.557s
+sys	0m10.303s
+exit 0
+ok      both units are enabled and run
+ok      runs on CPUs 1 to 3 only, never on a Cortex-A76  (1-3)
+ok      ordinary priority, nice 10
+ok      one thread, little memory, no privileges  (1728 kB resident)
+ok      does not use MB_DDF
+ok      uses less than 1 % of one CPU  (0.20 %)
+ok      temperature is that of the hottest sensor  (report 45.0 C, sensors 45.0)
+ok      /data is its own partition and is measured  (ok, 2.0 of 2.0 GiB free)
+ok      memory in use  (7.8 %)
+ok      a lower limit gives temperature-high
+ok      a higher limit gives data-low-space
+ok      no fault with the normal limits
+ok      the log can be rotated
+ok      a crash is reported
+ok      and is in the journal as an error
+ok      it is over when the application is back
+ok      an orderly end is no fault
+ok      a hang is reported
+ok      it is over when heartbeats come again
+ok      work that does not go on is reported
+ok      no fault is left behind
+ok      an application registers again after a restart
+ok      a killed service comes back
+ok      switched off it stays off, the application runs on
+ok      not one heartbeat was held up meanwhile  (135 heartbeats, 135 expected)
+ok      it unregisters in an orderly way
+ok      health_logic_test  (737 checks, 0 unexpected)
+ok      health_client_test  (1837 checks, 0 unexpected)
+ok      dummy0 is watched
+
+>>> Pull the cable of dummy0 now, within 60 s. The console and the other ports are not affected.
+
+ok      the lost connection is reported
+
+>>> Plug it in again, within 60 s.
+
+ok      and is over when the cable is back
+ok      no kernel message about the service
+
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 4.2 s)
+  cpu 0.0 %  memory 7.7 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  no application is registered
+
+  no fault since the service started
+
+32 checks, 0 failed
+written: /data/rk1-health-test/check-19700101-000141.json
+settings put back
+=== check with a port that does not exist
+FAILED  nosuch0 is there  (this system has dummy0 lo)
+=== held up: real-time loops take CPUs 1 to 3 for 6 s
+rk1-healthctl: the health service does not answer: Connection timed out
+rk1-healthctl meanwhile: exit 3 (3 = no answer)
+/root/vmsh.sh: line 16:  2230 Killed                  rk1-healthctl simulate --app $1 --period-ms 100 --missed 5 --plan $2 > /dev/null
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 13.9 s)
+  cpu 0.2 %  memory 7.2 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  APPLICATION     PID  STATE     LAST BEAT        PERIOD  MISSED  LONGEST  FAULT BITS PROGRESS
+  restarted      2245  ok        0.0 s ago        100 ms       0    0.0 s  0x00000000 66
+  keeps          2232  ok        0.0 s ago        100 ms       0    0.0 s  0x00000000 128
+
+  FAULT              SOURCE          PID  COUNT  LAST BEGAN     ENDED
+  app-exited         restarted      2230      1  4.3 s ago      4.3 s ago
+exit 0
+version 0.2.0: a look every 250 ms, temperature limit 85 C, data partition /data, 0 links
+application registered: done 0.2.0 pid=2231 uid=0, a heartbeat every 100 ms, 5 may be missing
+application registered: restarted 0.2.0 pid=2230 uid=0, a heartbeat every 100 ms, 5 may be missing
+application registered: keeps 0.2.0 pid=2232 uid=0, a heartbeat every 100 ms, 5 may be missing
+application unregistered: done pid=2231
+fault raised: app-exited source=restarted pid=2230 count=1: the process ended without unregistering
+application registered: restarted 0.2.0 pid=2245 uid=0, a heartbeat every 100 ms, 5 may be missing
+fault ended: app-exited source=restarted pid=2245 after 0.0 s: an application of this name has registered
+left: 
+=== latency
+1 rounds of 5 runs, 1 s for each of idle, memory, udp, mixed: about 2 minutes. Results in /data/rk1-health-test/latency-19700101-000159
+00:02:26  round 1  off            highest 22204 us
+00:02:53  round 1  on             highest 22822 us
+00:03:20  round 1  off+8          highest 30842 us
+00:03:50  round 1  on+8           highest 23169 us
+00:04:17  round 1  on+8+restarts  highest 35939 us, 4 restarts
+
+no application: service off -> on   (us, medians of 1 rounds)
+  scenario CPUs             P99.9           highest per round            highest of all   missed periods
+  idle     A76     3842 -> 12287   +220 %    6373 -> 22822   +258 %    6373 -> 22822     310 -> 1417    <-- P99.9, highest, missed
+  memory   A76    18431 -> 15359    -17 %   22204 -> 16406    -26 %   22204 -> 16406    2508 -> 2057
+  udp      A76    14335 -> 18431    +29 %   14923 -> 18607    +25 %   14923 -> 18607    1800 -> 2064    <-- P99.9, highest, missed
+  mixed    A76    14335 -> 17407    +21 %   19720 -> 16815    -15 %   19720 -> 16815    2231 -> 2398    <-- P99.9, missed
+
+8 applications: service off -> on   (us, medians of 1 rounds)
+  scenario CPUs             P99.9           highest per round            highest of all   missed periods
+  idle     A76    20479 -> 21503     +5 %   21777 -> 23169     +6 %   21777 -> 23169    2007 -> 1894    <-- P99.9, highest
+  memory   A76    21503 -> 14335    -33 %   30842 -> 14202    -54 %   30842 -> 14202    2270 -> 2556    <-- missed
+  udp      A76      262 -> 13311  +4981 %     288 -> 18782  +6425 %     288 -> 18782       0 -> 1474    <-- P99.9, highest, missed
+  mixed    A76    11775 -> 15359    +30 %   14788 -> 17388    +18 %   14788 -> 17388    1017 -> 2507    <-- P99.9, highest, missed
+
+8 applications, service restarted during the measurements: service off -> on   (us, medians of 1 rounds)
+  scenario CPUs             P99.9           highest per round            highest of all   missed periods
+  idle     A76    20479 -> 27647    +35 %   21777 -> 29905    +37 %   21777 -> 29905    2007 -> 2277    <-- P99.9, highest, missed
+  memory   A76    21503 -> 18431    -14 %   30842 -> 25753    -17 %   30842 -> 25753    2270 -> 2664    <-- missed
+  udp      A76      262 -> 22527  +8498 %     288 -> 35939  +12386 %     288 -> 35939       0 -> 2219    <-- P99.9, highest, missed
+  mixed    A76    11775 -> 407      -97 %   14788 -> 716      -95 %   14788 -> 716      1017 -> 0
+
+CPU time of the service, of one CPU: on 0.46 %, on+8 0.41 %
+
+look at the lines with <--. Repeat the test: what comes from the service is marked again, what comes by chance is not.
+With fewer than 5 rounds many marks come by chance.
+written: /data/rk1-health-test/latency-19700101-000417.json
+
+real	2m19.045s
+user	3m31.310s
+sys	3m13.154s
+exit 1
+active
+active
+RK1 health: HEALTHY, 0 active faults (service 0.2.0, running for 1.1 s)
+  cpu 32.4 %  memory 7.2 %  temperature 45.0 C  data partition ok, 2.0 of 2.0 GiB free  links not-watched
+
+  no application is registered
+
+  no fault since the service started

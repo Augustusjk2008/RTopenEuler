@@ -1,0 +1,12 @@
+# 每行一次编译：模板、配置、CMake 版本、结果
+
+rk1-app-template.zip                                           debug    CMake 3.13.5  exit 0, warnings 0, checked 2
+rk1-app-template.zip                                           debug    CMake 4.5.1   exit 0, warnings 0, checked 2
+rk1-app-template.zip                                           release  CMake 3.13.5  exit 0, warnings 0, checked 2
+rk1-app-template.zip                                           release  CMake 4.5.1   exit 0, warnings 0, checked 2
+rk1-app-template-full.zip                                      debug    CMake 3.13.5  exit 0, warnings 0, checked 2
+rk1-app-template-full.zip                                      debug    CMake 4.5.1   exit 0, warnings 0, checked 2
+rk1-app-template-full.zip                                      release  CMake 3.13.5  exit 0, warnings 0, checked 2
+rk1-app-template-full.zip                                      release  CMake 4.5.1   exit 0, warnings 0, checked 2
+rk1-oe2203-k510-windows/rk1-app-template.zip                   release  CMake 4.5.1   exit 0, warnings 0, checked 2
+rk1-oe2203-k510-windows-fulltpl1/rk1-app-template-full.zip     release  CMake 4.5.1   exit 0, warnings 0, checked 2

@@ -1,0 +1,10 @@
+# tools/uav-health/tests/wrapper_test.sh PWSH，对象是包内的 tools/rk1-healthctl.ps1
+
+default address: ok
+fault, JSON, host: ok
+warning: ok
+service is off: ok
+ssh options: ok
+not on the board: ok
+no ssh on the PC: ok
+unknown option: ok
