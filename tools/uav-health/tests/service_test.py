@@ -755,6 +755,12 @@ def run(name, function):
 def main():
     tests = {name[5:].replace("_", "-"): function for name, function in globals().items() if name.startswith("test_")}
     chosen = sys.argv[2:] or list(tests)
+    # Service() hands descriptor 3 to the service as systemd does. It has to be open whenever a program is started, but
+    # the cases run in threads and open and close files all the time: keep one that nobody else gets.
+    try:
+        os.fstat(3)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 3)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         results = list(pool.map(lambda name: run(name, tests[name]), chosen))
     subprocess.run(["rm", "-rf", WORK], check=True)

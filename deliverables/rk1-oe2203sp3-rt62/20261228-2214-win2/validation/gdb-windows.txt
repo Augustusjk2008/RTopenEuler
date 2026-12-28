@@ -1,0 +1,69 @@
+(gdb) (gdb) (gdb) (gdb) (gdb) (gdb) Signal        Stop	Print	Pass to program	Description
+SIGUSR1       No	No	Yes		User defined signal 1
+(gdb) Signal        Stop	Print	Pass to program	Description
+SIGUSR2       No	No	Yes		User defined signal 2
+(gdb) Signal        Stop	Print	Pass to program	Description
+SIG34         No	No	Yes		Real-time event 34
+(gdb) Signal        Stop	Print	Pass to program	Description
+SIG35         No	No	Yes		Real-time event 35
+(gdb) Signal        Stop	Print	Pass to program	Description
+SIG36         No	No	Yes		Real-time event 36
+(gdb) Reading symbols from D:/work/proj/build/aarch64/app/Debug/rk1_app...
+(gdb) Remote debugging using 127.0.0.1:57035
+Reading symbols from D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1...
+(No debugging symbols found in D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1)
+0x0000007ff7fd7480 in ?? () from D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1
+(gdb) Breakpoint 1 at 0x4282d0: file D:/work/proj/src/main.cpp, line 173.
+(gdb) Continuing.
+
+Breakpoint 1, main (argc=1, argv=0x7ffffffce8) at D:/work/proj/src/main.cpp:173
+173	    Arguments args(argc, argv);
+(gdb) Temporary breakpoint 2 at 0x419fec: file D:/work/proj/src/app/motor_loop.cpp, line 116.
+(gdb) Continuing.
+[Switching to Thread 7414.7429]
+
+Thread 2 "dds-actuator" hit Temporary breakpoint 2, app::MotorLoop::on_command (this=0x7ffffe6a20, data=0x475710, size=32, t_publish_ns=1002355949296) at D:/work/proj/src/app/motor_loop.cpp:116
+116	    const auto* command = msg::cast<msg::ActuatorCommand>(data, size);
+(gdb) 117	    if (command == nullptr) {
+(gdb)   Id   Target Id                       Frame 
+  1    Thread 7414.7414 "rk1_app"      0x0000007ff7acbe5c in sigtimedwait () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+* 2    Thread 7414.7429 "dds-actuator" app::MotorLoop::on_command (this=0x7ffffe6a20, data=0x475710, size=32, t_publish_ns=1002355949296) at D:/work/proj/src/app/motor_loop.cpp:117
+  3    Thread 7414.7424 "mbddf-log"    0x0000007ff7b0cab0 in ?? () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+  4    Thread 7414.7425 "recorder"     0x0000007ff7b42df4 in clock_nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+  5    Thread 7414.7426 "dds-status"   0x0000007ff7f664e8 in MB_DDF::Timer::ChronoHelper::report_all[abi:cxx11](std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > > const&) () from D:\tc\rk1-sysroot\sysroot\usr\local\lib\libMB_DDF.so.1
+  6    Thread 7414.7427 "dds-setpoint" 0x0000007ff7b737a4 in syscall () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+  7    Thread 7414.7428 "tmr-status"   0x0000007ff7acbe5c in sigtimedwait () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+  8    Thread 7414.7430 "rt-sensor"    0x0000007ff7ffb428 in __kernel_clock_gettime ()
+  9    Thread 7414.7431 "rt-control"   0x0000007ff7b42df8 in clock_nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+  10   Thread 7414.7432 "watchdog"     0x0000007ff7b42df4 in clock_nanosleep () from D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+(gdb) $1 = {t_sample_ns = 1002354106576, sequence = 1, flags = 2, setpoint_deg = 90, angle_deg = -0.0719999969, rate_dps = -7.19999981, torque = 1}
+(gdb) #0  app::MotorLoop::on_command (this=0x7ffffe6a20, data=0x475710, size=32, t_publish_ns=1002355949296) at D:/work/proj/src/app/motor_loop.cpp:117
+#1  0x0000000000419394 in operator() (__closure=0x4738d0, data=0x475710, size=32, t_publish_ns=1002355949296) at D:/work/proj/src/app/motor_loop.cpp:25
+(More stack frames follow...)
+(gdb) Temporary breakpoint 3 at 0x419b40: file D:/work/proj/src/app/motor_loop.cpp, line 68.
+(gdb) Continuing.
+[Switching to Thread 7414.7431]
+
+Thread 9 "rt-control" hit Temporary breakpoint 3, app::MotorLoop::control (this=0x7ffffe6a20) at D:/work/proj/src/app/motor_loop.cpp:68
+68	    if (msg::poll(*sensor_sub_, sample_, true)) have_sample_ = true;
+(gdb) $2 = {t_sample_ns = 1026133723184, sequence = 21, angle_deg = -0.891565621, rate_dps = -24.8422775, reserved = 0}
+(gdb) $3 = 90
+(gdb) From                To                  Syms Read   Shared Object Library
+0x0000007ff7fbee80  0x0000007ff7fd9634  Yes (*)     D:/tc/rk1-sysroot/sysroot/lib/ld-linux-aarch64.so.1
+0x0000007ff7f1f5e0  0x0000007ff7f6ebbc  Yes (*)     D:\tc\rk1-sysroot\sysroot\usr\local\lib\libMB_DDF.so.1
+0x0000007ff7da9600  0x0000007ff7e96f50  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libstdc++.so.6
+0x0000007ff7c7bb70  0x0000007ff7cc16c0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libm.so.6
+0x0000007ff7c3f9f0  0x0000007ff7c4d7e0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libgcc_s.so.1
+0x0000007ff7ab8c40  0x0000007ff7bc4ea0  Yes (*)     D:/tc/rk1-sysroot/sysroot/usr/lib64/libc.so.6
+(*): Shared library is missing debugging information.
+(gdb) Temporary breakpoint 4 at 0x41e438: file D:/work/proj/src/app/report.cpp, line 65.
+(gdb) Continuing.
+[Switching to Thread 7414.7414]
+
+Thread 1 "rk1_app" hit Temporary breakpoint 4, app::print_report (report=...) at D:/work/proj/src/app/report.cpp:65
+65	    LOG_DISABLE_TIMESTAMP();  // 表格各行不带时间，对得齐
+(gdb) $4 = 44575
+(gdb) $5 = 6
+(gdb) Continuing.
+[Inferior 1 (process 7414) exited normally]
+(gdb) 

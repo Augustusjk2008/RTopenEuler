@@ -1,0 +1,239 @@
+--- a/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
++++ b/arch/arm64/boot/dts/rockchip/rk3588-evb7-openEuler.dtsi
+@@ -315,6 +315,236 @@
+ 	mem-supply = <&vdd_cpu_big1_mem_s0>;
+ };
+ 
++/*
++ * RK1 carries an RK3588J (OTP specification serial number 0x0a; ATF prints
++ * "spec: 0xa"). This 5.10 kernel cannot detect J parts, so the board
++ * description replaces the generic RK3588 operating points with the RK3588J
++ * points from the board vendor's rk3588s.dtsi (opp-j-*), limited to J normal
++ * mode as in the vendor's rk3588j.dtsi. Overdrive points (A55 above 1296 MHz,
++ * A76 above 1608 MHz) are left out on purpose: the vendor notes that long use
++ * in overdrive shortens the chip's life, especially when hot.
++ *
++ * Each point uses the highest voltage the vendor gives for any silicon grade,
++ * so no PVTM grading is needed. The grading step (which briefly runs the A55
++ * cores at 1416 MHz) and the supported-hw filter are removed. The DDR points
++ * use the RK3588J voltages as well. TSADC supplies the temperatures for
++ * thermal throttling and the 120 C hardware shutdown.
++ */
++&tsadc {
++	status = "okay";
++};
++
++&cluster0_opp_table {
++	/delete-property/ rockchip,supported-hw;
++	/delete-property/ rockchip,pvtm-voltage-sel;
++	/delete-property/ rockchip,pvtm-pvtpll;
++	rockchip,reboot-freq = <1296000>;
++	/delete-node/ opp-408000000;
++	/delete-node/ opp-600000000;
++	/delete-node/ opp-816000000;
++	/delete-node/ opp-1008000000;
++	/delete-node/ opp-1200000000;
++	/delete-node/ opp-1416000000;
++	/delete-node/ opp-1608000000;
++	/delete-node/ opp-1800000000;
++
++	/* Cortex-A55, RK3588J normal mode: 408-1296 MHz */
++	opp-j-408000000 {
++		opp-hz = /bits/ 64 <408000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-600000000 {
++		opp-hz = /bits/ 64 <600000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-816000000 {
++		opp-hz = /bits/ 64 <816000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1008000000 {
++		opp-hz = /bits/ 64 <1008000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1200000000 {
++		opp-hz = /bits/ 64 <1200000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1296000000 {
++		opp-hz = /bits/ 64 <1296000000>;
++		opp-microvolt = <775000 775000 950000>,
++				<775000 775000 950000>;
++		clock-latency-ns = <40000>;
++	};
++};
++
++&cluster1_opp_table {
++	/delete-property/ rockchip,supported-hw;
++	/delete-property/ rockchip,pvtm-voltage-sel;
++	/delete-property/ rockchip,pvtm-pvtpll;
++	rockchip,reboot-freq = <1608000>;
++	/delete-node/ opp-408000000;
++	/delete-node/ opp-600000000;
++	/delete-node/ opp-816000000;
++	/delete-node/ opp-1008000000;
++	/delete-node/ opp-1200000000;
++	/delete-node/ opp-1416000000;
++	/delete-node/ opp-1608000000;
++	/delete-node/ opp-1800000000;
++	/delete-node/ opp-2016000000;
++	/delete-node/ opp-2208000000;
++	/delete-node/ opp-2256000000;
++	/delete-node/ opp-2304000000;
++	/delete-node/ opp-2352000000;
++	/delete-node/ opp-2400000000;
++
++	/* Cortex-A76 CPU4/5, RK3588J normal mode: 408-1608 MHz */
++	opp-j-408000000 {
++		opp-hz = /bits/ 64 <408000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-600000000 {
++		opp-hz = /bits/ 64 <600000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-816000000 {
++		opp-hz = /bits/ 64 <816000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1008000000 {
++		opp-hz = /bits/ 64 <1008000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1200000000 {
++		opp-hz = /bits/ 64 <1200000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1416000000 {
++		opp-hz = /bits/ 64 <1416000000>;
++		opp-microvolt = <762500 762500 950000>,
++				<762500 762500 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1608000000 {
++		opp-hz = /bits/ 64 <1608000000>;
++		opp-microvolt = <787500 787500 950000>,
++				<787500 787500 950000>;
++		clock-latency-ns = <40000>;
++	};
++};
++
++&cluster2_opp_table {
++	/delete-property/ rockchip,supported-hw;
++	/delete-property/ rockchip,pvtm-voltage-sel;
++	/delete-property/ rockchip,pvtm-pvtpll;
++	rockchip,reboot-freq = <1608000>;
++	/delete-node/ opp-408000000;
++	/delete-node/ opp-600000000;
++	/delete-node/ opp-816000000;
++	/delete-node/ opp-1008000000;
++	/delete-node/ opp-1200000000;
++	/delete-node/ opp-1416000000;
++	/delete-node/ opp-1608000000;
++	/delete-node/ opp-1800000000;
++	/delete-node/ opp-2016000000;
++	/delete-node/ opp-2208000000;
++	/delete-node/ opp-2256000000;
++	/delete-node/ opp-2304000000;
++	/delete-node/ opp-2352000000;
++	/delete-node/ opp-2400000000;
++
++	/* Cortex-A76 CPU6/7, RK3588J normal mode: 408-1608 MHz */
++	opp-j-408000000 {
++		opp-hz = /bits/ 64 <408000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-600000000 {
++		opp-hz = /bits/ 64 <600000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-816000000 {
++		opp-hz = /bits/ 64 <816000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1008000000 {
++		opp-hz = /bits/ 64 <1008000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1200000000 {
++		opp-hz = /bits/ 64 <1200000000>;
++		opp-microvolt = <750000 750000 950000>,
++				<750000 750000 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1416000000 {
++		opp-hz = /bits/ 64 <1416000000>;
++		opp-microvolt = <762500 762500 950000>,
++				<762500 762500 950000>;
++		clock-latency-ns = <40000>;
++	};
++	opp-j-1608000000 {
++		opp-hz = /bits/ 64 <1608000000>;
++		opp-microvolt = <787500 787500 950000>,
++				<787500 787500 950000>;
++		clock-latency-ns = <40000>;
++	};
++};
++
++&dmc_opp_table {
++	/delete-node/ opp-528000000;
++	/delete-node/ opp-1068000000;
++	/delete-node/ opp-1560000000;
++	/delete-node/ opp-2750000000;
++
++	/* DDR, RK3588J operating points */
++	opp-j-528000000 {
++		opp-hz = /bits/ 64 <528000000>;
++		opp-microvolt = <750000 750000 875000>,
++				<750000 750000 750000>;
++	};
++	opp-j-1068000000 {
++		opp-hz = /bits/ 64 <1068000000>;
++		opp-microvolt = <750000 750000 875000>,
++				<750000 750000 750000>;
++	};
++	opp-j-1560000000 {
++		opp-hz = /bits/ 64 <1560000000>;
++		opp-microvolt = <800000 800000 875000>,
++				<750000 750000 750000>;
++	};
++	opp-j-2750000000 {
++		opp-hz = /bits/ 64 <2750000000>;
++		opp-microvolt = <875000 875000 875000>,
++				<750000 750000 750000>;
++	};
++};
+ &i2c2 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c2m3_xfer>;

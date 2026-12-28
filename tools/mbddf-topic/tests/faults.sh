@@ -6,6 +6,9 @@
 # of an earlier run_tests.sh OUT (its MB_DDF build is used again; nothing is rebuilt but the self-test).
 # MB_DDF_SOURCE as for run_tests.sh.
 #
+# The fault readers-stop-too-early takes away the second read() after messages were lost. Only MB_DDF 1.2.1 and older
+# need it: with 1.2.2 the fault changes nothing, so it is left out there. To try it, run both scripts with their source.
+#
 # Strictly one after the other: one compiler, then one test program (under timeout). About 15 s per fault.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); LIB=$(dirname "$HERE"); REPO=$(cd "$LIB/../.." && pwd)
@@ -18,8 +21,12 @@ MBDDF_SRC=$(cd "$MBDDF_SRC" && pwd)
 NAMES=${*:-$(python3 -I "$HERE/faults.py" "$LIB/include/mbddf_topic.h")} || exit 2
 printf '[dds]\nshared_memory_mib = 16\ndefault_topic_ring_kib = 64\n' > "$WORK/dds-test.ini"
 printf '[dds]\nshared_memory_mib = 1\ndefault_topic_ring_kib = 9\n' > "$WORK/dds-small.ini"
+VERSION=$(sed -n 's/^project(MB_DDF VERSION \([0-9.]*\).*/\1/p' "$MBDDF_SRC/CMakeLists.txt")
 TOTAL=0; MISSED=""
 for NAME in $NAMES; do
+  if [ "$NAME" = readers-stop-too-early ] && [ "$(printf '%s\n' 1.2.2 "$VERSION" | sort -V | head -1)" = 1.2.2 ]; then
+    echo "  $NAME: left out, it needs the source of MB_DDF 1.2.1 or older (this is $VERSION)"; continue
+  fi
   TOTAL=$((TOTAL + 1)); D=$WORK/$NAME; rm -rf "$D"; mkdir -p "$D"
   python3 -I "$HERE/faults.py" "$LIB/include/mbddf_topic.h" "$NAME" "$D/mbddf_topic.h" || exit 2
   if ! g++ -std=c++17 -O1 -I"$D" -I"$LIB/examples" -I"$LIB/tests" -I"$MBDDF_SRC" "$HERE/topic_selftest.cpp" \

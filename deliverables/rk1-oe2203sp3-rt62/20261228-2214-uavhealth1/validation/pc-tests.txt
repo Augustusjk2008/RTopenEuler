@@ -1,0 +1,87 @@
+build: ok
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 0.839s
+
+OK
+library: ok (9 functions, needs only the C library, real-time calls without calls)
+example of the README: ok
+C program: ok
+C program: ok
+C program: ok
+condition          ok
+healthy            ok
+jitter             ok
+hang               ok
+limping            ok
+service held up    ok
+interrupted look   ok
+missed count       ok
+startup            ok
+progress           ok
+reported state     ok
+fault bits         ok
+exit               ok
+overall            ok
+exit with faults   ok
+same name          ok
+places             ok
+fault table limit  ok
+overflow recovery  ok
+slow counter       ok
+recovery time      ok
+always late        ok
+temperature        ok
+data partition     ok
+links              ok
+config             ok
+reader             ok
+reader mounts      ok
+1376 checks, 0 unexpected
+options            ok (0.0 s)
+null-handle        ok (0.0 s)
+wrong-options      ok (0.2 s)
+short-structure    ok (0.0 s)
+registration       ok (0.1 s)
+close-order        ok (0.3 s)
+shared-handle      ok (0.0 s)
+no-service         ok (0.3 s)
+silent-service     ok (1.0 s)
+interrupted-open   ok (0.6 s)
+full-queue         ok (0.2 s)
+refused            ok (1.6 s)
+failing-service    ok (2.0 s)
+wrong-answers      ok (0.0 s)
+restart            ok (1.2 s)
+helper-thread      ok (0.5 s)
+helper-failure     ok (0.0 s)
+fork               ok (0.4 s)
+end-without-close  ok (0.0 s)
+real-time-calls    ok (0.1 s)
+query              ok (0.3 s)
+environment        ok (0.5 s)
+nothing-left       ok (0.0 s)
+1852 checks, 0 unexpected
+terminated             ok (0.6 s)
+crash                  ok (0.7 s)
+hang-then-exit         ok (0.5 s)
+healthy                ok (2.0 s)
+same-name              ok (1.0 s)
+sampling               ok (1.8 s)
+order                  ok (0.9 s)
+hang                   ok (3.5 s)
+reported               ok (1.5 s)
+two-instances          ok (0.0 s)
+blocks                 ok (0.5 s)
+wrong-registrations    ok (0.0 s)
+names                  ok (0.0 s)
+restart                ok (2.3 s)
+held-up                ok (3.5 s)
+settings               ok (0.0 s)
+places                 ok (1.9 s)
+journal                ok (0.0 s)
+output                 ok (0.6 s)
+strange-connections    ok (5.4 s)
+board                  ok (7.0 s)
+288 checks, 0 unexpected
+uav-health: all tests passed

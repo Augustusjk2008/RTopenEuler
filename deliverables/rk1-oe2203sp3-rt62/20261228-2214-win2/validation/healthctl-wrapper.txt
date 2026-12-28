@@ -1,0 +1,10 @@
+# tools/uav-health/tests/wrapper_test.sh：用显示参数的 ssh 代替真正的 ssh，测试本包中的 rk1-healthctl.ps1（PowerShell 7）
+
+default address: ok
+fault, JSON, host: ok
+warning: ok
+service is off: ok
+ssh options: ok
+not on the board: ok
+no ssh on the PC: ok
+unknown option: ok

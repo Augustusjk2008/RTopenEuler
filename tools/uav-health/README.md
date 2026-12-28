@@ -21,7 +21,7 @@
 9. 使用边界
 10. 构建与测试
 
-版本 0.2.1，协议版本 2。
+版本 0.2.2，协议版本 2。
 
 ## 1. 组成与工作方式
 
@@ -115,7 +115,7 @@ rk1-healthctl status --json  # JSON
 ```
 
 ```text
-RK1 health: FAULT, 1 active fault (service 0.2.1, running for 19.5 s)
+RK1 health: FAULT, 1 active fault (service 0.2.2, running for 19.5 s)
   cpu 0.0 %  memory 7.0 %  temperature no sensor  data partition ok, 3.0 of 3.0 GiB free  links not-watched
 
   APPLICATION     PID  STATE     LAST BEAT        PERIOD  MISSED  LONGEST  FAULT BITS PROGRESS
@@ -204,8 +204,8 @@ systemctl enable  --now rk1-uav-health.socket rk1-uav-health.service   # 恢复
 预装本服务的系统镜像不需要安装。其他情况把安装包传到设备上，以 root 执行：
 
 ```bash
-tar -xzf rk1-uav-health-0.2.1-rk1-aarch64.tar.gz
-cd rk1-uav-health-0.2.1-rk1-aarch64
+tar -xzf rk1-uav-health-0.2.2-rk1-aarch64.tar.gz
+cd rk1-uav-health-0.2.2-rk1-aarch64
 ./install.sh              # 安装或升级，并启动服务；已有的配置保留，新的默认配置放在 .new 文件
 ./uninstall.sh            # 停止并删除；--purge 连同配置
 ```

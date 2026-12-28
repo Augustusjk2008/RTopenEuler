@@ -1,0 +1,181 @@
+# Host checks of the MB_DDF 1.2.2 source: x86-64 Linux, g++ 13.3.0, 12 CPUs
+# (hostval.sh; the PC was busy with other work, so the longest delays of ordinary programs mean little)
+
+## functional suite (mbddf_selftest), ordinary user
+native
+    RESULT functional: 26 passed, 0 failed
+    [exit 0] 4 s
+tsan
+    RESULT functional: 26 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 12 s
+asan
+    RESULT functional: 26 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 6 s
+
+## functional suite with real-time priorities (rtbox.sh: root in a container); only then test 25 checks the priority inheritance
+native
+    RESULT functional: 26 passed, 0 failed
+    [exit 0] 4 s
+tsan
+    RESULT functional: 26 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 13 s
+asan
+    RESULT functional: 26 passed, 0 failed
+    reports of the sanitizer: 0
+    [exit 0] 7 s
+
+## functional suite when the kernel refuses every priority-inheritance futex call (lock/nopi.c): 26 warnings, the locks then work as in 1.2.0
+native
+    RESULT functional: 26 passed, 0 failed
+    [exit 0] 4 s
+
+## programs that wait or publish are killed at random moments for 20 s; one waiter without a timeout and one publisher must not notice (stress/stress.cpp wait)
+native
+    OK    killed 3930 waiters and 824 publishers; survivor read 11459759 messages (worst delay 25.41 ms), survivor wrote 13212 (worst publish 24.48 ms); notify word: generation 12472401, flags 0
+    [exit 0] 20 s
+tsan
+    OK    killed 990 waiters and 220 publishers; survivor read 5770944 messages (worst delay 25.39 ms), survivor wrote 13793 (worst publish 13.72 ms); notify word: generation 6442084, flags 0
+    reports of the sanitizer: 0
+    [exit 0] 21 s
+asan
+    OK    killed 1662 waiters and 359 publishers; survivor read 4951331 messages (worst delay 20.47 ms), survivor wrote 13774 (worst publish 18.23 ms); notify word: generation 5364006, flags 0
+    reports of the sanitizer: 0
+    [exit 0] 20 s
+
+## a reader blocked without a timeout: unsubscribed by another thread, shared by two threads, its slot reused, its thread cancelled (unsub/unsub.cpp)
+native
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    [exit 0] 6 s
+asan
+    unsub  20 rounds: the reader ended every time
+    shared 20 rounds: the reader ended every time
+    reuse  20 rounds: the reader ended every time
+    cancel 20 rounds: the thread ended every time, the next reader worked
+    reports of the sanitizer: 0
+    [exit 0] 6 s
+
+## the write lock: nine processes publish to one topic without pause, six of them are killed at random moments and started again; three survivors and a reader must not notice, nobody may keep an inherited priority (lock/lockstress.cpp), ordinary user
+native
+    OK   ordinary priorities: 1143 publishers killed; survivors sent 21262 / 21369 / 21518 messages, longest publish 17.3 / 15.8 / 19.1 ms; reader got 220750, damaged 0, overwritten 0; priorities not given back: 0
+    [exit 0] 15 s
+tsan
+    OK   ordinary priorities: 255 publishers killed; survivors sent 15443 / 15332 / 14759 messages, longest publish 17.6 / 16.8 / 15.7 ms; reader got 104091, damaged 0, overwritten 0; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+asan
+    OK   ordinary priorities: 395 publishers killed; survivors sent 20952 / 20797 / 20487 messages, longest publish 18.3 / 17.2 / 19.0 ms; reader got 174145, damaged 0, overwritten 0; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+
+## the same with SCHED_FIFO priorities 0 (ordinary), 10-40 (rtbox.sh); the three numbers of the survivors are for the priorities 0, 20 and 40
+native
+    OK   priorities 0-40: 761 publishers killed; survivors sent 2740 / 16822 / 38909 messages, longest publish 400.2 / 199.7 / 0.1 ms; reader got 3138214, damaged 0, overwritten 12322; priorities not given back: 0
+    [exit 0] 21 s
+tsan
+    OK   priorities 0-40: 239 publishers killed; survivors sent 4801 / 7444 / 27905 messages, longest publish 242.7 / 199.8 / 0.2 ms; reader got 431860, damaged 0, overwritten 16072; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 17 s
+asan
+    OK   priorities 0-40: 355 publishers killed; survivors sent 4146 / 9738 / 29574 messages, longest publish 222.3 / 200.0 / 1.5 ms; reader got 1548347, damaged 0, overwritten 135867; priorities not given back: 0
+    reports of the sanitizer: 0
+    [exit 0] 16 s
+
+## the same with half of the processes on 1.2.0
+1.2.2 and 1.2.0, ordinary user
+    OK   ordinary priorities: 1333 publishers killed; survivors sent 34241 / 34425 / 34326 messages, longest publish 10.9 / 8.5 / 9.8 ms; reader got 451549, damaged 0, overwritten 0; priorities not given back: 0
+    [exit 0] 16 s
+1.2.2 and 1.2.0, real-time priorities, memory created by 1.2.2
+    OK   priorities 0-40: 590 publishers killed; survivors sent 2093 / 12034 / 29145 messages, longest publish 230.2 / 199.7 / 0.1 ms; reader got 2210065, damaged 0, overwritten 6670; priorities not given back: 0
+    [exit 0] 17 s
+1.2.2 and 1.2.0, real-time priorities, memory created by 1.2.0
+    OK   priorities 0-40: 1095 publishers killed; survivors sent 30584 / 19723 / 27412 messages, longest publish 14.2 / 8.2 / 6.8 ms; reader got 2580668, damaged 0, overwritten 109862; priorities not given back: 0
+    [exit 0] 15 s
+only 1.2.0, real-time priorities
+    OK   priorities 0-40: 720 publishers killed; survivors sent 19476 / 13139 / 18486 messages, longest publish 9.3 / 5.5 / 4.6 ms; reader got 1754592, damaged 0, overwritten 44159; priorities not given back: 0
+    [exit 0] 11 s
+
+## many threads log at once, with and without the topic lock, while others change settings and flush; every line comes out once or is counted as dropped (stress/stress.cpp log)
+native, with fork()
+    OK    queued 7127520 + direct 0 lines; came out 3808151, reported dropped 3319369, damaged 0, lines of the library 6 of 6; 309 forks, 0 children failed
+    [exit 0] 12 s
+native, normal threads write directly
+    OK    queued 6325380 + direct 1516494 lines; came out 4086225, reported dropped 3755649, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    [exit 0] 12 s
+tsan
+    OK    queued 2494440 + direct 437044 lines; came out 767469, reported dropped 2164015, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+    reports of the sanitizer: 0
+    [exit 0] 13 s
+
+## the program ends with 100 lines in the queue (stress/exitlog.cpp)
+native
+    exitlog-native plain: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0] 1 s
+native, no DDSCore: no output thread was started
+    exitlog-native nodds: 40 runs, 0 with an error, 0 with lines missing
+    [exit 0] 0 s
+tsan
+    exitlog-tsan plain: 12 runs, 0 with an error, 0 with lines missing
+    reports of the sanitizer: 0
+    [exit 0] 1 s
+asan
+    exitlog-asan plain: 12 runs, 0 with an error, 0 with lines missing
+    reports of the sanitizer: 0
+    [exit 0] 0 s
+
+## new test 26 must fail on the library without the correction (func.sh with other libraries under the final self-test)
+released 1.2.1 (test 02 compares the version)
+    [02] FAIL  initialize and version                       86.4 ms
+    [26] FAIL  poll() returns 0 only when nothing is left    486.5 ms
+    0 although messages were left: overrun reader 2, new reader 12 of 300; new readers that counted lost messages: 43
+    RESULT functional: 24 passed, 2 failed
+only the first of the two corrections
+    [02] FAIL  initialize and version                       86.4 ms
+    [26] FAIL  poll() returns 0 only when nothing is left   1173.2 ms
+    writer that never pauses: 611 messages read, but 3375 times 0 with messages left
+    RESULT functional: 24 passed, 2 failed
+a draft that took damaged messages for overwritten ones
+    [26] FAIL  poll() returns 0 only when nothing is left    483.3 ms
+    one of 40 messages is damaged: 10 read, 1 of them not the expected one
+    RESULT functional: 25 passed, 1 failed
+
+## the whole functional suite repeated
+    native run 1: exit 0
+    native run 2: exit 0
+    native run 3: exit 0
+    native run 4: exit 0
+    native run 5: exit 0
+    native run 6: exit 0
+    asan run 7: exit 0
+    asan run 8: exit 0
+    asan run 9: exit 0
+
+## poll0.cpp with 1.2.2: 4,000 overruns, 4,000 new subscribers, a writer that never pauses
+    == final, ring 64 KiB
+    1 overrun, writer paused:   0 too early after 0 of 4000 overruns, out of order 0
+    2 new subscriber:           very first poll() returned 0 for 0 of 4000, 0 too early for 0; skipped_messages() of a new subscriber on average 0.0
+    3 writer never pauses:      sent 6114401, read 6114400, poll() 0 with messages unread 0 of 12689959, longest row of them 0, slowest poll() 20 us, out of order 0
+    == final, ring 1024 KiB
+    1 overrun, writer paused:   0 too early after 0 of 4000 overruns, out of order 0
+    2 new subscriber:           very first poll() returned 0 for 0 of 4000, 0 too early for 0; skipped_messages() of a new subscriber on average 0.0
+    3 writer never pauses:      sent 8198673, read 8198670, poll() 0 with messages unread 0 of 9700594, longest row of them 0, slowest poll() 34 us, out of order 0
+
+## race.cpp: a reader that cannot keep up with a writer that never pauses, 3 s each; base = 1.2.1, final = 1.2.2
+    -- ring 64 KiB
+    base   stall sent 12855268, read  349811, times overrun   6007, poll() 0 with messages unread  21472 (longest row   47), slowest poll()  101 us, out of order 0
+    final  stall sent 10467358, read  701156, times overrun    237, poll() 0 with messages unread      0 (longest row    0), slowest poll()   25 us, out of order 0
+    -- ring 64 KiB
+    base   slow  sent 14439437, read   17086, times overrun  16902, poll() 0 with messages unread  53368 (longest row   45), slowest poll()  340 us, out of order 0
+    final  slow  sent 10578978, read  541432, times overrun  98974, poll() 0 with messages unread      0 (longest row    0), slowest poll()   47 us, out of order 0
+    -- ring 1024 KiB
+    base   stall sent 14210341, read   10085, times overrun     39, poll() 0 with messages unread   3563 (longest row  362), slowest poll() 1294 us, out of order 0
+    final  stall sent 12911067, read  670774, times overrun    224, poll() 0 with messages unread      0 (longest row    0), slowest poll()  372 us, out of order 0
+    -- ring 1024 KiB
+    base   slow  sent 13783216, read     845, times overrun     58, poll() 0 with messages unread   3524 (longest row  232), slowest poll() 1322 us, out of order 0
+    final  slow  sent 13961645, read  447078, times overrun   7203, poll() 0 with messages unread      0 (longest row    0), slowest poll()  538 us, out of order 0
+

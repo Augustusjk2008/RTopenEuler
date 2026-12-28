@@ -1,0 +1,645 @@
+{
+ "deploy_and_run": {
+  "exit": 0,
+  "library_uploaded": true,
+  "threads": {
+   "rk1_app": "normal 0 0-3",
+   "mbddf-log": "normal 0 0-3",
+   "recorder": "normal 0 3",
+   "dds-status": "normal 0 2",
+   "dds-setpoint": "normal 0 2",
+   "tmr-status": "FIFO 30 1",
+   "dds-actuator": "FIFO 75 6",
+   "rt-sensor": "FIFO 85 4",
+   "rt-control": "FIFO 80 5"
+  },
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5861,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5858,
+    "missed": 1,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "crc": "hardware",
+  "recorded_lost": [
+   "5957",
+   "0"
+  ],
+  "read_back_ok": true,
+  "exit_shown": true,
+  "version": "MB_DDF 1.2.2, shared memory layout 0x5004,",
+  "left_running": "0",
+  "took_s": 34
+ },
+ "kill9_then_restart": {
+  "exit": 0,
+  "segment_removed": true,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5850,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5848,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "took_s": 25
+ },
+ "kill9_while_segment_in_use": {
+  "exit": 0,
+  "kept_and_named": [
+   "is kept, in use by: 1279 rk1_app"
+  ],
+  "watchdog": [],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 5860,
+    "missed": 0,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 5854,
+    "missed": 4,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "monitor_still_running": true,
+  "monitor_shows_the_second_run": true,
+  "after_stopping_the_other_program": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "took_s": 37
+ },
+ "realtime_threads_write_nothing": {
+  "exit": "0",
+  "held": "held rt-sensor 60 times for 20.0 ms",
+  "stale_lines": {
+   "lines": 6,
+   "shortest_gap_s": 1.066,
+   "times_in_last_line": 55
+  },
+  "write_calls_by_thread": {
+   "dds-setpoint": 22,
+   "dds-status": 46,
+   "mbddf-log": 18,
+   "recorder": 84,
+   "rk1_app": 77
+  },
+  "from_realtime_threads": 0,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 20676,
+    "missed": 1179,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 21833,
+    "missed": 20,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "took_s": 33
+ },
+ "watchdog_ends_a_stuck_program": {
+  "exit": "3",
+  "watchdog": [
+   "[watchdog] no progress for 2 s: rt-control. The thread hangs (device access, a lock, an endless loop), or another real-time thread occupies its CPU. Ending the program."
+  ],
+  "next_run": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "took_s": 33
+ },
+ "program_with_mbddf_1_1_0_running": {
+  "old_program": [
+   "cmd://motor/setpoint #1: 5.0 deg",
+   "topic                                messages   ring KiB"
+  ],
+  "exit": 1,
+  "seconds": 1.8,
+  "messages": [
+   "[INFO] shared memory /dev/shm/MB_DDF_V2_SHM is kept, in use by: 1933 old_app",
+   "[ERROR] DDS version mismatch: expected 0x5004, found 0x5003. Stop all MB_DDF processes and remove the old shared memory segment (or reboot) before starting this version.",
+   "[ERROR] Topic registry invalid",
+   "[ERROR] start-up failed, see the messages above"
+  ],
+  "after_stopping_it": {
+   "exit": 0,
+   "segment_removed": true,
+   "loops": {
+    "rt-sensor": {
+     "cpu": 4,
+     "prio": 85,
+     "cycles": 4847,
+     "missed": 0,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    },
+    "rt-control": {
+     "cpu": 5,
+     "prio": 80,
+     "cycles": 4845,
+     "missed": 0,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    }
+   }
+  },
+  "took_s": 28
+ },
+ "together_with_mbddf_1_2_0": {
+  "segment_created_by_1.2.2": {
+   "exit": 0,
+   "set": [
+    0,
+    "cmd://motor/setpoint #7: 45.0 deg"
+   ],
+   "seen_by_main": [
+    "new target 45 deg from process 2228"
+   ],
+   "monitor": [
+    0,
+    5
+   ],
+   "loops": {
+    "rt-sensor": {
+     "cpu": 4,
+     "prio": 85,
+     "cycles": 21678,
+     "missed": 173,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    },
+    "rt-control": {
+     "cpu": 5,
+     "prio": 80,
+     "cycles": 21664,
+     "missed": 184,
+     "heap": 0,
+     "faults": 0,
+     "preempted": 0
+    }
+   },
+   "main_tail": [
+    "2026-12-28 10:03:08.248 [INFO] angle   -0.0 ->    0.0 deg, output  0.05 | missed 0, wake-up 269/349 us, total 616/1337 us",
+    "2026-12-28 10:03:08.265 [INFO] cmd://motor/setpoint #5: new target 90 deg from the built-in demo",
+    "2026-12-28 10:03:09.355 [INFO] angle   90.3 ->   90.0 deg, output  0.05 | missed 176, wake-up 532/165596 us, total 1337/6134 us",
+    "2026-12-28 10:03:10.348 [INFO] angle   90.0 ->   90.0 deg, output  0.05 | missed 178, wake-up 1121/165596 us, total 1853/6134 us",
+    "2026-12-28 10:03:10.430 [INFO] cmd://motor/setpoint #6: new target 0 deg from the built-in demo",
+    "2026-12-28 10:03:10.624 [INFO] cmd://motor/setpoint #7: new target 45 deg from process 2228",
+    "2026-12-28 10:03:11.348 [INFO] angle   45.5 ->   45.0 deg, output  0.05 | missed 178, wake-up 1121/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:12.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 183, wake-up 1129/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:13.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1129/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:14.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1122/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:15.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1121/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:16.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1121/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:17.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1120/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:18.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1089/165596 us, total 6134/6134 us",
+    "2026-12-28 10:03:19.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1081/165596 us, total 1919/6134 us",
+    "2026-12-28 10:03:20.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 1015/165596 us, total 1870/6134 us",
+    "2026-12-28 10:03:21.348 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 184, wake-up 934/165596 us, total 1853/6134 us",
+    "2026-12-28 10:03:22.376 [INFO] recorded 21764 control cycles to /data/app/rk1_app.sdl, lost 0",
+    "2026-12-28 10:03:22.387 [INFO] MD5 b8d48ce9d41ecc22272184fe3d406421  /data/app/rk1_app.sdl",
+    "[INFO] --------------------------------------------------------------------------------",
+    "[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.",
+    "[INFO] thread        CPU  prio    cycles  missed | wake-up latency       | loop body      |  heap  page   pre-",
+    "[INFO]                                           |   p50  p99.9     max  | p99.9     max  | alloc faults  empted",
+    "[INFO] rt-sensor       4    85     21678     173 |     82    922  134806 |    204    1676 |     0      0       0",
+    "[INFO] rt-control      5    80     21664     184 |     92    923  165596 |    435    2523 |     0      0       0",
+    "[INFO] publish -> actuator callback           21664 samples  p50 79  p99.9 745  max 5052 us",
+    "[INFO] sensor sample -> actuator write        21664 samples  p50 350  p99.9 1842  max 6134 us",
+    "[WARN] rt-sensor missed 173 periods: its loop body or a thread above its priority takes too long",
+    "[WARN] rt-control missed 184 periods: its loop body or a thread above its priority takes too long",
+    "[INFO] --------------------------------------------------------------------------------"
+   ],
+   "monitor_text": [
+    "topic                                messages   ring KiB",
+    "log://events                                0       1024",
+    "cmd://motor/setpoint                        7       1024",
+    "rt://motor/actuator                     11834       1024",
+    "telemetry://motor/status                  120       1024",
+    "rt://motor/sensor                       11847       1024",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 12212  missed 183",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 12711  missed 184",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 13211  missed 184",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 13711  missed 184",
+    "angle   45.0 /   45.0 deg  output  0.05  cycles 14211  missed 184"
+   ],
+   "host_load": [
+    "5.05",
+    "6.39",
+    "8.54"
+   ]
+  },
+  "segment_created_by_1.2.0": {
+   "exit": 0,
+   "set": [
+    0,
+    "cmd://motor/setpoint #7: 45.0 deg"
+   ],
+   "seen_by_main": [
+    "new target 45 deg from process 2342"
+   ],
+   "monitor": [
+    0,
+    5
+   ]
+  },
+  "refused": 0,
+  "old_tail": [
+   "2026-12-28 10:03:36.191 [INFO] angle   90.3 ->   90.0 deg, output  0.05 | missed 16, wake-up 257/17540 us, total 1064/2318 us",
+   "2026-12-28 10:03:37.193 [INFO] angle   90.0 ->   90.0 deg, output  0.05 | missed 16, wake-up 502/17540 us, total 1330/2318 us",
+   "2026-12-28 10:03:37.239 [INFO] cmd://motor/setpoint #6: new target 0 deg from the built-in demo",
+   "2026-12-28 10:03:37.517 [INFO] cmd://motor/setpoint #7: new target 45 deg from process 2342",
+   "2026-12-28 10:03:38.191 [INFO] angle   45.6 ->   45.0 deg, output  0.05 | missed 17, wake-up 818/17540 us, total 1522/2318 us",
+   "2026-12-28 10:03:39.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 883/17540 us, total 1531/2695 us",
+   "2026-12-28 10:03:40.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 864/17540 us, total 1530/2695 us",
+   "2026-12-28 10:03:41.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 864/17540 us, total 1526/2695 us",
+   "2026-12-28 10:03:42.192 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 883/17540 us, total 1522/2695 us",
+   "2026-12-28 10:03:43.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 864/17540 us, total 1522/2695 us",
+   "2026-12-28 10:03:44.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 858/17540 us, total 1488/2695 us",
+   "2026-12-28 10:03:45.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 838/17540 us, total 1484/2695 us",
+   "2026-12-28 10:03:46.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 827/17540 us, total 1483/2695 us",
+   "2026-12-28 10:03:47.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 818/17540 us, total 1482/2695 us",
+   "2026-12-28 10:03:48.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 818/17540 us, total 1478/2695 us",
+   "2026-12-28 10:03:49.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 792/17540 us, total 1474/2695 us",
+   "2026-12-28 10:03:50.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 763/17540 us, total 1472/2695 us",
+   "2026-12-28 10:03:51.191 [INFO] angle   45.0 ->   45.0 deg, output  0.05 | missed 17, wake-up 746/17540 us, total 1468/2695 us",
+   "2026-12-28 10:03:52.374 [INFO] recorded 24914 control cycles to /data/old/rk1_app.sdl, lost 0",
+   "2026-12-28 10:03:52.384 [INFO] MD5 8ad947b24254486924d87e4b4c321032  /data/old/rk1_app.sdl",
+   "[INFO] --------------------------------------------------------------------------------",
+   "[INFO] Real-time report. Times in us; heap allocations, page faults and missed periods should be 0.",
+   "[INFO] thread        CPU  prio    cycles  missed | wake-up latency       | loop body      |  heap  page   pre-",
+   "[INFO]                                           |   p50  p99.9     max  | p99.9     max  | alloc faults  empted",
+   "[INFO] rt-sensor       4    85     24834       0 |     95    569    1963 |    207     877 |     0      0       0",
+   "[INFO] rt-control      5    80     24815      17 |     82    745   17540 |    294     871 |     0      0       0",
+   "[INFO] publish -> actuator callback           24814 samples  p50 83  p99.9 493  max 2486 us",
+   "[INFO] sensor sample -> actuator write        24814 samples  p50 331  p99.9 1464  max 2695 us",
+   "[WARN] rt-control missed 17 periods: its loop body or a thread above its priority takes too long",
+   "[INFO] --------------------------------------------------------------------------------"
+  ],
+  "monitor_text_new": [
+   "topic                                messages   ring KiB",
+   "log://events                                0       1024",
+   "cmd://motor/setpoint                        7       1024",
+   "rt://motor/actuator                     11891       1024",
+   "telemetry://motor/status                  120       1024",
+   "rt://motor/sensor                       11909       1024",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 12274  missed 17",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 12774  missed 17",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 13274  missed 17",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 13774  missed 17",
+   "angle   45.0 /   45.0 deg  output  0.05  cycles 14274  missed 17"
+  ],
+  "took_s": 64
+ },
+ "mix_old_clients": {
+  "clients": "fulltpl2 (MB_DDF 1.2.0)",
+  "clients_from_to": [
+   "10:04:15.562",
+   "10:04:24.087"
+  ],
+  "missed_by_second": [
+   "10:04:05 0",
+   "10:04:06 0",
+   "10:04:07 0",
+   "10:04:08 0",
+   "10:04:09 0",
+   "10:04:10 0",
+   "10:04:11 0",
+   "10:04:12 0",
+   "10:04:13 0",
+   "10:04:14 4",
+   "10:04:15 10",
+   "10:04:16 249",
+   "10:04:17 259",
+   "10:04:18 270",
+   "10:04:19 270",
+   "10:04:20 270",
+   "10:04:21 270",
+   "10:04:22 275",
+   "10:04:23 376",
+   "10:04:24 445",
+   "10:04:25 472",
+   "10:04:26 501"
+  ],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 21430,
+    "missed": 418,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 21302,
+    "missed": 545,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 2
+   }
+  },
+  "host_load": [
+   "5.36",
+   "6.10",
+   "8.28"
+  ],
+  "took_s": 36
+ },
+ "mix_new_clients": {
+  "clients": "this program",
+  "clients_from_to": [
+   "10:04:54.070",
+   "10:05:07.020"
+  ],
+  "missed_by_second": [
+   "10:04:43 0",
+   "10:04:44 38",
+   "10:04:45 72",
+   "10:04:46 115",
+   "10:04:47 188",
+   "10:04:48 243",
+   "10:04:49 296",
+   "10:04:50 408",
+   "10:04:51 472",
+   "10:04:52 623",
+   "10:04:53 809",
+   "10:04:54 1045",
+   "10:04:55 1388",
+   "10:04:56 1594",
+   "10:04:57 1811",
+   "10:04:58 2076",
+   "10:04:59 2165",
+   "10:05:00 2307",
+   "10:05:01 2428",
+   "10:05:02 2632",
+   "10:05:03 3083",
+   "10:05:04 3585"
+  ],
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 18586,
+    "missed": 3255,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 17912,
+    "missed": 3927,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   }
+  },
+  "host_load": [
+   "10.62",
+   "7.30",
+   "8.59"
+  ],
+  "took_s": 39
+ },
+ "endless_loop_in_a_realtime_thread": {
+  "sched_rt_runtime_us": "-1",
+  "exit": "3",
+  "watchdog": [
+   "[watchdog] no progress for 2 s: rt-control. The thread hangs (device access, a lock, an endless loop), or another real-time thread occupies its CPU. Ending the program."
+  ],
+  "while_it_looped": "ticks used by rt-control in 0.5 s: 16; CPU, priority, policy: 5 80 1; longest pause of this ordinary process: 0.69 s",
+  "ticks_per_s": "100",
+  "next_run": {
+   "exit": 0,
+   "segment_removed": true
+  },
+  "kernel_log": "0",
+  "took_s": 48
+ },
+ "signals": {
+  "INT": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Interrupt",
+   "next_run_exit": 0
+  },
+  "TERM": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Terminated",
+   "next_run_exit": 0
+  },
+  "HUP": {
+   "exit": "0",
+   "report": true,
+   "message": "stopped: Hangup",
+   "next_run_exit": 0
+  },
+  "Ctrl+C on the terminal": {
+   "exit": "0",
+   "report": true
+  },
+  "SSH connection lost": {
+   "left_running": "0",
+   "log": "2"
+  },
+  "took_s": 134
+ },
+ "terminal_stuck": {
+  "terminal_recovers": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 905,
+   "ended_after_s": 0.8,
+   "report": true,
+   "cycles_missed_heap_faults": [
+    9759,
+    1307,
+    0,
+    0
+   ],
+   "exit": 0
+  },
+  "SIGTERM": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 891,
+   "loops_stopped_after_s": 0.0,
+   "ended_after_s": 10.5,
+   "exit": 4,
+   "last_line": [
+    "2026-12-28 10:08:46.902 [INFO] angle   89.5 ->   90.0 deg, output  0.05 | missed 68, wake-up 6124/6124 us, total 7243/7243 us"
+   ]
+  },
+  "rt_control_hangs": {
+   "stuck_in_write": [
+    "dds-status"
+   ],
+   "rt_control_cycles_per_s": 916,
+   "ended_after_s": 4.1,
+   "exit": 3,
+   "last_line": [
+    "2026-12-28 10:09:13.100 [INFO] angle   88.2 ->   90.0 deg, output  0.06 | missed 189, wake-up 36553/36553 us, total 19251/19251 us"
+   ]
+  },
+  "next_run_exit": 0,
+  "took_s": 83
+ },
+ "stop_time": {
+  "ms_from_SIGTERM_to_exit": 1238,
+  "script_waits_ms": 3000,
+  "took_s": 23
+ },
+ "other_processes": {
+  "set": [
+   0,
+   "cmd://motor/setpoint #6: 45.0 deg"
+  ],
+  "monitor": [
+   0,
+   [
+    "topic                                messages   ring KiB",
+    "log://events                               14       1024",
+    "cmd://motor/setpoint                        6       1024",
+    "rt://motor/actuator                     11175       1024",
+    "telemetry://motor/status                  152       1024",
+    "rt://motor/sensor                       11359       1024",
+    "angle   43.8 /   45.0 deg  output  0.05  cycles 11407  missed 4027"
+   ],
+   "angle   43.0 /   45.0 deg  output  0.06  cycles 13793  missed 4738"
+  ],
+  "seen_by_main": [
+   "new target 45 deg from process 4263"
+  ],
+  "usage": "usage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\nusage: ./rk1_app [run [SECONDS] [gateway DOMAIN PEER_IP PORT]]\n       ./rk1_app set DEGREES (-170 to 170) | monitor [SECONDS] | dump FILE [FIRST [COUNT]]",
+  "dump": [
+   0,
+   3,
+   [
+    "angle_deg",
+    "input_stale",
+    "rate_dps",
+    "saturated",
+    "sequence",
+    "setpoint_deg",
+    "t_sample_ns",
+    "torque"
+   ]
+  ],
+  "md5_matches_md5sum": true,
+  "took_s": 39
+ },
+ "monitor_killed_many_times": {
+  "main_exit": 0,
+  "loops": {
+   "rt-sensor": {
+    "cpu": 4,
+    "prio": 85,
+    "cycles": 16257,
+    "missed": 8611,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 0
+   },
+   "rt-control": {
+    "cpu": 5,
+    "prio": 80,
+    "cycles": 15605,
+    "missed": 9252,
+    "heap": 0,
+    "faults": 0,
+    "preempted": 1
+   }
+  },
+  "took_s": 42
+ },
+ "only_one_instance": {
+  "second_exit": 1,
+  "message": [
+   "[ERROR] rk1_app is already running on this board"
+  ],
+  "first_exit": 0,
+  "took_s": 31
+ },
+ "ordinary_user": {
+  "exit": 0,
+  "warnings": [
+   "Failed to set subscriber worker thread scheduling policy=1, priority=75: Operation not permitted",
+   "cannot block CPU deep sleep (/dev/cpu_dma_latency): Permission denied",
+   "dds-actuator: running with normal priority",
+   "memory is not locked (run as root), page faults may delay real-time threads",
+   "rt-control allocated heap memory in its loop: look for std::string, std::vector growth, new",
+   "rt-control had page faults in its loop: is memory locked (mlockall, run as root)?",
+   "rt-control missed 536 periods: its loop body or a thread above its priority takes too long",
+   "rt-control: real-time scheduling not permitted (run as root), using normal priority"
+  ],
+  "took_s": 21
+ },
+ "started_from_another_directory": {
+  "exit": 0,
+  "record_path": [
+   "/data/app/rk1_app.sdl,"
+  ],
+  "files": [
+   "ls: cannot access '/root/rk1_app.log': No such file or directory",
+   "ls: cannot access '/root/rk1_app.sdl': No such file or directory",
+   "/data/app/rk1_app.log",
+   "/data/app/rk1_app.log.1",
+   "/data/app/rk1_app.sdl"
+  ],
+  "took_s": 17
+ }
+}

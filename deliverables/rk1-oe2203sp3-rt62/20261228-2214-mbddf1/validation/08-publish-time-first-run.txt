@@ -1,0 +1,9 @@
+publish() of a SCHED_FIFO 80 thread on CPU 0 while an ordinary process on CPU 1 publishes 4 KiB messages to the same topic and a SCHED_FIFO 50 task runs on CPU 1 for 5 ms of every 20 ms
+MB_DDF 1.2.0                       p50      11  p99     150  p99.9    4990  max    5085 us  longer than 1 ms: 16 of 2000
+MB_DDF 1.2.2                       p50       9  p99     173  p99.9     276  max     867 us  longer than 1 ms: 0 of 2000
+MB_DDF 1.2.0                       p50      10  p99     147  p99.9    5245  max    5280 us  longer than 1 ms: 10 of 2000
+MB_DDF 1.2.2                       p50      28  p99    1356  p99.9    4719  max   12654 us  longer than 1 ms: 24 of 2000
+MB_DDF 1.2.0                       p50      34  p99    2661  p99.9   10753  max   10826 us  longer than 1 ms: 30 of 2000
+1970-01-01 00:03:06.135 [WARN] [register_topic:108] Topic already registered: test://shared
+MB_DDF 1.2.2                       p50      20  p99    4010  p99.9    8867  max   10634 us  longer than 1 ms: 47 of 2000
+[exit 0, 48 s]

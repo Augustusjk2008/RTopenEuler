@@ -1,0 +1,18 @@
+poll(..., false) that returns 0 while newer messages are unread (poll0.cpp: ring 64 KiB); a slow reader behind a writer that pauses (stall) or never pauses (slow) (race.cpp)
+== 1.2.0
+1 overrun, writer paused:   0 too early after 119 of 4000 overruns, out of order 0
+2 new subscriber:           very first poll() returned 0 for 147 of 4000, 0 too early for 147; skipped_messages() of a new subscriber on average 49.8
+3 writer never pauses:      sent 1177675, read 1177662, poll() 0 with messages unread 0 of 2562369, longest row of them 0, slowest poll() 97 us, out of order 0
+ring 64 KiB: stall sent   977773, read  348863, times overrun    189, poll() 0 with messages unread    545 (longest row   15), slowest poll() 1607 us, out of order 0
+ring 64 KiB: slow  sent  1210549, read    7559, times overrun    700, poll() 0 with messages unread   3324 (longest row   39), slowest poll() 2100 us, out of order 0
+ring 1024 KiB: stall sent  1117542, read   21496, times overrun      2, poll() 0 with messages unread    245 (longest row  170), slowest poll() 12672 us, out of order 0
+ring 1024 KiB: slow  sent  1034740, read   18256, times overrun      5, poll() 0 with messages unread    286 (longest row   79), slowest poll() 18851 us, out of order 0
+== 1.2.2
+1 overrun, writer paused:   0 too early after 0 of 4000 overruns, out of order 0
+2 new subscriber:           very first poll() returned 0 for 0 of 4000, 0 too early for 0; skipped_messages() of a new subscriber on average 0.0
+3 writer never pauses:      sent 1142667, read 1142652, poll() 0 with messages unread 0 of 2030702, longest row of them 0, slowest poll() 156 us, out of order 0
+ring 64 KiB: stall sent  1011080, read  432700, times overrun    178, poll() 0 with messages unread      0 (longest row    0), slowest poll()  652 us, out of order 0
+ring 64 KiB: slow  sent  1043022, read  290316, times overrun   6971, poll() 0 with messages unread      0 (longest row    0), slowest poll()  992 us, out of order 0
+ring 1024 KiB: stall sent  1016663, read  406581, times overrun    132, poll() 0 with messages unread      0 (longest row    0), slowest poll() 6274 us, out of order 0
+ring 1024 KiB: slow  sent   840022, read  353456, times overrun    275, poll() 0 with messages unread      0 (longest row    0), slowest poll() 3669 us, out of order 0
+[exit 0, 120 s]

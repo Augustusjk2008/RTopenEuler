@@ -1,0 +1,16 @@
+publish() of a SCHED_FIFO 80 thread on CPU 0 while an ordinary process on CPU 1 publishes 4 KiB messages to the same topic and a SCHED_FIFO 50 task runs on CPU 1 for 5 ms of every 20 ms
+MB_DDF 1.2.0                       p50      11  p99    1154  p99.9    4944  max    5395 us  longer than 1 ms: 20 of 2000
+MB_DDF 1.2.2                       p50       9  p99    1044  p99.9    7788  max    7792 us  longer than 1 ms: 20 of 2000
+MB_DDF 1.2.0                       p50      10  p99    3783  p99.9   10540  max   12032 us  longer than 1 ms: 27 of 2000
+MB_DDF 1.2.2                       p50      10  p99     465  p99.9    8384  max    8820 us  longer than 1 ms: 13 of 2000
+MB_DDF 1.2.0                       p50      10  p99    2026  p99.9    8277  max    8325 us  longer than 1 ms: 24 of 2000
+MB_DDF 1.2.2                       p50      10  p99     396  p99.9    5343  max    7311 us  longer than 1 ms: 13 of 2000
+[exit 0, 38 s]
+publish() of a SCHED_FIFO 80 thread on CPU 0 while an ordinary process on CPU 1 publishes 4 KiB messages to the same topic and a SCHED_FIFO 50 task runs on CPU 1 for 5 ms of every 20 ms
+MB_DDF 1.2.0                       p50       9  p99    4701  p99.9   10508  max   13992 us  longer than 1 ms: 33 of 2000
+MB_DDF 1.2.2                       p50       8  p99     581  p99.9    8032  max    8033 us  longer than 1 ms: 16 of 2000
+MB_DDF 1.2.0                       p50       9  p99    1669  p99.9   17390  max   29422 us  longer than 1 ms: 24 of 2000
+MB_DDF 1.2.2                       p50       9  p99     995  p99.9    7555  max    7791 us  longer than 1 ms: 19 of 2000
+MB_DDF 1.2.0                       p50       9  p99     852  p99.9    7716  max    7723 us  longer than 1 ms: 19 of 2000
+MB_DDF 1.2.2                       p50       9  p99    2539  p99.9    8950  max    9954 us  longer than 1 ms: 37 of 2000
+[exit 0, 40 s]

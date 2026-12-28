@@ -1,0 +1,244 @@
+# Windows 版的 cmake.exe、ninja.exe、mingw32-make.exe 和 Arm GNU Toolchain 11.3.rel1，在 Wine 中运行
+
+## 基础模板、内核头文件测试、sysroot 包的自检工程
+== Ninja Debug: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Project include directory: D:/work/base/libs/include
+-- Project library: D:/work/base/libs/lib/libtwice.so
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (8.7s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/work/base/build/aarch64/app/Debug
+   ok
+== Ninja Debug: build
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object CMakeFiles/rk1_app.dir/src/extra.cpp.o
+[2/4] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[3/4] Linking CXX executable rk1_app
+   ok
+== Ninja Release: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Project include directory: D:/work/base/libs/include
+-- Project library: D:/work/base/libs/lib/libtwice.so
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (7.9s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/work/base/build/aarch64/app/Release
+   ok
+== Ninja Release: build
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object CMakeFiles/rk1_app.dir/src/extra.cpp.o
+[2/4] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[3/4] Linking CXX executable rk1_app
+   ok
+== MinGW Makefiles Debug: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Project include directory: D:/work/base/libs/include
+-- Project library: D:/work/base/libs/lib/libtwice.so
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (6.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: D:/work/base/build/aarch64/app/mk-Debug
+   ok
+== MinGW Makefiles Debug: build
+[ 33%] Building CXX object CMakeFiles/rk1_app.dir/src/extra.cpp.o
+[ 66%] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[100%] Linking CXX executable rk1_app
+[100%] Built target rk1_app
+   ok
+== gcc.exe + rk1-c.rsp: kernel header (5.10) test
+   ok
+== sysroot selftest project (toolchain file, Ninja)
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (4.6s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/work/selftest
+[1/10] Building C object CMakeFiles/hello-c.dir/hello.c.o
+[2/10] Building C object CMakeFiles/kheaders.dir/kheaders.c.o
+[3/10] Linking C executable kheaders
+[4/10] Linking C executable hello-c
+[5/10] Building CXX object CMakeFiles/hello-cxx.dir/hello.cpp.o
+[6/10] Building CXX object CMakeFiles/cxx20.dir/cxx20.cpp.o
+[7/10] Linking CXX executable hello-cxx
+[8/10] Building CXX object CMakeFiles/mbddf-demo.dir/mbddf_demo.cpp.o
+[9/10] Linking CXX executable cxx20
+[10/10] Linking CXX executable mbddf-demo
+   ok
+
+## 综合模板
+== cmake.exe + ninja.exe, Debug: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Project library: D:/work/proj/libs/lib/libMB_DDF.so.1
+-- Configuring done (4.6s)
+-- Generating done (0.0s)
+-- Build files have been written to: D:/work/proj/build/aarch64/app/Debug
+   ok
+== cmake.exe + ninja.exe, Debug: build
+[0/2] Re-checking globbed directories...
+[1/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/hardware.cpp.o
+[2/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/commands.cpp.o
+[3/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/dds_thread.cpp.o
+[4/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/gateway.cpp.o
+[5/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/logging.cpp.o
+[6/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/recorder.cpp.o
+[7/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/motor_loop.cpp.o
+[8/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/report.cpp.o
+[9/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/startup.cpp.o
+[10/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/heap_count.cpp.o
+[11/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/watchdog.cpp.o
+[12/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/periodic_task.cpp.o
+[13/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/status.cpp.o
+[14/18] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[15/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/process.cpp.o
+[16/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/thread.cpp.o
+[17/18] Linking CXX executable rk1_app
+   ok
+== cmake.exe + ninja.exe, Release: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Project library: D:/work/proj/libs/lib/libMB_DDF.so.1
+-- Configuring done (4.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: D:/work/proj/build/aarch64/app/Release
+   ok
+== cmake.exe + ninja.exe, Release: build
+[0/2] Re-checking globbed directories...
+[1/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/hardware.cpp.o
+[2/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/commands.cpp.o
+[3/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/dds_thread.cpp.o
+[4/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/logging.cpp.o
+[5/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/gateway.cpp.o
+[6/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/recorder.cpp.o
+[7/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/motor_loop.cpp.o
+[8/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/startup.cpp.o
+[9/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/report.cpp.o
+[10/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/heap_count.cpp.o
+[11/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/watchdog.cpp.o
+[12/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/periodic_task.cpp.o
+[13/18] Building CXX object CMakeFiles/rk1_app.dir/src/app/status.cpp.o
+[14/18] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[15/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/process.cpp.o
+[16/18] Building CXX object CMakeFiles/rk1_app.dir/src/rt/thread.cpp.o
+[17/18] Linking CXX executable rk1_app
+   ok
+== MinGW Makefiles, Debug: configure
+-- The C compiler identification is GNU 11.3.1
+-- The CXX compiler identification is GNU 11.3.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: D:/Program Files (x86)/Arm GNU Toolchain aarch64-none-linux-gnu/11.3 rel1/bin/aarch64-none-linux-gnu-g++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Project library: D:/work/proj/libs/lib/libMB_DDF.so.1
+-- Configuring done (4.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: D:/work/proj/build/mk
+   ok
+== MinGW Makefiles, Debug: build
+[  5%] Building CXX object CMakeFiles/rk1_app.dir/src/app/commands.cpp.o
+[ 11%] Building CXX object CMakeFiles/rk1_app.dir/src/app/dds_thread.cpp.o
+[ 17%] Building CXX object CMakeFiles/rk1_app.dir/src/app/gateway.cpp.o
+[ 23%] Building CXX object CMakeFiles/rk1_app.dir/src/app/hardware.cpp.o
+[ 29%] Building CXX object CMakeFiles/rk1_app.dir/src/app/logging.cpp.o
+[ 35%] Building CXX object CMakeFiles/rk1_app.dir/src/app/motor_loop.cpp.o
+[ 41%] Building CXX object CMakeFiles/rk1_app.dir/src/app/recorder.cpp.o
+[ 47%] Building CXX object CMakeFiles/rk1_app.dir/src/app/report.cpp.o
+[ 52%] Building CXX object CMakeFiles/rk1_app.dir/src/app/startup.cpp.o
+[ 58%] Building CXX object CMakeFiles/rk1_app.dir/src/app/status.cpp.o
+[ 64%] Building CXX object CMakeFiles/rk1_app.dir/src/app/watchdog.cpp.o
+[ 70%] Building CXX object CMakeFiles/rk1_app.dir/src/main.cpp.o
+[ 76%] Building CXX object CMakeFiles/rk1_app.dir/src/rt/heap_count.cpp.o
+[ 82%] Building CXX object CMakeFiles/rk1_app.dir/src/rt/periodic_task.cpp.o
+[ 88%] Building CXX object CMakeFiles/rk1_app.dir/src/rt/process.cpp.o
+[ 94%] Building CXX object CMakeFiles/rk1_app.dir/src/rt/thread.cpp.o
+[100%] Linking CXX executable rk1_app
+[100%] Built target rk1_app
+   ok

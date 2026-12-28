@@ -1,0 +1,13 @@
+# 每行一次编译（build.ps1，Arm GNU Toolchain 11.3.rel1 的 Linux 版）：工程、CMake 版本与配置、结果
+# base：rk1-app-template.zip；full：rk1-app-template-full.zip；published-*：20261222 发布的 v2、fulltpl2 模板建立的工程，换用本包的 sysroot
+
+base-debug                   warnings 0, checked 2, 0 errors
+base-release                 warnings 0, checked 2, 0 errors
+base-cmake-3.13.5-debug      warnings 0, checked 2, 0 errors
+base-cmake-3.13.5-release    warnings 0, checked 2, 0 errors
+full-debug                   warnings 0, checked 2, 0 errors
+full-release                 warnings 0, checked 2, 0 errors
+full-cmake-3.13.5-debug      warnings 0, checked 2, 0 errors
+full-cmake-3.13.5-release    warnings 0, checked 2, 0 errors
+published-base-release       warnings 0, checked 2, 0 errors
+published-full-release       warnings 0, checked 2, 0 errors

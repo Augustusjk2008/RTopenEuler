@@ -1,0 +1,16 @@
+board.sh in QEMU with the image 20261228-2214 (8 CPUs, cortex-a76, 3 GiB), as root, in several VMs; the files NN-*.txt are its steps.
+
+1. all steps: steps 00-07 and 09, and 08-publish-time-first-run.txt. Step 10 did not end: board.sh started the programs that it then kills
+   through its shell function new() in the background, so $! was a subshell. kill ended the subshell, the programs went on waiting and kept
+   the output pipe of the step open. board.sh now starts them directly.
+2. steps 00 10-16: steps 11-14 and 16. Step 10 ended after less than a second with "STUCK killed 1 waiters and 0 publishers": stress.cpp
+   compared the time of the survivors' last message with the clock, and that time started at 0. A survivor that had not yet sent or read
+   its first message at the first check therefore counted as stuck for more than 2 s. stress.cpp now starts with the current time.
+   stress-test-check.txt: the old and the corrected test program, started many times with the libraries 1.2.0 and 1.2.2.
+3. steps 00 10 15 with the corrected test program: step 10 and the kernel log. mbddf-10.txt: exit 0, 41 s; kernel faults: none
+4. steps 00 08, twice: 08-publish-time-repeated.txt. pub.txt: exit 0, 82 s; kernel faults: none
+   Another application kept most of the PC busy in the runs 1 and 4, and the virtual CPUs stood still for up to about 10 ms at a time.
+   The waits that this step provokes are 5 ms long, so it cannot tell the two versions apart here.
+5. the same with a competing task that keeps the core busy for 100 ms at a time: 08-publish-time-100ms.txt. pub-check.txt: exit 0, 39 s; kernel faults: none
+
+Kernel log of the runs 2 to 5 (BUG, WARNING, Oops, hung task, RCU stall): 0 lines; serial console of run 1: 0

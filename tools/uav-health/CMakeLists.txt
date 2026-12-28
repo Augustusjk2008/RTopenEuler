@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.13)
-project(RK1_UAV_Health VERSION 0.2.1 LANGUAGES CXX)
+project(RK1_UAV_Health VERSION 0.2.2 LANGUAGES CXX)
 
 option(RK1_UAV_HEALTH_BUILD_TESTS "Build the tests of tests/run_tests.sh" OFF)
 

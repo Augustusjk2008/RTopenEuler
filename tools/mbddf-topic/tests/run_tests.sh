@@ -11,7 +11,7 @@
 # --asan builds with the address and undefined-behaviour sanitizers. Needs cmake (3.16 or newer), g++ and python3.
 #
 # The MB_DDF source tree is ../mb_ddf (the repository); elsewhere give it in MB_DDF_SOURCE, for example the unpacked
-# MB_DDF-1.2.0-src.tar.gz. The document is docs/mbddf-topic-framework.md of this folder (the released package) or
+# MB_DDF-1.2.2-src.tar.gz. The document is docs/mbddf-topic-framework.md of this folder (the released package) or
 # of the repository.
 #
 # Limits, so that a mistake cannot take the machine down:

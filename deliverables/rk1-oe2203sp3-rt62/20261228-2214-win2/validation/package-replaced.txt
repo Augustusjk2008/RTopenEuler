@@ -1,0 +1,17 @@
+# 用 20261222 发布的 v2 模板建立的工程：先用带 MB_DDF 1.2.0 的 sysroot 包编译，再换用本包。每行是一次编译和它重新编译的文件数
+
+CMake 4.5.1
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0
+
+CMake 3.13.5
+previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+built again: exit 0, objects built: 0, linked: 0, warnings: 0
+makefiles, previous package: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, package replaced: exit 0, objects built: 2, linked: 1, warnings: 0
+makefiles, built again: exit 0, objects built: 0, linked: 0, warnings: 0

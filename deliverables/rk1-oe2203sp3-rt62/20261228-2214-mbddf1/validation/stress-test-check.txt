@@ -1,0 +1,11 @@
+  STUCK killed 1 waiters and 0 publishers; survivor read 1009 messages (worst delay 14.79 ms), survivor wrote 179 (worst publish 2.73 ms); notify word: generation 1011, flags 0 (0 s)
+  STUCK killed 1 waiters and 0 publishers; survivor read 1576 messages (worst delay 3.19 ms), survivor wrote 169 (worst publish 1.39 ms); notify word: generation 1579, flags 0 (0 s)
+stress-old, library 1.2.0: 25 runs, 7 STUCK
+  STUCK killed 1 waiters and 0 publishers; survivor read 1312 messages (worst delay 5.05 ms), survivor wrote 168 (worst publish 3.33 ms); notify word: generation 1315, flags 0 (1 s)
+  STUCK killed 1 waiters and 0 publishers; survivor read 1967 messages (worst delay 10.52 ms), survivor wrote 168 (worst publish 1.53 ms); notify word: generation 1970, flags 0 (1 s)
+stress-old, library 1.2.2: 25 runs, 8 STUCK
+stress-new, library 1.2.0: 25 runs, 0 STUCK
+stress-new, library 1.2.2: 50 runs, 0 STUCK
+OK    killed 2419 waiters and 521 publishers; survivor read 254911 messages (worst delay 7.46 ms), survivor wrote 10841 (worst publish 3.42 ms); notify word: generation 254914, flags 0
+OK    killed 2231 waiters and 494 publishers; survivor read 232947 messages (worst delay 12.43 ms), survivor wrote 10303 (worst publish 8.32 ms); notify word: generation 232949, flags 0
+OK    killed 2041 waiters and 446 publishers; survivor read 213473 messages (worst delay 9.21 ms), survivor wrote 9606 (worst publish 4.81 ms); notify word: generation 213475, flags 0

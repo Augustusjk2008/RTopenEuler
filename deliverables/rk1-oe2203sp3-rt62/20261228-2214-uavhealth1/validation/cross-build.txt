@@ -1,0 +1,9 @@
+# tools/uav-health/build-rk1.sh SDK OUT（SDK：20261128-0245-sdk2）
+
+libRK1_UAV_Health.so.0.2.2: GLIBC_2.34 GLIBCXX_none, needs libc.so.6
+rk1-uav-healthd: GLIBC_2.34 GLIBCXX_3.4.21, needs libstdc++.so.6 libgcc_s.so.1 libc.so.6
+rk1-healthctl: GLIBC_2.34 GLIBCXX_3.4.21, needs libRK1_UAV_Health.so.0.2 libstdc++.so.6 libgcc_s.so.1 libc.so.6
+health_client_test: GLIBC_2.34 GLIBCXX_3.4.22, needs libRK1_UAV_Health.so.0.2 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6
+health_logic_test: GLIBC_2.34 GLIBCXX_3.4.21, needs libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6
+library: ok (9 functions, needs only the C library, real-time calls without calls)
+3ba99ff785806bd1340635fdaaf7e14d0349913ecf6ccec9f0b567b93e6ae147  rk1-uav-health-0.2.2-rk1-aarch64.tar.gz

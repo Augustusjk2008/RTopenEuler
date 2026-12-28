@@ -1,0 +1,7 @@
+# publish() of a SCHED_FIFO 80 thread on CPU 0 while an ordinary process on CPU 1 publishes 4 KiB messages to the same topic without pause and a SCHED_FIFO 50 task keeps CPU 1 busy for 100 ms of every 300 ms
+MB_DDF 1.2.0                       p50      55  p99     722  p99.9  100382  max  100481 us  longer than 1 ms: 12 of 2000
+MB_DDF 1.2.2                       p50     105  p99     186  p99.9     638  max    2288 us  longer than 1 ms: 1 of 2000
+MB_DDF 1.2.0                       p50      67  p99     767  p99.9  100182  max  100337 us  longer than 1 ms: 14 of 2000
+MB_DDF 1.2.2                       p50     105  p99     169  p99.9     382  max     959 us  longer than 1 ms: 0 of 2000
+MB_DDF 1.2.0                       p50      63  p99     756  p99.9  100055  max  101160 us  longer than 1 ms: 12 of 2000
+MB_DDF 1.2.2                       p50     108  p99     188  p99.9     616  max    1678 us  longer than 1 ms: 1 of 2000

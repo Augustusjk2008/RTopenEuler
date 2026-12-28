@@ -1,0 +1,6 @@
+OK    queued 1425314 + direct 121997 lines; came out 226702, reported dropped 1320609, damaged 0, lines of the library 6 of 6; 0 forks, 0 children failed
+OK    queued 1889542 + direct 0 lines; came out 322807, reported dropped 1566735, damaged 0, lines of the library 6 of 6; 13 forks, 0 children failed
+exit plain: 12 runs, 0 with an error, 0 with lines missing
+exit nodds: 12 runs, 0 with an error, 0 with lines missing
+exit rtbusy: 12 runs, 0 with an error, 0 with lines missing
+[exit 0, 36 s]

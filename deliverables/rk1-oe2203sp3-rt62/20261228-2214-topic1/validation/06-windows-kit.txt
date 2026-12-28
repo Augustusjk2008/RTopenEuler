@@ -1,0 +1,4 @@
+== sysroot package of 20261228-2214-win2 (MB_DDF 1.2.2), Debug: -g -O0 -Wall -Wextra -pedantic -Werror
+exit 0; warnings: 0; built: event_reader event_writer state_reader state_standby_reader state_writer topic_selftest 
+== sysroot package of 20261228-2214-win2 (MB_DDF 1.2.2), Release: -O3 -DNDEBUG -Werror
+exit 0; warnings: 0; built: event_reader event_writer state_reader state_standby_reader state_writer topic_selftest 

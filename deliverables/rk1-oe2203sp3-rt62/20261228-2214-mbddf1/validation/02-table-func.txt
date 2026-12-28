@@ -1,0 +1,48 @@
+MB_DDF test suite, 1970-01-01 00:01:37
+  board    linux,dummy-virt
+  kernel   5.10.0-rk1-rt62 #1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC
+  CPUs     8, user root
+  /dev/shm 1489 MiB free (the tests need at least 140 MiB)
+
+MB_DDF functional test
+  library  /data/mb_ddf-1.2.2-rk1-aarch64/lib/libMB_DDF.so.1.2.2
+  version  1.2.2
+  checksum CRC-32 with the lookup table
+[01] PASS  configuration file parsing                    4.7 ms
+[02] PASS  initialize and version                      447.7 ms
+[03] PASS  in-order delivery, content check             11.2 ms
+[04] PASS  read latest message                           0.9 ms
+[05] PASS  short read buffer truncates                   0.6 ms
+[06] PASS  checksum on/off and mixed                     1.1 ms
+[07] PASS  blocking read: timeout and wake-up          123.1 ms
+[08] PASS  zero-copy publish (begin/commit/fill)         1.7 ms
+[09] PASS  callback subscriber                         105.9 ms
+[10] PASS  observer and sequence numbers               106.9 ms
+[11] PASS  slow reader overtaken by writer              15.3 ms
+[12] PASS  size and name rules, topic list               6.3 ms
+[13] PASS  publisher in another process                156.6 ms
+[14] PASS  fan-out to 3 subscriber processes           209.1 ms
+[15] PASS  recovery: lock holder dies                  155.1 ms
+1970-01-01 00:01:39.530 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:01:39.663 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+[16] PASS  recovery: publisher killed                  460.7 ms
+[17] PASS  shutdown and re-initialize                   67.5 ms
+[18] PASS  SystemTimer 10 ms period                    505.0 ms
+[19] PASS  CRC32 instructions match the table           62.3 ms
+[20] PASS  CRC32 implementations interoperate          143.0 ms
+[21] PASS  logging while the console is stalled        676.8 ms
+[22] PASS  log queue: order, overflow, long lines       54.3 ms
+[23] PASS  log callback that publishes messages        255.1 ms
+1970-01-01 00:01:41.955 [WARN] [register_subscriber_after_sequence:769] register_subscriber reclaiming exited owner pid=624 subscriber_id=16711134668904334036
+[24] PASS  recovery: waiting subscriber killed         770.5 ms
+1970-01-01 00:01:42.384 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:01:42.547 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:01:42.894 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:01:43.277 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+1970-01-01 00:01:43.425 [WARN] [lock_mutex:74] recovering robust mutex after owner death
+[25] PASS  write lock: takeover, priority inheritance   2001.4 ms
+[26] PASS  poll() returns 0 only when nothing is left   5583.1 ms
+RESULT functional: 26 passed, 0 failed
+
+SUMMARY functional: PASS, performance: skipped   (log: /data/mb_ddf-1.2.2-rk1-aarch64/mbddf-test-19700101-000137.log)
+[exit 0, 13 s]
