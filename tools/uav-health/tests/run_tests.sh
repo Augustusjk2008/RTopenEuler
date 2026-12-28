@@ -33,6 +33,7 @@ export LD_LIBRARY_PATH=$OUT/build
 
 [[ -z $sanitizer ]] || export RK1_HEALTH_SANITIZER=1
 if [[ -z $sanitizer ]]; then
+    python3 -I "$HERE/tests/test_workflows.py"
     bash "$HERE/tests/check_library.sh" libRK1_UAV_Health.so
     # The example of the README, with something for the functions that belong to the application
     { echo '#include <errno.h>'

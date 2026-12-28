@@ -18,15 +18,14 @@ service running. Applications that are registered are not touched. The results a
 Exit status: 0 everything as expected, 1 something is not, 2 the test could not run.
 """
 import argparse
+import contextlib
 import json
 import math
 import os
-import re
 import signal
 import statistics
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -64,18 +63,53 @@ def app(name):
 
 def active(source):
     """Names of the faults of this source that have not ended"""
-    return {f["fault"] for f in (report() or {"faults": []})["faults"] if f["source"] == source and f["active"]}
+    current = report()
+    if current is None:
+        raise CannotRun("no health report to check for faults")
+    return {f["fault"] for f in current["faults"] if f["source"] == source and f["active"]}
+
+
+def systemctl(*args):
+    done = run("systemctl", *args)
+    if done.returncode != 0:
+        raise CannotRun(f"systemctl {' '.join(args)} failed: {done.stdout.strip()}")
+    return done.stdout.strip()
 
 
 def show(unit, name):
-    return run("systemctl", "show", "-p", name, "--value", unit).stdout.strip()
+    return systemctl("show", "-p", name, "--value", unit)
+
+
+def main_pid():
+    pid = show(SERVICE, "MainPID")
+    if not pid.isdecimal() or int(pid) <= 1:
+        raise CannotRun(f"{SERVICE} has no running main process (MainPID={pid})")
+    return int(pid)
+
+
+def restart():
+    systemctl("restart", SERVICE)
+    if not wait_for(report, 10):
+        raise CannotRun("no health report after restart")
+    return main_pid()
 
 
 def service(on):
     """Both units: with the socket alone the next connection would start the service again"""
-    done = run("systemctl", "start" if on else "stop", SOCKET, SERVICE)
-    if done.returncode != 0 or (on and not wait_for(report, 10)):
-        raise CannotRun(f"systemctl {'start' if on else 'stop'}: {done.stdout.strip() or 'the service does not answer'}")
+    systemctl("start" if on else "stop", SOCKET, SERVICE)
+    expected = "active" if on else "inactive"
+    if any(show(unit, "ActiveState") != expected for unit in (SOCKET, SERVICE)) or (on and not wait_for(report, 10)):
+        raise CannotRun(f"could not verify that both health units are {expected}")
+
+
+@contextlib.contextmanager
+def restoring():
+    """Defer further interrupts while putting settings and units back."""
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM, signal.SIGHUP})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
 
 def cpu_seconds(pid):
@@ -98,24 +132,23 @@ class Simulated:
         self.process.wait(10)
 
 
-class Settings:
+@contextlib.contextmanager
+def settings(**values):
     """Other settings for the length of the block"""
-    def __init__(self, **values):
-        self.values = values
-
-    def __enter__(self):
-        self.before = CONFIG.read_text()
-        text = self.before
-        for key, value in self.values.items():
-            text, found = re.subn(rf"(?m)^{key}=.*$", f"{key}={value}", text)
-            text += "" if found else f"\n{key}={value}\n"
+    before = CONFIG.read_bytes()
+    text = before.decode()
+    for key, value in values.items():
+        text += f"\n{key}={value}\n"   # last setting wins, including with whitespace in the original
+    try:
         CONFIG.write_text(text)
-        run("systemctl", "restart", SERVICE)
-
-    def __exit__(self, *_):
-        CONFIG.write_text(self.before)
-        run("systemctl", "restart", SERVICE)
-        wait_for(report, 10)
+        restart()
+        yield
+    finally:
+        with restoring():
+            CONFIG.write_bytes(before)
+            if CONFIG.read_bytes() != before:
+                raise CannotRun(f"could not restore {CONFIG}")
+            restart()
 
 
 # ---- check ----------------------------------------------------------------------------------------------------------
@@ -130,7 +163,7 @@ def check(name, good, detail=""):
 
 def check_service():
     check("both units are enabled and run", all(show(u, "UnitFileState") == "enabled" and show(u, "ActiveState") == "active" for u in (SERVICE, SOCKET)))
-    pid = int(show(SERVICE, "MainPID"))
+    pid = main_pid()
     status = dict(line.split(":\t", 1) for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ":\t" in line)
     check("runs on CPUs 1 to 3 only, never on a Cortex-A76", status["Cpus_allowed_list"].strip() == "1-3", status["Cpus_allowed_list"].strip())
     check("ordinary priority, nice 10", os.sched_getscheduler(pid) == os.SCHED_OTHER and os.getpriority(os.PRIO_PROCESS, pid) == 10)
@@ -168,9 +201,9 @@ def check_readings():
     check("memory in use", abs(system["memory_used_permille"] - used) < 50, f"{system['memory_used_permille'] / 10} %")
     # The same way with a limit that is certainly passed: from the sensor and the partition to a fault, and back.
     if shown is not None:
-        with Settings(temperature_limit_c=max(1, int(shown / 1000) - 10)):
+        with settings(temperature_limit_c=max(1, int(shown / 1000) - 10)):
             check("a lower limit gives temperature-high", wait_for(lambda: "temperature-high" in active("temperature"), 8))
-    with Settings(data_min_free_mib=(system["data_free_bytes"] >> 20) + 1000):
+    with settings(data_min_free_mib=(system["data_free_bytes"] >> 20) + 1000):
         check("a higher limit gives data-low-space", wait_for(lambda: "data-low-space" in active("/data"), 8))
     time.sleep(4)                  # long enough for a fault to be reported
     check("no fault with the normal limits", not active("temperature") and not active("/data"), " ".join(sorted(active("temperature") | active("/data"))))
@@ -199,17 +232,26 @@ def check_restarts():
     name = "board-test-runner"
     with Simulated(name, "run:100000,close") as runner:
         registered = wait_for(lambda: app(name), 8)
-        first, start = (registered or {"heartbeats": 0})["heartbeats"], time.monotonic()
-        run("systemctl", "restart", SERVICE)
-        check("an application registers again after a restart", wait_for(lambda: app(name), 5) and not active(name))
-        old = show(SERVICE, "MainPID")
-        os.kill(int(old), signal.SIGKILL)
-        check("a killed service comes back", wait_for(lambda: show(SERVICE, "MainPID") not in ("0", old) and app(name), 10) and not active(name))
-        service(False)
-        time.sleep(7)              # longer than the longest pause between two attempts of the library
-        off = show(SERVICE, "ActiveState"), show(SOCKET, "ActiveState")
-        check("switched off it stays off, the application runs on", off == ("inactive", "inactive") and runner.process.poll() is None)
-        service(True)
+        if not registered:
+            raise CannotRun("runner did not register")
+        first, start = registered["heartbeats"], time.monotonic()
+        try:
+            original = main_pid()
+            old = restart()
+            if old == original or not wait_for(lambda: app(name), 5):
+                raise CannotRun("restart did not replace the daemon and restore the runner")
+            check("an application registers again after a restart", not active(name))
+            # Target the unit even if the process exits between inspection and delivery.
+            systemctl("kill", "--kill-who=main", "--signal=SIGKILL", SERVICE)
+            recovered = wait_for(lambda: app(name) and main_pid() != old, 10)
+            check("a killed service comes back", recovered and not active(name))
+            service(False)
+            time.sleep(7)              # longer than the longest pause between two attempts of the library
+            off = show(SERVICE, "ActiveState"), show(SOCKET, "ActiveState")
+            check("switched off it stays off, the application runs on", off == ("inactive", "inactive") and runner.process.poll() is None)
+        finally:
+            with restoring():
+                service(True)
         there = wait_for(lambda: app(name), 10)
         beats, expected = (there or {"heartbeats": 0})["heartbeats"] - first, (time.monotonic() - start) * 10
         check("not one heartbeat was held up meanwhile", there and not active(name) and abs(beats - expected) < 10, f"{beats} heartbeats, {expected:.0f} expected")
@@ -240,7 +282,7 @@ def check_link(interface):
     if here and here[0] in run("ip", "-o", "addr", "show", "dev", interface).stdout:
         check(f"{interface} can be pulled", False, "you are connected through this port; use another one, or the serial console")
         return
-    with Settings(links=interface):
+    with settings(links=interface):
         check(f"{interface} is watched", wait_for(lambda: (report() or {"system": {"links_watched": 0}})["system"]["links_watched"] == 1 and not active(interface), 10))
         print(f"\n>>> Pull the cable of {interface} now, within 60 s. The console and the other ports are not affected.\n", flush=True)
         check("the lost connection is reported", wait_for(lambda: active(interface) == {"link-down"}, 60))
@@ -282,6 +324,8 @@ PAIRS = (("off", "on", "no application"),
          ("off+8", "on+8", "8 applications"),
          ("off+8", "on+8+restarts", "8 applications, service restarted during the measurements"))
 SCENARIOS = ("idle", "memory", "udp", "mixed")
+LOADS = {"idle": set(), "memory": {"memory"}, "udp": {"udp"},
+         "mixed": {"cpu", "memory", "sched", "udp", "disk"}}
 
 
 def find_rtbench(given):
@@ -302,7 +346,7 @@ def quantile(histogram, share):
     return None
 
 
-def read_cases(folder):
+def read_cases(folder, restarts=None, checkpoints=None):
     """{(scenario, CPU group): (P99.9 in us, highest in us, missed periods)}"""
     groups = {cpu["cpu"]: cpu["group"] for cpu in json.loads((folder / "env.json").read_text())["cpus"]}
     values = {}
@@ -310,6 +354,19 @@ def read_cases(folder):
         case = json.loads(file.read_text())
         if case["status"] != "complete":
             raise CannotRun(f"RTBench: {case['scenario']}: {case['status']} {case['error']}")
+        loads = case.get("loads", {})
+        if (case.get("load_failures") or set(loads) != LOADS.get(case["scenario"]) or
+                any(load["workers"] <= 0 or load["per_s"] <= 0 for load in loads.values())):
+            raise CannotRun(f"RTBench load missing or failed in {file}")
+        if restarts is not None and not any(case["measure_start_ns"] <= at < case["measure_end_ns"] for at in restarts):
+            raise CannotRun(f"no verified service restart during {case['scenario']} in {folder}")
+        if checkpoints is not None:
+            # Each successful checkpoint has strictly newer counters for every simulator.
+            # Require both observations completely inside the case, excluding warmup and teardown.
+            inside = sum(case["measure_start_ns"] <= c["before_ns"] <= c["after_ns"] < case["measure_end_ns"]
+                         for c in checkpoints)
+            if inside < 2:
+                raise CannotRun(f"client progress not verified during {case['scenario']} in {folder}")
         for group in sorted(set(groups.values())):
             cpus = [data for cpu, data in case["per_cpu"].items() if groups[int(cpu)] == group]
             histogram = {}
@@ -321,45 +378,88 @@ def read_cases(folder):
     return values
 
 
+def registered_clients(clients, previous, checkpoints=None):
+    """A successful checkpoint requires every simulator to have made progress since the last."""
+    before = time.monotonic_ns()
+    current = report()
+    if not current:
+        return False
+    seen = {(a["name"], a["pid"]): a["heartbeats"] for a in current["apps"] if a["condition"] == "ok"}
+    for client in clients:
+        key = client.name, client.process.pid
+        if client.process.poll() is not None or seen.get(key, 0) <= previous.get(key, 0):
+            return False
+    previous.update(seen)
+    if checkpoints is not None:
+        checkpoints.append({"before_ns": before, "after_ns": time.monotonic_ns(),
+                            "heartbeats": {c.name: seen[c.name, c.process.pid] for c in clients}})
+    return True
+
+
+def run_benchmark(runner, seconds, clients, restarts, pid, previous):
+    """Keep the checks in the calling thread so a failed restart invalidates this measurement."""
+    end = time.monotonic() + len(SCENARIOS) * (seconds + 60)
+    activations, checkpoints = [], []
+    watch = bool(pid and clients) or restarts
+    while runner.poll() is None:
+        left = end - time.monotonic()
+        if left <= 0:
+            raise CannotRun("RTBench timed out")
+        try:
+            runner.wait(min(seconds / 4, left) if watch else left)
+        except subprocess.TimeoutExpired:
+            if not watch or time.monotonic() >= end:
+                raise CannotRun("RTBench timed out")
+            replacing = restarts and len(checkpoints) % 2 == 0
+            if replacing:
+                new = restart()
+                if new == pid:
+                    raise CannotRun("restart did not replace the daemon")
+                pid = new
+            if not wait_for(lambda: registered_clients(clients, previous, checkpoints), 10) or main_pid() != pid:
+                raise CannotRun("the daemon or simulator progress could not be verified")
+            if replacing:
+                # Both RTBench and systemd use CLOCK_MONOTONIC.
+                at = int(show(SERVICE, "ActiveEnterTimestampMonotonic")) * 1000
+                if at <= 0 or main_pid() != pid:
+                    raise CannotRun("could not verify the new service instance")
+                activations.append(at)
+    if runner.returncode != 0:
+        raise CannotRun("RTBench has failed, see stdout.txt")
+    if any(c.process.poll() is not None for c in clients):
+        raise CannotRun("one of the simulated applications exited early")
+    if pid and (main_pid() != pid or not wait_for(lambda: registered_clients(clients, previous), 2)):
+        raise CannotRun("the daemon or a registration was lost during the measurement")
+    if not pid and any(show(unit, "ActiveState") != "inactive" for unit in (SOCKET, SERVICE)):
+        raise CannotRun("the service did not stay off")
+    return activations, checkpoints
+
+
 def measure(rtbench, setup, seconds, folder):
     on, apps, restarts = SETUPS[setup]
     service(on)
-    clients = [Simulated(f"board-test-{i}", "run:1000000,close", 10) for i in range(apps)]
-    finished = threading.Event()
-    count = [0]
-
-    def restart_now_and_then():
-        while not finished.wait(max(1.0, seconds / 2)):   # about twice in every measurement
-            run("systemctl", "restart", SERVICE)
-            count[0] += 1
-
-    runner, helper = None, None
-    try:
-        if on and not wait_for(lambda: len([a for a in report()["apps"] if a["name"].startswith("board-test-")]) == apps, 10):
+    with contextlib.ExitStack() as stack:
+        clients = [stack.enter_context(Simulated(f"board-test-{i}", "run:1000000,close", 10)) for i in range(apps)]
+        previous = {}
+        if on and not wait_for(lambda: registered_clients(clients, previous), 10):
             raise CannotRun("the simulated applications have not registered")
-        pid = int(show(SERVICE, "MainPID")) if on else 0
+        pid = main_pid() if on else 0
         before, start = cpu_seconds(pid) if on else 0, time.monotonic()
         (folder / "io").mkdir(parents=True)
         with open(folder / "stdout.txt", "wb") as out:
             runner = subprocess.Popen([str(rtbench), "run", "--out", str(folder), "--label", f"health service {setup}", "--scenarios", ",".join(SCENARIOS),
                                        "--backends", "rt", "--periods-us", "1000", "--seconds", str(seconds), "--io-dir", str(folder / "io")],
                                       stdout=out, stderr=subprocess.STDOUT)
-        if restarts:
-            helper = threading.Thread(target=restart_now_and_then)
-            helper.start()
-        if runner.wait(len(SCENARIOS) * (seconds + 60)) != 0:
-            raise CannotRun(f"RTBench has failed, see {folder / 'stdout.txt'}")
+        try:
+            activations, checkpoints = run_benchmark(runner, seconds, clients, restarts, pid, previous)
+        finally:
+            if runner.poll() is None:
+                runner.terminate()
+                runner.wait(30)
         load = None if not on or restarts else (cpu_seconds(pid) - before) / (time.monotonic() - start) * 100
-    finally:
-        finished.set()
-        if helper:
-            helper.join()
-        if runner and runner.poll() is None:
-            runner.terminate()
-            runner.wait(30)
-        for client in clients:
-            client.__exit__()
-    return read_cases(folder), load, count[0]
+    if on and apps:
+        (folder / "health.json").write_text(json.dumps({"active_mono_ns": activations, "checkpoints": checkpoints}) + "\n")
+    return read_cases(folder, activations if restarts else None, checkpoints if on and apps else None), load, len(activations)
 
 
 def worse(before, after):
@@ -418,7 +518,8 @@ def command_latency(options):
                 print(f"{time.strftime('%H:%M:%S')}  round {number + 1}  {setup:<14} highest {worst:.0f} us{f', {restarts} restarts' if restarts else ''}", flush=True)
             rounds.append(values)
     finally:
-        service(True)
+        with restoring():
+            service(True)
     lines, good = compare(rounds)
     lines += ["", "CPU time of the service, of one CPU: " + ", ".join(f"{setup} {statistics.mean(v):.2f} %" for setup, v in loads.items()),
               "", "good: no line is marked, the service makes no difference that repeats" if good else
@@ -450,7 +551,7 @@ def main():
         if options.command == "latency" and (options.rounds < 1 or options.seconds < 1):
             raise CannotRun("--rounds and --seconds must be at least 1")
         data, good = (command_check if options.command == "check" else command_latency)(options)
-    except CannotRun as reason:
+    except (CannotRun, OSError, ValueError, subprocess.TimeoutExpired) as reason:
         print(f"board_test.py: {reason}", file=sys.stderr)
         return 2
     data["uname"] = " ".join(os.uname())

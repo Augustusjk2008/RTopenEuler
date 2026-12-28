@@ -83,6 +83,7 @@ private:
         bool started = false;           // there has been a heartbeat
         uint64_t beats = 0;
         uint64_t beat_ns = 0;           // when the counter was last seen to change
+        uint64_t latest_ns = 0;         // latest possible beat if no deadline was missed
         uint64_t progress = 0;
         uint64_t progress_ns = 0;
         uint32_t state = 0;
@@ -117,12 +118,14 @@ private:
     Logger logger_;
     uint64_t started_ns_;
     std::array<App, RK1_HEALTH_MAX_APPS> apps_;
-    std::vector<rk1_health_fault> faults_;   // at most RK1_HEALTH_MAX_FAULTS
+    std::vector<rk1_health_fault> faults_;   // history plus all currently monitored conditions
+    rk1_health_fault extra_exits_ {};        // latched if more distinct crashes than we can track
     uint64_t missed_by_gone_apps_ = 0;
     uint32_t apps_closed_ = 0;
     uint32_t apps_exited_ = 0;
     SystemState system_;
     Condition hot_;
+    bool data_seen_ = false;
     Condition data_lost_;
     Condition data_low_;
     std::vector<Link> links_;                // one for each of config_.links

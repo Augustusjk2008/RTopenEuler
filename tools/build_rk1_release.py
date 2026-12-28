@@ -76,20 +76,20 @@ RELEASES = {
     # A pre-release: the system of irtos-1.2.1-beta with the health service. To be assembled after the board tests of
     # section 3 of the batch README.
     "irtos-1.2.2-beta": {
-        "kernel_source": "20261227-0355",
+        "kernel_source": "20261228-1644",
         "files": [
-            ("rk1-oe2203sp3-rt62/20261227-0355", "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-win1", "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-win2", "rk1-sysroot-oe2203sp3-k5.10.zip"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-win2", "rk1-app-template.zip"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-win2", "rk1-app-template-full.zip"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-sdk1", "rk1-sdk-20261227-0355-linux-x86_64.tar.xz"),
+            ("rk1-oe2203sp3-rt62/20261228-1644", "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-win1", "RK1-openEuler-22.03-LTS-SP3-rt62-RKDevTool-Windows.zip"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-win2", "rk1-sysroot-oe2203sp3-k5.10.zip"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-win2", "rk1-app-template.zip"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-win2", "rk1-app-template-full.zip"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-sdk1", "rk1-sdk-20261228-1644-linux-x86_64.tar.xz"),
             ("rk1-oe2203sp3-rt62/20261225-2000-modkit1", "rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label.tar.xz"),
             ("rk1-oe2203sp3-rt62/20261222-0355-mbddf1", "mb_ddf-1.2.0-rk1-aarch64.tar.gz"),
             ("rk1-oe2203sp3-rt62/20261222-0355-mbddf1", "MB_DDF-1.2.0-UserGuide.docx"),
             ("rk1-oe2203sp3-rt62/20261222-0355-topic2", "mbddf-topic-1.0.1.zip"),
             ("rk1-oe2203sp3-rt62/20261225-2000-rtbench1", "RK1-RTBench-1.5.1.zip"),
-            ("rk1-oe2203sp3-rt62/20261227-0355-uavhealth1", "rk1-uav-health-0.2.0-rk1-aarch64.tar.gz"),
+            ("rk1-oe2203sp3-rt62/20261228-1644-uavhealth1", "rk1-uav-health-0.2.1-rk1-aarch64.tar.gz"),
         ],
         "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
     },

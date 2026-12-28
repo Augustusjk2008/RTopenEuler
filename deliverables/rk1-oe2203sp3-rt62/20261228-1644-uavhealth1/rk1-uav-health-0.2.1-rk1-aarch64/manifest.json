@@ -1,0 +1,8 @@
+{
+ "name": "rk1-uav-health-0.2.1-rk1-aarch64",
+ "version": "0.2.1",
+ "protocol": 2,
+ "soname": "libRK1_UAV_Health.so.0.2",
+ "architecture": "aarch64",
+ "compiler": "GCC 12.3.1"
+}

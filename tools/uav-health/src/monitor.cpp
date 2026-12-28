@@ -62,7 +62,8 @@ Condition::Change Condition::update(bool wrong, uint64_t now, uint64_t raise_aft
 
 Monitor::Monitor(const Config &config, uint64_t now, Logger logger)
     : config_(config), logger_(logger), started_ns_(now), links_(config.links.size()) {
-    faults_.reserve(RK1_HEALTH_MAX_FAULTS);
+    // Only exits can outlive the source. Reserve room for those, every app watch and every board watch.
+    faults_.reserve(RK1_HEALTH_MAX_FAULTS + WATCHES * apps_.size() + 3 + links_.size());
 }
 
 // ---- faults ---------------------------------------------------------------------------------------------------------
@@ -77,7 +78,7 @@ rk1_health_fault *Monitor::find_fault(uint32_t code, const char *source) {
 }
 
 // A new entry. When the table is full, the one that ended first makes room: names that never repeat cannot make the
-// service grow. nullptr: every entry is an active fault.
+// service grow. Live conditions keep their own records even when the wire report cannot fit them all.
 rk1_health_fault *Monitor::make_fault(uint32_t code, const char *source) {
     rk1_health_fault *place = nullptr;
     if (faults_.size() < RK1_HEALTH_MAX_FAULTS) {
@@ -90,7 +91,8 @@ rk1_health_fault *Monitor::make_fault(uint32_t code, const char *source) {
             }
         }
         if (place == nullptr) {
-            return nullptr;
+            faults_.emplace_back();
+            place = &faults_.back();
         }
         *place = rk1_health_fault {};
     }
@@ -116,21 +118,32 @@ void Monitor::raise(uint32_t code, const char *source, int32_t pid, uint32_t det
     std::vsnprintf(why, sizeof(why), format, values);
     va_end(values);
     rk1_health_fault *fault = find_fault(code, source);
+    // A sequence of exits with unique names is unbounded. Keep a single latched error for the excess:
+    // we cannot prove recovery by name once we have stopped keeping names. Never lose a live watch.
+    if (code == RK1_HEALTH_FAULT_APP_EXITED && (fault == nullptr || !fault->active) &&
+        std::count_if(faults_.begin(), faults_.end(), [](const rk1_health_fault &f) {
+            return f.code == RK1_HEALTH_FAULT_APP_EXITED && f.active;
+        }) >= RK1_HEALTH_MAX_FAULTS) {
+        fault = &extra_exits_;
+        if (!fault->active) {
+            fault->code = code;
+            fault->severity = fault_severity(code);
+            std::strcpy(fault->source, "[additional exits]");
+            log(3, "too many distinct exits: further exits grouped until service restart");
+        }
+    }
     if (fault == nullptr) {
         fault = make_fault(code, source);
     }
-    uint32_t count = 0;
-    if (fault != nullptr) {
-        if (fault->occurrences == 0) {
-            fault->first_ns = now;
-        }
-        count = ++fault->occurrences;
-        ++fault->active;
-        fault->last_ns = now;
-        fault->ended_ns = 0;
-        fault->pid = pid;
-        fault->detail = detail;
+    if (fault->occurrences == 0) {
+        fault->first_ns = now;
     }
+    const uint32_t count = ++fault->occurrences;
+    ++fault->active;
+    fault->last_ns = now;
+    fault->ended_ns = 0;
+    fault->pid = pid;
+    fault->detail = detail;
     log(fault_severity(code) == RK1_HEALTH_SEVERITY_ERROR ? 3 : 4, "fault raised: %s source=%s pid=%d count=%u: %s",
         fault_name(code), source, pid, count, why);
 }
@@ -243,7 +256,20 @@ void Monitor::judge(App &app, uint64_t before, uint64_t after) {
     const uint64_t period = app.info.heartbeat_period_ms * MILLISECOND;
     const uint64_t limit = period * (app.info.allowed_missed_heartbeats + 1);
 
-    if (app.seen.beats != app.beats) {
+    // Each additional beat can advance the latest possible time of the last beat by at most one
+    // deadline. Carry that bound across observations: even a counter that changes at every look
+    // can prove a gap. Use before for proof and after for observations, including interrupted reads.
+    const uint64_t delta = app.seen.beats - app.beats;
+    const uint64_t span = elapsed(app.latest_ns, before);
+    const bool overdue = app.started && span > limit && (span - 1) / limit > delta;
+    if (delta != 0) {
+        const uint64_t window = elapsed(app.latest_ns, after);
+        if (overdue) {
+            const uint64_t due = elapsed(app.beat_ns, before) / period;
+            app.missing = std::max(app.missing, due > delta ? due - delta : 1);
+        }
+        // Compare before multiplying, since the counter is supplied by the application.
+        app.latest_ns = !app.started || overdue || delta > window / limit ? after : app.latest_ns + delta * limit;
         app.missed += app.missing;
         app.missing = 0;
         app.beats = app.seen.beats;
@@ -265,10 +291,18 @@ void Monitor::judge(App &app, uint64_t before, uint64_t after) {
         raise(WATCH_CODES[STARTUP], name, pid, milliseconds(silence), now,
               "no heartbeat within %.1f s after registering", seconds(startup));
     }
-    // It ends when heartbeats have kept coming for longer than the limit: one heartbeat now and then is not enough.
-    if (begins(app, HEARTBEAT, app.started && silence > limit, now, limit)) {
-        raise(WATCH_CODES[HEARTBEAT], name, pid, milliseconds(silence), now, "no heartbeat for %.2f s, limit %.2f s",
-              seconds(silence), seconds(limit));
+    // Only proven lateness resets recovery. A slow-looking interval can be offset by the next
+    // (e.g. alternating 4 and 5 beats per look). Defer the verdict until the bound catches up.
+    const bool recovering = app.watch[HEARTBEAT].active();
+    const bool caught_up = delta != 0 && app.latest_ns >= before;
+    if ((!recovering || overdue || caught_up) && begins(app, HEARTBEAT, overdue, now, limit)) {
+        if (silence > limit) {
+            raise(WATCH_CODES[HEARTBEAT], name, pid, milliseconds(silence), now, "no heartbeat for %.2f s, limit %.2f s",
+                  seconds(silence), seconds(limit));
+        } else {
+            raise(WATCH_CODES[HEARTBEAT], name, pid, milliseconds(limit), now,
+                  "too few heartbeats to meet the %.3f s limit", seconds(limit));
+        }
     }
 
     if (app.seen.progress != app.progress) {
@@ -331,7 +365,8 @@ void Monitor::system(const SystemState &state, uint64_t now) {
 
     if (state.data_state != RK1_HEALTH_DATA_NOT_WATCHED) {
         const char *path = config_.data_path.c_str();
-        const uint64_t wait = state.data_state == RK1_HEALTH_DATA_NOT_MOUNTED ? BOOT_GRACE : DATA_RAISE_AFTER;
+        data_seen_ = data_seen_ || state.data_state != RK1_HEALTH_DATA_NOT_MOUNTED;
+        const uint64_t wait = data_seen_ ? DATA_RAISE_AFTER : BOOT_GRACE;
         if (begins(data_lost_, RK1_HEALTH_FAULT_DATA_UNAVAILABLE, path, 0, state.data_state != RK1_HEALTH_DATA_OK, now,
                    wait, 0)) {
             raise(RK1_HEALTH_FAULT_DATA_UNAVAILABLE, path, 0, state.data_state, now, "%s", data_state_name(state.data_state));
@@ -419,8 +454,8 @@ size_t Monitor::report(uint64_t now, uint8_t *buffer) const {
 
     // Active faults first, the latest of each kind on top
     std::vector<const rk1_health_fault *> order;
-    order.reserve(faults_.size());
-    for (const rk1_health_fault &fault : faults_) {
+    order.reserve(faults_.size() + 1);
+    const auto include = [&](const rk1_health_fault &fault) {
         order.push_back(&fault);
         if (fault.active != 0) {
             ++report.active_faults;
@@ -428,10 +463,23 @@ size_t Monitor::report(uint64_t now, uint8_t *buffer) const {
                                                           ? static_cast<uint32_t>(RK1_HEALTH_OVERALL_FAULT)
                                                           : static_cast<uint32_t>(RK1_HEALTH_OVERALL_DEGRADED));
         }
+    };
+    for (const rk1_health_fault &fault : faults_) {
+        include(fault);
+    }
+    if (extra_exits_.active) {
+        include(extra_exits_);
     }
     std::sort(order.begin(), order.end(), [](const rk1_health_fault *a, const rk1_health_fault *b) {
+        // Show active board and application watches before old crashes if space is tight.
+        if (a->active && b->active && (a->code == RK1_HEALTH_FAULT_APP_EXITED) != (b->code == RK1_HEALTH_FAULT_APP_EXITED)) {
+            return a->code != RK1_HEALTH_FAULT_APP_EXITED;
+        }
         return (a->active != 0) != (b->active != 0) ? a->active != 0 : a->last_ns > b->last_ns;
     });
+    if (order.size() > RK1_HEALTH_MAX_FAULTS) {
+        order.resize(RK1_HEALTH_MAX_FAULTS);
+    }
     for (const rk1_health_fault *fault : order) {
         std::memcpy(buffer + used, fault, sizeof(*fault));
         used += sizeof(*fault);
@@ -444,7 +492,7 @@ size_t Monitor::report(uint64_t now, uint8_t *buffer) const {
     report.now_ns = now;
     report.started_ns = started_ns_;
     report.app_size = sizeof(rk1_health_app);
-    report.fault_count = static_cast<uint32_t>(faults_.size());
+    report.fault_count = static_cast<uint32_t>(order.size());
     report.fault_size = sizeof(rk1_health_fault);
     report.sample_interval_ms = config_.sample_interval_ms;
     report.apps_closed = apps_closed_;

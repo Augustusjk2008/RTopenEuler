@@ -62,12 +62,19 @@ class Service:
             file.write(config)
         command = [HEALTHD, "--config", conf, "--socket", self.path] + (["--root", root] if root else [])
         pass_fds = ()
+        before_exec = None
         if listener is not None:   # as systemd does it: descriptor 3, and the process id in the environment
-            script = f'export LISTEN_PID=$$ LISTEN_FDS=1; exec "$@" 3<&{listener.fileno()}'
+            # Keep the descriptor at 3 before starting the shell. ASan can reserve high
+            # descriptors, and dash rejects a redirection from those numbers.
+            def before_exec():
+                os.dup2(listener.fileno(), 3)
+            script = 'export LISTEN_PID=$$ LISTEN_FDS=1; exec "$@"'
             command, pass_fds = ["sh", "-c", script, "sh"] + command, (listener.fileno(),)
         self.log_path = os.path.join(self.folder, "log")
         with open(self.log_path, "wb") as log:
-            self.process = subprocess.Popen(command, stderr=log, env={**ENV, **(env or {})}, pass_fds=pass_fds)
+            self.process = subprocess.Popen(command, stderr=log, env={**ENV, **(env or {})},
+                                            pass_fds=(3, listener.fileno()) if listener is not None else (),
+                                            preexec_fn=before_exec)
         self.pid = self.process.pid
         if wait:
             check(wait_for(lambda: self.status()[0] != 3), f"the service does not answer: {self.log()}")
@@ -283,6 +290,15 @@ def test_hang():
         check(code == 0 and 25 <= report["missed_heartbeats"] <= 33, f"30 missed: {report['missed_heartbeats']}")
         check(len(service.lines("fault raised: heartbeat-stopped source=control")) == 1, service.log())
         check(len(service.lines("fault ended: heartbeat-stopped source=control")) == 1, service.log())
+
+
+def test_sampling():
+    # A query also samples. Wait for the automatic timer alone to notice this 700 ms beat gap.
+    with Service(FAST.replace("=50", "=250")) as service:
+        app = simulate(service, "deadline", "run:0.1,hang:0.6,run:1.1,close", period=100, missed=2)
+        check(app.wait(5) == 0, "client finished")
+        check(len(service.lines("fault raised: heartbeat-stopped source=deadline")) == 1, service.log())
+        check(service.status()[0] == 0, "client recovered")
 
 
 def test_hang_then_exit():

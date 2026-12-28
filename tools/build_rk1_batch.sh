@@ -100,27 +100,56 @@ uts_of_batch() {
 image_of_batch() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot_sha256"]["Image"])' "$1/validation/readback.json"; }
 need_docker() { docker image inspect "$BUILDER" >/dev/null 2>&1 || die "Docker or the builder image $BUILDER is not available"; }
 
-# Records which health service the image gets. With the option it says so; a new batch follows BASE otherwise.
+# A new pin has to agree with the published list. When reusing one, verify all three copies of the digest.
+checked_uav_health() {
+    python3 -I - "$R" "$1" "$2" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+
+root, mode, source = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+pin = json.loads(source.read_text()) if mode == "record" else None
+bundle = (root / pin["bundle"] if pin is not None else source).resolve()
+if not bundle.is_relative_to(root) or bundle.parent == root or not bundle.is_file() or not bundle.match("rk1-uav-health-*.tar.gz"):
+    sys.exit(f"--uav-health needs a published bundle below {root}: {bundle}")
+listing = bundle.parent / "SHA256SUMS"
+with bundle.open("rb") as file:
+    digest = hashlib.file_digest(file, "sha256").hexdigest()
+if not listing.is_file() or f"{digest}  {bundle.name}" not in listing.read_text().splitlines():
+    sys.exit(f"missing or incorrect published checksum for {bundle} in {listing}")
+record = {"bundle": str(bundle.relative_to(root)), "sha256": digest}
+if mode == "record":
+    if record != pin:
+        sys.exit(f"the health bundle differs from the pin in {source}")
+    print(bundle)
+else:
+    print(json.dumps(record, indent=1))
+PY
+}
+
+# Validate before creating a batch or replacing an existing choice.
+health_record=
+if [[ -n $uav_health && $uav_health != none ]]; then
+    health_record=$(checked_uav_health bundle "$uav_health")
+elif [[ -z $uav_health && ${steps[0]} == prepare && -f $B/rootfs/uav-health.json ]]; then
+    checked_uav_health record "$B/rootfs/uav-health.json" >/dev/null
+fi
+
 choose_uav_health() {
-    local record=$D/rootfs/uav-health.json bundle
+    local record=$D/rootfs/uav-health.json
     if [[ -z $uav_health ]]; then
         [[ ! -f $B/rootfs/uav-health.json ]] || cp "$B/rootfs/uav-health.json" "$record"
         return
     fi
     [[ ! -e $D/rootfs/light.final.img.xz ]] || die "the root file system of $id is built already; the health service cannot be changed any more"
     if [[ $uav_health == none ]]; then rm -f "$record"; return; fi
-    bundle=$(realpath "$uav_health")
-    [[ -f $bundle && $bundle == "$R"/*/rk1-uav-health-*.tar.gz ]] ||
-        die "--uav-health needs a published bundle below ${R#"$W"/}, so that the batch can be built again: $uav_health"
-    printf '{\n "bundle": "%s",\n "sha256": "%s"\n}\n' "${bundle#"$R"/}" "$(sha256sum < "$bundle" | cut -d' ' -f1)" > "$record"
+    printf '%s\n' "$health_record" > "$record.new"
+    mv "$record.new" "$record"
 }
 # Prints the path of the recorded bundle after checking it; nothing when the batch has no health service.
 uav_health_bundle() {
-    local record=$D/rootfs/uav-health.json file sha
+    local record=$D/rootfs/uav-health.json
     [[ -f $record ]] || return 0
-    IFS=$'\t' read -r file sha < <(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(r["bundle"], r["sha256"], sep="\t")' "$record")
-    echo "$sha  $R/$file" | sha256sum --quiet -c - >&2 || die "the health bundle is missing or not the recorded one: $file"
-    echo "$R/$file"
+    checked_uav_health record "$record"
 }
 
 step_prepare() {

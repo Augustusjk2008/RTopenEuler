@@ -66,12 +66,13 @@ def published(path):
     return path
 
 
-def new_readme(text, name, batch, bundle, version):
-    """The README of the base SDK with the client library"""
+def new_readme(name, batch, bundle, version):
+    """Use the maintained driver instructions even when the base archive predates the module kits."""
+    text = (ROOT / "docs/rk1-cross-sdk.md").read_text(encoding="utf-8")
     short = ".".join(version.split(".")[:2])
-    department = re.search(r"\*\*所属部门.*\n\n", text)       # this line is no longer part of our documents
-    require(department, "the README of the base SDK has changed (所属部门)")
-    text = text.replace(department[0], "")
+    text, count = re.subn(r"(?m)^\*\*主要内容\*\*.*$",
+                          f"**主要内容**　为批次 `{batch}` 安装 SDK、编译 C/C++ 程序、接入健康服务、重建 SDK 和编译内核驱动。", text)
+    require(count == 1, "docs/rk1-cross-sdk.md needs one 主要内容 line")
     library = f"""## 4. 让健康服务看护应用
 
 SDK 带健康服务 {version} 的客户端库：`rk1/uav_health.h`、`rk1/uav_health_protocol.h`、`libRK1_UAV_Health.so` 和 CMake 包 `RK1UAVHealth`，都在 sysroot 的 `usr/local` 下。接口、约定和一个完整的例子见安装包 `{bundle.name}` 里的 `README.md`。批次 `{batch}` 的镜像预装了服务和库，其他镜像用这个安装包安装。
@@ -89,14 +90,17 @@ target_link_libraries(app PRIVATE RK1::UAVHealth)
 
 ## 5. 如何从原材料构建 SDK
 """
-    rebuild = f"""以上命令得到 `20261128-0245-sdk2`。本版在它的成品里加入健康服务的客户端库，除本文以外的原有文件逐字节不变。脚本需要 CMake 3.13 或更新版本：
+    rebuild = f"""最后加入健康服务的客户端库。脚本需要 CMake 3.13 或更新版本。下例使用在线构建的目录，离线构建时将最后一行的目录改为 `"$PWD/tmp/rk1-sdk-offline-build"`。省略 `--base` 时使用仓库中已归档的 `20261128-0245-sdk2`。
 
 ```bash
 python3 tools/build_rk1_health_sdk.py \\
-  deliverables/rk1-oe2203sp3-rt62/{batch}-uavhealth1/{bundle.name} {batch} "$PWD/tmp/rk1-health-sdk"
+  deliverables/rk1-oe2203sp3-rt62/{batch}-uavhealth1/{bundle.name} {batch} "$PWD/tmp/rk1-health-sdk" \\
+  --base "$PWD/tmp/rk1-sdk-build"
 ```
 
 ## 如果要编译内核驱动
+
+批次 `{batch}` 对应的驱动模块编译包和内核版本串见仓库的 `deliverables/rk1-oe2203sp3-rt62/{batch}/validation/modkit.json`。请先核对板上的 `uname -v` 与记录中的 `uts_version` 完全一致。
 """
     checked = """## 这版怎样验证
 
@@ -105,17 +109,14 @@ python3 tools/build_rk1_health_sdk.py \\
 """
     for old, new in (
             (f"sdk={BASE_NAME}\n", f"sdk={name}\n"),
-            ("安装 SDK、编译和检查示例、使用 CMake，以及按原材料重做同一版本。适用目标是 `20261128-0245` 的 openEuler 22.03 LTS SP3 "
-             "AArch64 轻量系统，包括由它派生的 Windows 烧写包 `win1`。",
-             "安装 SDK、编译和检查示例、使用 CMake、让健康服务看护应用，以及按原材料重做同一版本。适用目标是 openEuler 22.03 LTS SP3 "
-             f"AArch64 轻量系统，批次 `{batch}` 及由它派生的 Windows 烧写包。"),
             ("## 4. 如何从原材料构建 SDK\n", library),
             ("## 如果要编译内核驱动\n", rebuild),
             ("## 这版怎样验证\n\n", checked)):
-        require(text.count(old) == 1, f"the README of the base SDK has changed: {old!r}")
+        require(text.count(old) == 1, f"docs/rk1-cross-sdk.md has changed: {old!r}")
         text = text.replace(old, new)
     require(text.count(BASE_NAME) == 0, "the README still names the base SDK's archive")
-    return text.rstrip("\n") + f"\n- 2026-12-27　加入健康服务 {version} 的头文件、客户端库和 CMake 包（批次 `{batch}`）。\n"
+    require("build-module.sh" in text and "KWORK=" not in text, "expected module kit instructions")
+    return text.rstrip("\n") + f"\n- {batch[:4]}-{batch[4:6]}-{batch[6:8]}　加入健康服务 {version} 的头文件、客户端库和 CMake 包（批次 `{batch}`）。\n"
 
 
 def client_library(bundle):
@@ -137,7 +138,7 @@ def client_library(bundle):
     return members, version, readme
 
 
-def write_archive(base, target, name, change_readme, added):
+def write_archive(base, target, name, readme, added):
     """Copies the base archive with another top folder, a new README and the added members at the end"""
     with target.open("wb") as file:
         compressor = subprocess.Popen(["xz", "-T2", "-6"], stdin=subprocess.PIPE, stdout=file)
@@ -151,8 +152,7 @@ def write_archive(base, target, name, change_readme, added):
                     require(member.linkname.startswith(BASE_NAME + "/"), f"unexpected link {member.linkname}")
                     info.linkname = name + member.linkname[len(BASE_NAME):]
                 if member.name == f"{BASE_NAME}/README.md":
-                    text = change_readme(data.read().decode()).encode()
-                    info.size, info.mtime, data = len(text), DATE, io.BytesIO(text)
+                    info.size, info.mtime, data = len(readme), DATE, io.BytesIO(readme)
                 new.addfile(info, data)
             for path, member, data in added:
                 info = copy.copy(member)
@@ -218,6 +218,7 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--base", type=Path, default=RELEASES / "20261128-0245-sdk2")
     args = parser.parse_args()
+    args.out = args.out.absolute()
     require(re.fullmatch(r"20\d{6}-[0-2]\d[0-5]\d", args.batch), f"not a build ID: {args.batch}")
     require(not args.out.exists(), f"choose a new folder: {args.out}")
     cmake = os.environ.get("CMAKE") or shutil.which("cmake")
@@ -232,10 +233,8 @@ def main():
         (work / "ready").mkdir()
         archive, readme = work / "ready" / f"{name}.tar.xz", work / "ready/README.md"
 
-        def change_readme(text):
-            readme.write_text(new_readme(text, name, args.batch, bundle, version))
-            return readme.read_text()
-        write_archive(base, archive, name, change_readme, added)
+        readme.write_text(new_readme(name, args.batch, bundle, version), encoding="utf-8")
+        write_archive(base, archive, name, readme.read_bytes(), added)
 
         before, after = contents(base, BASE_NAME), contents(archive, name)
         new = {f"sysroot/{path}" for path, _, _ in added}

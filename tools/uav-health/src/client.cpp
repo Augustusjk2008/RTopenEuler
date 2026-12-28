@@ -185,10 +185,11 @@ void *keep_registered(void *argument) {
 
 // The helper is an ordinary thread, whoever calls open(): not real-time, no signals, and on the CPUs where the system
 // runs its ordinary programs (those of PID 1) even when the caller is pinned to a CPU of a real-time loop.
-void start_helper(rk1_health_client &client) {
+int start_helper(rk1_health_client &client) {
     pthread_attr_t attributes;
-    if (pthread_attr_init(&attributes) != 0) {
-        return;
+    int error = pthread_attr_init(&attributes);
+    if (error != 0) {
+        return -error;
     }
     struct sched_param ordinary {};
     pthread_attr_setinheritsched(&attributes, PTHREAD_EXPLICIT_SCHED);
@@ -204,7 +205,7 @@ void start_helper(rk1_health_client &client) {
     sigset_t before;
     sigfillset(&all);
     pthread_sigmask(SIG_SETMASK, &all, &before);
-    int error = pthread_create(&client.helper, &attributes, keep_registered, &client);
+    error = pthread_create(&client.helper, &attributes, keep_registered, &client);
     if (error != 0 && have_cpus && sched_getaffinity(0, sizeof(cpus), &cpus) == 0) {
         pthread_attr_setaffinity_np(&attributes, sizeof(cpus), &cpus);   // a cpuset may forbid the CPUs of PID 1
         error = pthread_create(&client.helper, &attributes, keep_registered, &client);
@@ -215,6 +216,7 @@ void start_helper(rk1_health_client &client) {
     if (client.helper_runs) {
         pthread_setname_np(client.helper, "rk1-health");
     }
+    return -error;
 }
 
 }  // namespace
@@ -253,8 +255,16 @@ rk1_health_client_t *rk1_health_client_open(const rk1_health_client_options_t *g
         status = prepare(*client, options);
         if (status == 0) {
             set_status(*client, register_first(*client, options.open_timeout_ms));
-            start_helper(*client);
-            return client;
+            status = start_helper(*client);
+            if (status == 0) {
+                return client;
+            }
+            // No one can notice a disconnect or finish a pending registration. Withdraw cleanly
+            // even when the first answer was successful. The real-time calls still have their block.
+            __atomic_store_n(&client->block->closed, 1U, __ATOMIC_RELEASE);
+            if (client->sock >= 0) {
+                disconnect(*client);
+            }
         }
     }
     set_status(*client, status);

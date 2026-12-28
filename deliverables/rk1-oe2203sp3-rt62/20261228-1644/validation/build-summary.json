@@ -1,0 +1,110 @@
+{
+ "batch": "20261228-1644",
+ "built_from": "20261227-0355",
+ "finished_utc": "2026-12-28T04:28:05Z",
+ "kernel": {
+  "release": "5.10.0-rk1-rt62",
+  "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+  "compare": [
+   "Image\tafb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565\tidentical",
+   "config\t91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af\tidentical",
+   "dtb\t01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334\tidentical",
+   "System.map\tfddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd\tidentical",
+   "Module.symvers\t6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b\tidentical",
+   "modules\t22 files\t22 identical",
+   "uname -v\t#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"
+  ]
+ },
+ "disk": {
+  "file": "rk1-openEuler-22.03-LTS-SP3-aarch64-rt62.img.xz",
+  "sha256": "820abe9ff297cd4a8c9800adab5971615eb91495c6e668503af29c75449709ee",
+  "bytes": 74178360,
+  "partition_sha256": {
+   "1": "21c2af9d202ebb842d2076c4bfdd0d1607c663c85612c30e9e426cc92bdf8100",
+   "2": "eb327bb376b36cc776abdaf07a296a8d038013299e0095a0ed185e2b79bb8c9f"
+  },
+  "capacity": {
+   "fat_data_clusters": 88694,
+   "fat_free_bytes": 15318528,
+   "rootfs_total_bytes": 533725184,
+   "rootfs_used_bytes": 359088128,
+   "rootfs_free_bytes": 174637056,
+   "rootfs_reserved_bytes": 0,
+   "rootfs_nonroot_available_bytes": 174637056
+  }
+ },
+ "packages": 172,
+ "uav_health": {
+  "bundle": "20261228-1644-uavhealth1/rk1-uav-health-0.2.1-rk1-aarch64.tar.gz",
+  "sha256": "5c4631af32831de36daa42f706abf3d626fc4a7b5fbe9362ea85b8ddc6b85154"
+ },
+ "locks_vs_base": [
+  "no change"
+ ],
+ "windows": {
+  "update_img_sha256": "729072c64a1c4080557448bccf5d21ab6b48a40e2a7a4afb8c1957746c465a89",
+  "zip_sha256": "1ef4ca9c02f3a2daff5a2e1d3122b8a92a05ba8d81d2abe1be1fb800715ff8a2"
+ },
+ "qemu": {
+  "qemu-userspace": "pass",
+  "qemu-rt-push": "pass",
+  "qemu-rt-settings": "pass",
+  "qemu-data-partition": "pass",
+  "qemu-debug-port": "pass",
+  "qemu-root-fsck": "pass",
+  "qemu-uav-health": "pass"
+ },
+ "compare": {
+  "compared_with": "20261227-0355",
+  "kernel": [
+   "# Kernel outputs compared with 20261227-0355 (its kernel tree)",
+   "Image\tafb02858d8f38877a22823d21ec6cc49b7f1b6dc0ad4a351da95b480b6d59565\tidentical",
+   "config\t91e07fc95a60e2c8e9d93b203de47e8e7252c7d11ff834ce22c67bff0e1a74af\tidentical",
+   "dtb\t01836608ce18755fae12e66ae8bc8081f3e7ccabf2c9685e508841d485a0e334\tidentical",
+   "System.map\tfddeb18b3d1a66189536d677597d2882e2ad33fd2c67298d9417f2539cde42dd\tidentical",
+   "Module.symvers\t6800bbc6f8d2552dda42d0ee16b976373dabcbde139fcb9f2f1336e9ebb8127b\tidentical",
+   "modules\t22 files\t22 identical",
+   "uname -v\t#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC"
+  ],
+  "same_boot_files": {
+   "Image": true,
+   "rk3588-evb7-openEuler.dtb": true,
+   "extlinux/extlinux.conf": true
+  },
+  "gpt_bounds_identical": true,
+  "rootfs": {
+   "compared_with": "20261227-0355/rootfs/light.final.img.xz",
+   "method": "both images dumped with debugfs rdump as root in the builder container, then configs/rk1/compare-rootfs.py",
+   "paths_compared": 13295,
+   "payload_uid_gid_mode_match": 13278,
+   "differences": [
+    "etc/pki/ca-trust/extracted/java/cacerts",
+    "etc/rk1/uav-health.conf",
+    "etc/shadow",
+    "etc/shadow-",
+    "usr/bin/rk1-healthctl",
+    "usr/libexec/rk1-uav-healthd",
+    "usr/local/include/rk1/uav_health.h",
+    "usr/local/lib64/cmake/RK1UAVHealth/RK1UAVHealthConfig.cmake",
+    "usr/local/lib64/cmake/RK1UAVHealth/RK1UAVHealthConfigVersion.cmake",
+    "usr/local/lib64/libRK1_UAV_Health.so.0.2",
+    "usr/local/lib64/libRK1_UAV_Health.so.0.2.0",
+    "usr/local/lib64/libRK1_UAV_Health.so.0.2.1",
+    "var/lib/dnf/history.sqlite",
+    "var/lib/dnf/history.sqlite-shm",
+    "var/lib/dnf/history.sqlite-wal",
+    "var/lib/rpm/Index.db",
+    "var/lib/rpm/Packages.db"
+   ],
+   "critical_differences": [
+    "etc/rk1/uav-health.conf",
+    "etc/shadow",
+    "usr/bin/rk1-healthctl"
+   ]
+  }
+ },
+ "modkit": {
+  "uts_version": "#1+o2+jump-label SMP PREEMPT_RT 2026-12-25 07:00:00 UTC",
+  "kit": "20261225-2000-modkit1/rk1-module-kit-5.10.0-rk1-rt62-20261225-0700-o2-jump-label.tar.xz"
+ }
+}

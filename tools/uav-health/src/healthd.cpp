@@ -174,8 +174,9 @@ int Service::run(int listener) {
     epoll_ = epoll_create1(EPOLL_CLOEXEC);
     timer_ = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
     struct itimerspec schedule {};
-    schedule.it_interval.tv_sec = config_.sample_interval_ms / 1000;
-    schedule.it_interval.tv_nsec = static_cast<long>(config_.sample_interval_ms % 1000) * 1000000L;
+    // A beat can occur just after a look, and its deadline can expire just after another one.
+    // Split the configured detection allowance over both edges. At most 500 ms per half.
+    schedule.it_interval.tv_nsec = static_cast<long>(config_.sample_interval_ms) * 500000L;
     schedule.it_value = schedule.it_interval;
     if (epoll_ < 0 || timer_ < 0 || timerfd_settime(timer_, 0, &schedule, nullptr) != 0 ||
         !watch(EPOLL_CTL_ADD, listener_, EPOLLIN, tag(LISTENER)) || !watch(EPOLL_CTL_ADD, timer_, EPOLLIN, tag(TIMER))) {
@@ -391,7 +392,7 @@ uint64_t Service::look() {
 void Service::tick() {
     const uint64_t now = look();
     if (now >= next_system_) {
-        next_system_ = now + SYSTEM_INTERVAL - MILLISECOND * config_.sample_interval_ms / 2;   // on the nearest tick
+        next_system_ = now + SYSTEM_INTERVAL - MILLISECOND * config_.sample_interval_ms / 4;   // on the nearest tick
         monitor_.system(reader_.read(), now);
     }
     for (Connection &connection : waiting_) {
@@ -551,7 +552,7 @@ int start(int argc, char **argv) {
         return 1;
     }
     char line[200];
-    std::snprintf(line, sizeof(line), "version %s: a look every %u ms, temperature limit %u C, data partition %s, %zu links",
+    std::snprintf(line, sizeof(line), "version %s: two looks per %u ms, temperature limit %u C, data partition %s, %zu links",
                   RK1_UAV_HEALTH_VERSION, config.sample_interval_ms, config.temperature_limit_c,
                   config.data_path.empty() ? "not watched" : config.data_path.c_str(), config.links.size());
     log_line(6, line);

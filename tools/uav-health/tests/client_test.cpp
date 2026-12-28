@@ -41,6 +41,14 @@ constexpr bool SANITIZED = false;
 // Counts what the library allocates and locks: calls from a shared library find these definitions first.
 std::atomic<long> allocations {0};
 std::atomic<long> locks {0};
+thread_local bool refuse_helper = false;
+extern "C" int pthread_create(pthread_t *thread, const pthread_attr_t *attributes, void *(*start)(void *), void *arg) {
+    if (refuse_helper) {
+        return EAGAIN;
+    }
+    static auto create = reinterpret_cast<decltype(&pthread_create)>(dlsym(RTLD_NEXT, "pthread_create"));
+    return create(thread, attributes, start, arg);
+}
 int (*real_lock)(pthread_mutex_t *) = nullptr;
 extern "C" void *__libc_malloc(size_t size);
 extern "C" void *malloc(size_t size) {
@@ -191,6 +199,10 @@ rk1_health_client_t *open_registered(const FakeService &service, Registration &r
 pid_t start_child(const std::function<void()> &work) {
     std::fflush(stdout);
     const pid_t child = fork();
+    if (child < 0) {
+        std::perror("fork");
+        std::exit(1);
+    }
     if (child == 0) {
         prctl(PR_SET_DUMPABLE, 0);   // no crash reports of processes that are meant to crash
         failures = 0;
@@ -204,7 +216,9 @@ pid_t start_child(const std::function<void()> &work) {
 // The number of checks that failed in the child, or the signal that ended it as a negative number
 int result_of(pid_t child) {
     int status = 0;
-    waitpid(child, &status, 0);
+    if (waitpid(child, &status, 0) != child) {
+        return -1;
+    }
     return WIFEXITED(status) ? WEXITSTATUS(status) : -WTERMSIG(status);
 }
 
@@ -639,6 +653,29 @@ void test_helper_thread() {
     }), 0);
 }
 
+void test_helper_failure() {
+#if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
+    const FakeService service("helper-failure");
+    for (const bool immediate : {true, false}) {
+        Registration registration;
+        std::thread other([&] {
+            if (service.take(registration) && immediate) {
+                FakeService::answer(registration, 0);
+            }
+        });
+        auto options = options_for(service.path, immediate ? 1000 : 0);
+        refuse_helper = true;
+        auto *client = rk1_health_client_open(&options);
+        refuse_helper = false;
+        other.join();
+        CHECK_IS(rk1_health_client_status(client), -EAGAIN);
+        CHECK_IS(rk1_health_heartbeat(client), 0);
+        CHECK(registration.ended(200) && registration.closed());
+        rk1_health_client_close(client);
+    }
+#endif
+}
+
 // A child made with fork() has the descriptors of its parent but not the helper thread.
 void test_fork() {
     const FakeService service("fork");
@@ -660,6 +697,10 @@ void test_fork() {
     if (program == 0) {
         execlp("sleep", "sleep", "5", static_cast<char *>(nullptr));
         _exit(127);
+    }
+    if (!CHECK(program > 1)) {
+        rk1_health_client_close(client);
+        return;
     }
     usleep(200000);
     rk1_health_client_close(client);
@@ -859,6 +900,7 @@ int main(int argc, char **argv) {
         {"full-queue", test_full_queue},             {"refused", test_refused},
         {"failing-service", test_failing_service},   {"wrong-answers", test_wrong_answers},
         {"restart", test_restart},                   {"helper-thread", test_helper_thread},
+        {"helper-failure", test_helper_failure},
         {"fork", test_fork},                         {"end-without-close", test_end_without_close},
         {"real-time-calls", test_real_time_calls},   {"query", test_query},
         {"environment", test_environment},           {"nothing-left", test_nothing_left},

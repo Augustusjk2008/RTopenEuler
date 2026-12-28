@@ -101,6 +101,10 @@ void print_text(const Report &report) {
     std::printf("RK1 health: %s, %u active fault%s (service %.16s, running for %s)\n", state.c_str(), head.active_faults,
                 head.active_faults == 1 ? "" : "s", head.service_version,
                 duration(ago_ms(head.now_ns, head.started_ns)).c_str());
+    if (head.active_faults > head.fault_count) {
+        std::printf("  %u active faults omitted from the table, see the service journal\n",
+                    head.active_faults - head.fault_count);
+    }
     std::printf("  cpu %.1f %%  memory %.1f %%  temperature ", head.cpu_permille / 10.0, head.memory_used_permille / 10.0);
     if (head.temperature_millicelsius == RK1_HEALTH_NO_TEMPERATURE) {
         std::printf("no sensor");

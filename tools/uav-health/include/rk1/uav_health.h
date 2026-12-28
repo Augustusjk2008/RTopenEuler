@@ -75,7 +75,8 @@ RK1_HEALTH_API void rk1_health_client_close(rk1_health_client_t *client);
 
 /** 0 = 已登记，服务正在看护。负数 = 现在没有登记的原因：
  *  -ENOENT、-ECONNREFUSED 服务没有安装或没有启动；-EINPROGRESS 服务还没有答复；-ENOSPC 登记已满（64 个）；
- *  -EPROTO 服务和库的协议版本不同；-EINVAL 登记内容超出范围（此时不会再尝试）；其他是系统错误。 */
+ *  -EPROTO 服务和库的协议版本不同；-EINVAL 登记内容超出范围（此时不会再尝试）；其他是系统错误。
+ *  后台线程创建失败时返回对应的负错误码（如 -EAGAIN），已发出的登记会注销。资源恢复后应关闭句柄再打开。 */
 RK1_HEALTH_API int rk1_health_client_status(const rk1_health_client_t *client);
 
 /** 取一份当前报告，内容见 rk1/uav_health_protocol.h 的 struct rk1_health_report。
@@ -85,7 +86,7 @@ RK1_HEALTH_API int rk1_health_query(const char *socket_path, void *buffer, size_
 
 /* ---- 实时线程用 ------------------------------------------------------------------------------------------------------
  * 每个调用只对本应用自己的状态块做一次无锁的原子写：不分配内存，不加锁，没有系统调用，不等待任何人。
- * 返回 0；句柄为 NULL 或参数不合法时返回 -EINVAL。服务每 250 ms 看一次状态块（可配置），
+ * 返回 0；句柄为 NULL 或参数不合法时返回 -EINVAL。服务定期查看状态块，
  * 因此状态和故障位要保持到下一次变化，持续时间短于一个查看间隔的值可能看不到。 */
 
 /** 报告一次心跳 */

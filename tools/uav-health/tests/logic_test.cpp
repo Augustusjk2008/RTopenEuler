@@ -274,6 +274,14 @@ void test_limping() {
     CHECK_IS(lines_with("fault raised"), 1);
     CHECK_IS(lines_with("fault ended"), 0);
     CHECK_IS(bench.report().apps[0].condition, RK1_HEALTH_CONDITION_STOPPED);
+    bench.sampling = false;
+    bench.look();
+    for (int i = 0; i < 2; ++i) {
+        bench.run(0.25);
+        ++app.block.heartbeats;
+        bench.look();
+    }
+    CHECK_IS(lines_with("fault ended"), 0);  // still within the 750 ms recovery window
 }
 
 // The service gets no CPU for a while. Applications that kept beating are not to blame, those that stopped are.
@@ -323,6 +331,53 @@ void test_service_held_up() {
     CHECK(!report.active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "good"));
     CHECK(report.active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "bad"));
     CHECK_IS(report.apps[static_cast<size_t>(good.slot)].missed_heartbeats, 0);
+}
+
+void test_slow_counter() {
+    Bench bench;
+    auto &app = bench.add("sparse", 10, 2);
+    app.beating = false;
+    for (int n = 0; n < 300; ++n) {
+        ++app.block.heartbeats;
+        bench.run(0.2);
+    }
+    auto report = bench.report();
+    CHECK(report.active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "sparse"));
+    CHECK(report.head.missed_heartbeats > 5000);
+    CHECK_IS(lines_with("fault raised: heartbeat-stopped"), 1);
+    app.beating = true;
+    bench.run(1);
+    CHECK_IS(bench.report().head.active_faults, 0);
+
+    // One new beat each 40 ms cannot keep a 30 ms deadline indefinitely, even with extra queries.
+    bench.sampling = false;
+    app.beating = false;
+    for (int n = 0; n < 5; ++n) {
+        bench.run(0.04);
+        ++app.block.heartbeats;
+        bench.look();
+    }
+    CHECK(bench.report().active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "sparse"));
+    for (int n = 0; n < 20; ++n) {
+        bench.run(0.04);
+        ++app.block.heartbeats;
+        bench.look();
+    }
+    CHECK_IS(lines_with("fault ended: heartbeat-stopped"), 1);  // only the earlier genuine recovery
+    CHECK_IS(lines_with("fault raised: heartbeat-stopped"), 2);
+    // A valid 28 ms rhythm in 125 ms observations alternates four and five beats. One
+    // interval with four is insufficient evidence on its own, but must not reset recovery.
+    for (int ms = 1; ms <= 2500; ++ms) {
+        bench.now += MILLISECOND;
+        if (ms % 28 == 0) {
+            ++app.block.heartbeats;
+        }
+        if (ms % 125 == 0) {
+            bench.look();
+        }
+    }
+    CHECK_IS(bench.report().head.active_faults, 0);
+    CHECK_IS(lines_with("fault ended: heartbeat-stopped"), 2);
 }
 
 void test_missed_count() {
@@ -612,9 +667,41 @@ void test_fault_table_limit() {
     }
     report = bench.report();
     CHECK_IS(report.head.fault_count, RK1_HEALTH_MAX_FAULTS);
-    CHECK_IS(report.head.active_faults, RK1_HEALTH_MAX_FAULTS);
+    CHECK_IS(report.head.active_faults, RK1_HEALTH_MAX_FAULTS + 2);  // 256 exits, excess group, hang
     CHECK(report.active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "hanging"));
-    bench.add("lost-999");             // its fault had no place in the table: nothing to end, nothing breaks
+    bench.leave(hanging, true);
+    for (unsigned i = 0; i < RK1_HEALTH_MAX_FAULTS; ++i) {
+        bench.leave(bench.add(("lost-" + std::to_string(i)).c_str()), true);
+    }
+    report = bench.report();
+    CHECK_IS(report.head.active_faults, 1);
+    CHECK_IS(report.head.overall, RK1_HEALTH_OVERALL_FAULT);
+    CHECK(report.active(RK1_HEALTH_FAULT_APP_EXITED, "[additional exits]"));
+}
+
+void test_overflow_recovery() {
+    Bench bench;
+    for (unsigned i = 0; i < RK1_HEALTH_MAX_FAULTS; ++i) {
+        bench.leave(bench.add(("job-" + std::to_string(i)).c_str()), false);
+    }
+    auto &app = bench.add("hung");
+    bench.run(1);
+    app.beating = false;
+    bench.run(1);
+    auto report = bench.report();
+    CHECK_IS(report.head.fault_count, RK1_HEALTH_MAX_FAULTS);
+    CHECK_IS(report.head.active_faults, RK1_HEALTH_MAX_FAULTS + 1);
+    CHECK(report.active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "hung"));
+    for (unsigned i = 0; i < RK1_HEALTH_MAX_FAULTS; ++i) {
+        bench.leave(bench.add(("job-" + std::to_string(i)).c_str()), true);
+    }
+    report = bench.report();
+    CHECK_IS(report.head.overall, RK1_HEALTH_OVERALL_FAULT);
+    CHECK_IS(report.head.active_faults, 1);
+    CHECK_IS(report.head.stopped_apps, 1);
+    app.beating = true;
+    bench.run(2);
+    CHECK_IS(bench.report().head.overall, RK1_HEALTH_OVERALL_HEALTHY);
 }
 
 // ---- the board ------------------------------------------------------------------------------------------------------
@@ -705,6 +792,14 @@ void test_data_partition() {
     state.data_free_bytes = 1200ULL << 20;
     pass(bench, state, 3);
     CHECK_IS(bench.report().head.overall, RK1_HEALTH_OVERALL_HEALTHY);
+    state.data_state = RK1_HEALTH_DATA_NOT_MOUNTED;
+    pass(bench, state, 1);
+    CHECK_IS(bench.report().head.active_faults, 0);
+    pass(bench, state, 2);
+    CHECK(bench.report().active(RK1_HEALTH_FAULT_DATA_UNAVAILABLE, "/data"));
+    state.data_state = RK1_HEALTH_DATA_OK;
+    pass(bench, state, 3);
+    CHECK_IS(bench.report().head.active_faults, 0);
 }
 
 void test_links() {
@@ -882,7 +977,9 @@ void test_reader_mounts() {
         _exit(failures == 0 ? 0 : 1);
     }
     int status = 0;
-    waitpid(child, &status, 0);
+    if (!CHECK(child > 0 && waitpid(child, &status, 0) == child)) {
+        return;
+    }
     if (WIFEXITED(status) && WEXITSTATUS(status) == 77) {
         std::printf("  [SKIPPED] this system does not let ordinary users mount in a namespace of their own\n");
         return;
@@ -910,6 +1007,7 @@ int main() {
         {"overall", test_overall},           {"exit with faults", test_exit_with_faults},
         {"same name", test_same_name},
         {"places", test_places},             {"fault table limit", test_fault_table_limit},
+        {"overflow recovery", test_overflow_recovery}, {"slow counter", test_slow_counter},
         {"temperature", test_temperature},   {"data partition", test_data_partition},
         {"links", test_links},               {"config", test_config},
         {"reader", test_reader},             {"reader mounts", test_reader_mounts},
