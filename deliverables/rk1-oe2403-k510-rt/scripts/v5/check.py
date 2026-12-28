@@ -22,6 +22,11 @@ def ext(image, path):
 def audit(bundle, secret):
     image = bundle / "rockdev/rootfs.img"
     dtb = bundle / "base/rk3588-rk2603-rk1-linux.dtb"
+    if not dtb.is_file():
+        # A previously released bundle keeps its original file name.
+        previous = list((bundle / "base").glob("rk3588-*-rk1-linux.dtb"))
+        check(len(previous) == 1, "expected one archived RK1 DTB")
+        dtb = previous[0]
 
     def fdt(*args):
         return sp.check_output(["fdtget", *args], text=True).strip()

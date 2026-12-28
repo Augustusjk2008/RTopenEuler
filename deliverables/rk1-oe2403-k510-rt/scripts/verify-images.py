@@ -59,6 +59,11 @@ def check_boot(bundle):
     check(boot[page:page+ks] == (base / "Image").read_bytes() and
           boot[offset:offset+ss] == resource, "kernel or resource")
     dtb = base / "rk3588-rk2603-rk1-linux.dtb"
+    if not dtb.is_file():
+        # A previously released bundle keeps its original file name.
+        previous = list((base).glob("rk3588-*-rk1-linux.dtb"))
+        check(len(previous) == 1, "expected one archived RK1 DTB")
+        dtb = previous[0]
     check(resource[:4] == b"RSCE" and resource.count(dtb.read_bytes()) == 1, "Linux DTB")
     check(run("fdtget", "-t", "s", dtb, "/chosen", "stdout-path") == "serial2:1500000n8",
           "console")
