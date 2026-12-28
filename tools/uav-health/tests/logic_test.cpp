@@ -380,6 +380,76 @@ void test_slow_counter() {
     CHECK_IS(lines_with("fault ended: heartbeat-stopped"), 2);
 }
 
+// Five heartbeats, a hang, then heartbeats every interval_ms again, with the looks of the default settings. Returns how
+// long after the hang the fault ended, in ms; -1: not within for_ms. queries: more looks, at any moment.
+int64_t end_of_hang(uint32_t period_ms, uint32_t missed, uint64_t interval_ms, uint64_t hang_ms, uint64_t phase_ms,
+                    uint64_t for_ms, bool queries = false) {
+    Bench bench;
+    bench.sampling = false;
+    Bench::App &app = bench.add("rhythm", period_ms, missed);
+    app.beating = false;
+    const uint64_t resumed_ms = phase_ms + 4 * interval_ms + hang_ms;
+    uint64_t next_ms = phase_ms;
+    int beats = 0;
+    uint32_t random = 1;
+    for (uint64_t ms = 1; ms <= resumed_ms + for_ms; ++ms) {
+        bench.now += MILLISECOND;
+        if (ms == next_ms) {
+            ++app.block.heartbeats;
+            next_ms = ++beats == 5 ? resumed_ms : ms + interval_ms;
+        }
+        random = random * 1664525U + 1013904223U;
+        if (ms % 125 == 0 || (queries && random >> 28 == 0)) {
+            bench.look();
+            if (ms >= resumed_ms && lines_with("fault ended") != 0) {
+                CHECK_IS(lines_with("fault raised: heartbeat-stopped"), 1);
+                return static_cast<int64_t>(ms - resumed_ms);
+            }
+        }
+    }
+    CHECK(bench.report().active(RK1_HEALTH_FAULT_HEARTBEAT_STOPPED, "rhythm"));
+    return -1;
+}
+
+// The gap itself says nothing against the heartbeats after it: the fault ends one limit later, not when they have made
+// up for the gap.
+void test_recovery_time() {
+    struct Rhythm {
+        uint32_t period_ms, missed;
+        uint64_t interval_ms;
+        int64_t longest_ms;   // the limit and two looks; close to the limit it takes some beats to tell them from late ones
+    };
+    for (const Rhythm &r : {Rhythm {250, 2, 250, 1000}, Rhythm {1000, 2, 1000, 3250}, Rhythm {1000, 1, 1000, 2250},
+                            Rhythm {1000, 2, 2500, 3250}, Rhythm {60000, 1, 60000, 120250}, Rhythm {1000, 2, 2900, 9000},
+                            Rhythm {5000, 2, 14900, 60000}}) {
+        const uint64_t limit_ms = static_cast<uint64_t>(r.period_ms) * (r.missed + 1);
+        for (const uint64_t hang_ms : {limit_ms * 3 / 2, limit_ms * 5 / 2}) {   // less and more than two limits
+            for (const uint64_t phase_ms : {1U, 40U, 77U, 125U}) {
+                const int64_t took_ms = end_of_hang(r.period_ms, r.missed, r.interval_ms, hang_ms, phase_ms, 200000);
+                if (!CHECK(took_ms > static_cast<int64_t>(limit_ms) - 125 && took_ms <= r.longest_ms)) {
+                    std::printf("  limit %d ms, a hang of %d ms, then every %d ms from %d ms: ended after %d ms\n",
+                                static_cast<int>(limit_ms), static_cast<int>(hang_ms), static_cast<int>(r.interval_ms),
+                                static_cast<int>(phase_ms), static_cast<int>(took_ms));
+                }
+            }
+        }
+    }
+}
+
+// Heartbeats that are always a little too late are one fault that lasts, however the looks fall
+void test_always_late() {
+    for (const uint64_t phase_ms : {1U, 40U, 77U, 125U}) {
+        for (const uint64_t interval_ms : {306U, 315U, 330U, 360U}) {
+            CHECK_IS(end_of_hang(100, 2, interval_ms, 750, phase_ms, 300000), -1);   // limit 300 ms
+            CHECK_IS(end_of_hang(100, 2, interval_ms, 750, phase_ms, 300000, true), -1);
+        }
+        for (const uint64_t interval_ms : {41U, 43U, 50U, 70U}) {   // limit 40 ms, new ones at every look
+            CHECK_IS(end_of_hang(20, 1, interval_ms, 400, phase_ms, 300000), -1);
+            CHECK_IS(end_of_hang(20, 1, interval_ms, 400, phase_ms, 300000, true), -1);
+        }
+    }
+}
+
 void test_missed_count() {
     Bench bench;
     Bench::App &app = bench.add("slow", 1000, 2);
@@ -1008,6 +1078,7 @@ int main() {
         {"same name", test_same_name},
         {"places", test_places},             {"fault table limit", test_fault_table_limit},
         {"overflow recovery", test_overflow_recovery}, {"slow counter", test_slow_counter},
+        {"recovery time", test_recovery_time}, {"always late", test_always_late},
         {"temperature", test_temperature},   {"data partition", test_data_partition},
         {"links", test_links},               {"config", test_config},
         {"reader", test_reader},             {"reader mounts", test_reader_mounts},

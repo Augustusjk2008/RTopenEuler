@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import Mock, call, patch
 
@@ -71,6 +72,21 @@ class BoardChecks(unittest.TestCase):
                 board.check_restarts()
             self.control.assert_called_once_with("systemctl", "restart", board.SERVICE)
 
+    def test_missing_registration_is_a_failed_check(self):
+        """The applications of a broken library are a result, not a test that could not run: the other checks go on."""
+        service = self.mock_runner()
+        self.control.return_value = subprocess.CompletedProcess([], 0, stdout="")
+        with patch.object(board, "app", side_effect=[{"heartbeats": 1}] + [None] * 10), patch.object(board.time, "sleep"), \
+                patch.object(board, "wait_for", side_effect=lambda condition, *_: condition()), \
+                patch.object(board, "show", side_effect=["12", "13", "inactive", "inactive"]):
+            board.check_restarts()
+        verdicts = {args[0]: bool(args[1]) for args, _ in board.check.call_args_list}
+        self.assertEqual(verdicts, {
+            "an application registers again after a restart": False, "a killed service comes back": False,
+            "switched off it stays off, the application runs on": False, "not one heartbeat was held up meanwhile": False,
+            "it unregisters in an orderly way": True})
+        self.assertEqual(service.call_args_list, [call(False), call(True)])
+
     def test_stop_is_undone_on_interruption(self):
         service = self.mock_runner()
         self.control.return_value = subprocess.CompletedProcess([], 0, stdout="")
@@ -87,9 +103,72 @@ class BoardChecks(unittest.TestCase):
         self.control.return_value = subprocess.CompletedProcess([], 1, stdout="failed")
         with self.assertRaises(board.CannotRun):
             board.run_benchmark(runner, 2, [], True, 123, {})
-        with patch.object(board, "restart", return_value=124), patch.object(board, "wait_for", return_value=False), \
-                self.assertRaises(board.CannotRun):
+        self.control.return_value = subprocess.CompletedProcess([], 0, stdout="")
+        with patch.object(board, "wait_for", return_value=False), self.assertRaisesRegex(board.CannotRun, "progress"):
             board.run_benchmark(runner, 2, [Mock()], True, 123, {})
+
+    def benchmark(self, pid, restarts, looks=6, replaced=True, start_offset_ns=0):
+        """Runs run_benchmark() against a simulated board; returns the programs started while RTBench measures"""
+        client = Mock()
+        client.name, client.process.pid = "client", 100
+        client.process.poll.return_value = None
+        state = {"pid": pid, "start": 1000, "beats": 0}
+        started = []
+
+        def run(*command, timeout=120):
+            started.append(command)
+            if command[1] == "restart":
+                state.update(pid=state["pid"] + replaced, start=time.monotonic_ns() // 1000 + start_offset_ns // 1000 + 1)
+                time.sleep(0.001)
+            values = {"MainPID": state["pid"], "ActiveEnterTimestampMonotonic": state["start"],
+                      "ActiveState": "active" if state["pid"] else "inactive"}
+            names = [value for option, value in zip(command, command[1:]) if option == "-p"]
+            lines = [str(values[name]) if "--value" in command else f"{name}={values[name]}" for name in names]
+            return subprocess.CompletedProcess(command, 0, stdout="\n".join(lines) + "\n")
+
+        def report():
+            started.append(("rk1-healthctl",))
+            state["beats"] += 1
+            return {"apps": [dict(name="client", pid=100, condition="ok", heartbeats=state["beats"])]} if state["pid"] else None
+
+        runner = Mock(returncode=0)
+        runner.wait.side_effect = subprocess.TimeoutExpired("benchmark", 1)
+        polls = iter(range(looks + 1))
+
+        def poll():
+            if next(polls) < looks:
+                return None
+            started.append("end")
+            return 0
+        runner.poll.side_effect = poll
+        with patch.object(board, "run", side_effect=run), patch.object(board, "report", side_effect=report):
+            activations, checkpoints = board.run_benchmark(runner, 25, [client], restarts, pid, {})
+        self.assertEqual(len(checkpoints), looks if pid else 0)
+        self.assertEqual(len(activations), looks // 2 if restarts else 0)
+        return started[:started.index("end")]
+
+    def test_the_same_programs_run_with_the_service_off_and_on(self):
+        """What the test itself starts during a measurement must not look like an effect of the service"""
+        off, on, restarts = self.benchmark(0, False), self.benchmark(123, False), self.benchmark(123, True)
+        self.assertEqual(off, on)
+        self.assertEqual(len(off), 6 * 2)
+        self.assertEqual([command for command in restarts if command[1:2] != ("restart",)], on)
+        self.assertEqual(restarts.count(("systemctl", "restart", board.SERVICE)), 3)
+
+    def test_restart_must_give_a_new_service(self):
+        with self.assertRaisesRegex(board.CannotRun, "restart did not replace"):
+            self.benchmark(123, True, replaced=False)
+        with self.assertRaisesRegex(board.CannotRun, "restart did not replace"):   # it has failed since and was started again
+            self.benchmark(123, True, start_offset_ns=10**10)
+
+    def test_service_must_stay_off(self):
+        client = Mock()
+        client.process.poll.return_value = None
+        runner = Mock()
+        runner.poll.return_value = None
+        runner.wait.side_effect = subprocess.TimeoutExpired("benchmark", 1)
+        with self.assertRaisesRegex(board.CannotRun, "stay off"):
+            board.run_benchmark(runner, 25, [client], False, 0, {})
 
     def test_clients_must_advance(self):
         client = Mock()

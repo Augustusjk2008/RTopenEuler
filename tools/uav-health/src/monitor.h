@@ -84,6 +84,8 @@ private:
         uint64_t beats = 0;
         uint64_t beat_ns = 0;           // when the counter was last seen to change
         uint64_t latest_ns = 0;         // latest possible beat if no deadline was missed
+        uint64_t steady_ns = 0;         // after a gap: how far the beats since then reach if each came as late as allowed
+        bool silent = false;            // the last look has proven a gap that still goes on
         uint64_t progress = 0;
         uint64_t progress_ns = 0;
         uint32_t state = 0;
@@ -117,6 +119,7 @@ private:
     Config config_;
     Logger logger_;
     uint64_t started_ns_;
+    uint64_t looked_ns_ = 0;                 // the look before this one: what is new has come since then
     std::array<App, RK1_HEALTH_MAX_APPS> apps_;
     std::vector<rk1_health_fault> faults_;   // history plus all currently monitored conditions
     rk1_health_fault extra_exits_ {};        // latched if more distinct crashes than we can track

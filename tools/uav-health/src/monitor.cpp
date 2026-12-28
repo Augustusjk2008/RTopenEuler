@@ -247,6 +247,7 @@ void Monitor::judge(uint64_t before, uint64_t after) {
             judge(app, before, after);
         }
     }
+    looked_ns_ = before;
 }
 
 void Monitor::judge(App &app, uint64_t before, uint64_t after) {
@@ -261,15 +262,24 @@ void Monitor::judge(App &app, uint64_t before, uint64_t after) {
     // can prove a gap. Use before for proof and after for observations, including interrupted reads.
     const uint64_t delta = app.seen.beats - app.beats;
     const uint64_t span = elapsed(app.latest_ns, before);
-    const bool overdue = app.started && span > limit && (span - 1) / limit > delta;
+    const bool too_few = app.started && span > limit && (span - 1) / limit > delta;
+    // A gap that an earlier look has proven is over with the first new beat, and says nothing against the beats after it.
+    const bool resumed = app.silent && delta != 0;
+    const bool overdue = too_few && !resumed;
+    app.silent = overdue && delta == 0;
     if (delta != 0) {
-        const uint64_t window = elapsed(app.latest_ns, after);
-        if (overdue) {
+        if (too_few) {
             const uint64_t due = elapsed(app.beat_ns, before) / period;
             app.missing = std::max(app.missing, due > delta ? due - delta : 1);
         }
         // Compare before multiplying, since the counter is supplied by the application.
-        app.latest_ns = !app.started || overdue || delta > window / limit ? after : app.latest_ns + delta * limit;
+        const auto advance = [limit, after](uint64_t from, uint64_t beats) {
+            return beats > elapsed(from, after) / limit ? after : from + beats * limit;
+        };
+        app.latest_ns = !app.started || too_few || resumed ? after : advance(app.latest_ns, delta);
+        // The same from the other side, to prove that beats are in time again: after a gap the first one counts from the
+        // look before it, the earliest it can have come. Beats that are always late never catch up with the clock.
+        app.steady_ns = overdue ? looked_ns_ : resumed ? advance(looked_ns_, delta - 1) : advance(app.steady_ns, delta);
         app.missed += app.missing;
         app.missing = 0;
         app.beats = app.seen.beats;
@@ -291,11 +301,12 @@ void Monitor::judge(App &app, uint64_t before, uint64_t after) {
         raise(WATCH_CODES[STARTUP], name, pid, milliseconds(silence), now,
               "no heartbeat within %.1f s after registering", seconds(startup));
     }
-    // Only proven lateness resets recovery. A slow-looking interval can be offset by the next
-    // (e.g. alternating 4 and 5 beats per look). Defer the verdict until the bound catches up.
+    // The fault ends when beats have kept coming for longer than the limit and were in time altogether. Only proven
+    // lateness starts that again. A slow-looking interval can be offset by the next (e.g. alternating 4 and 5 beats per
+    // look): defer the verdict until the beats have caught up.
     const bool recovering = app.watch[HEARTBEAT].active();
-    const bool caught_up = delta != 0 && app.latest_ns >= before;
-    if ((!recovering || overdue || caught_up) && begins(app, HEARTBEAT, overdue, now, limit)) {
+    const bool caught_up = app.steady_ns >= app.beat_ns;
+    if ((!recovering || overdue || resumed || caught_up) && begins(app, HEARTBEAT, overdue, now, limit)) {
         if (silence > limit) {
             raise(WATCH_CODES[HEARTBEAT], name, pid, milliseconds(silence), now, "no heartbeat for %.2f s, limit %.2f s",
                   seconds(silence), seconds(limit));

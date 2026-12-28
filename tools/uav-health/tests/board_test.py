@@ -48,13 +48,13 @@ def report():
     return json.loads(done.stdout) if done.returncode <= 2 and done.stdout else None
 
 
-def wait_for(condition, seconds):
+def wait_for(condition, seconds, pause=0.05):
     end = time.monotonic() + seconds
     while True:
         value = condition()
         if value or time.monotonic() > end:
             return value
-        time.sleep(0.05)
+        time.sleep(pause)
 
 
 def app(name):
@@ -238,9 +238,9 @@ def check_restarts():
         try:
             original = main_pid()
             old = restart()
-            if old == original or not wait_for(lambda: app(name), 5):
-                raise CannotRun("restart did not replace the daemon and restore the runner")
-            check("an application registers again after a restart", not active(name))
+            if old == original:
+                raise CannotRun("restart did not replace the daemon")
+            check("an application registers again after a restart", wait_for(lambda: app(name), 5) and not active(name))
             # Target the unit even if the process exits between inspection and delivery.
             systemctl("kill", "--kill-who=main", "--signal=SIGKILL", SERVICE)
             recovered = wait_for(lambda: app(name) and main_pid() != old, 10)
@@ -319,7 +319,8 @@ SETUPS = {
     "on+8": (True, 8, False),
     "on+8+restarts": (True, 8, True),
 }
-# Compared are setups that differ in nothing but the service.
+# Compared are setups that differ in nothing but the service: run_benchmark() looks at all setups with applications in the
+# same way, also with the service off, because the programs it starts take time on the CPUs as well.
 PAIRS = (("off", "on", "no application"),
          ("off+8", "on+8", "8 applications"),
          ("off+8", "on+8+restarts", "8 applications, service restarted during the measurements"))
@@ -396,11 +397,18 @@ def registered_clients(clients, previous, checkpoints=None):
     return True
 
 
+def instance():
+    """(main PID, start in ns of CLOCK_MONOTONIC as RTBench uses it, state) of the service, from one program"""
+    text = systemctl("show", "-p", "MainPID", "-p", "ActiveEnterTimestampMonotonic", "-p", "ActiveState", SERVICE)
+    values = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    return int(values["MainPID"]), int(values["ActiveEnterTimestampMonotonic"]) * 1000, values["ActiveState"]
+
+
 def run_benchmark(runner, seconds, clients, restarts, pid, previous):
     """Keep the checks in the calling thread so a failed restart invalidates this measurement."""
     end = time.monotonic() + len(SCENARIOS) * (seconds + 60)
     activations, checkpoints = [], []
-    watch = bool(pid and clients) or restarts
+    watch = bool(clients) or restarts
     while runner.poll() is None:
         left = end - time.monotonic()
         if left <= 0:
@@ -410,19 +418,23 @@ def run_benchmark(runner, seconds, clients, restarts, pid, previous):
         except subprocess.TimeoutExpired:
             if not watch or time.monotonic() >= end:
                 raise CannotRun("RTBench timed out")
+            # One report and one question to systemd each time, whatever the setup. Only a restart comes on top.
+            if not pid:
+                if report() or instance()[2] != "inactive":
+                    raise CannotRun("the service did not stay off")
+                continue
             replacing = restarts and len(checkpoints) % 2 == 0
             if replacing:
-                new = restart()
-                if new == pid:
-                    raise CannotRun("restart did not replace the daemon")
-                pid = new
-            if not wait_for(lambda: registered_clients(clients, previous, checkpoints), 10) or main_pid() != pid:
-                raise CannotRun("the daemon or simulator progress could not be verified")
+                begun = time.monotonic_ns()
+                systemctl("restart", SERVICE)
+                done = time.monotonic_ns()
+            if not wait_for(lambda: registered_clients(clients, previous, checkpoints), 10, 0.5):
+                raise CannotRun("the progress of the simulated applications could not be verified")
+            now, at, state = instance()
+            if state != "active" or (now == pid) == replacing or (replacing and not begun <= at <= done):
+                raise CannotRun("restart did not replace the daemon" if replacing else "the daemon was lost during the measurement")
             if replacing:
-                # Both RTBench and systemd use CLOCK_MONOTONIC.
-                at = int(show(SERVICE, "ActiveEnterTimestampMonotonic")) * 1000
-                if at <= 0 or main_pid() != pid:
-                    raise CannotRun("could not verify the new service instance")
+                pid = now
                 activations.append(at)
     if runner.returncode != 0:
         raise CannotRun("RTBench has failed, see stdout.txt")
