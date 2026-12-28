@@ -21,7 +21,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DOC = HERE.parents[1] / "docs" / "mbddf-topic-framework.md"
 # version: the date of every file in its zip
-DATES = {"1.0.0": (2026, 12, 23, 0, 0, 0), "1.0.1": (2026, 12, 24, 0, 0, 0)}
+DATES = {"1.0.0": (2026, 12, 23, 0, 0, 0), "1.0.1": (2026, 12, 24, 0, 0, 0),
+         "1.1.0": (2026, 12, 28, 0, 0, 0)}
 SKIP = {"package.py"}
 
 

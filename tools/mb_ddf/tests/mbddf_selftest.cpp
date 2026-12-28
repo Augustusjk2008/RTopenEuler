@@ -454,6 +454,106 @@ static bool t_lapped() {
     return true;
 }
 
+// poll(latest = false) returns 0 only when nothing newer is left. Messages of mixed length leave old ones behind at the
+// end of the ring, and the oldest message is the next one that a busy writer overwrites.
+static bool t_nothing_left() {
+    const char* topic = "selftest://nothing-left";
+    auto w = core().create_writer(topic);
+    auto r = core().create_reader(topic);
+    EXPECT(w && r, "cannot create writer/reader");
+    uint8_t out[1100] = {}, in[1100];
+    uint32_t seq = 0, x = 7;
+    auto send = [&](std::shared_ptr<dds::Publisher>& p) {
+        x = x * 1664525u + 1013904223u;
+        ++seq;
+        std::memcpy(out, &seq, sizeof seq);
+        return p->publish(out, (x >> 8) % 100 == 0 ? 1040 : 16 + 8 * ((x >> 16) % 8));
+    };
+    auto drain = [&](std::shared_ptr<dds::Subscriber>& s, uint32_t& last) {
+        while (s->poll(in, sizeof in, false) > 0) {
+            uint32_t got = 0;
+            std::memcpy(&got, in, sizeof got);
+            if (got <= last) return false;
+            last = got;
+        }
+        return true;
+    };
+    // 1. The writer pauses: an overrun reader and a new one both get everything that is left.
+    uint32_t last = 0, early = 0, early_new = 0, wrong_count = 0;
+    const uint32_t rounds = 300;
+    for (uint32_t i = 0; i < rounds; ++i) {
+        for (uint32_t k = 2500 + i % 7 * 300; k > 0; --k) EXPECT(send(w), "publish failed");
+        EXPECT(drain(r, last), "messages out of order");
+        early += last != seq;
+        auto fresh = core().create_reader(topic);
+        uint32_t last_new = 0;
+        EXPECT(fresh && drain(fresh, last_new), "new reader: not created, or messages out of order");
+        early_new += last_new != seq;
+        wrong_count += fresh->skipped_messages() != 0;
+        last = seq;
+        while (r->poll(in, sizeof in, false) > 0) {}
+    }
+    EXPECT(early == 0 && early_new == 0 && wrong_count == 0,
+           "0 although messages were left: overrun reader %u, new reader %u of %u; new readers that counted lost messages: %u",
+           early, early_new, rounds, wrong_count);
+    // 2. A damaged message is left out, but none of the good ones after it.
+    auto dw = core().create_writer("selftest://damaged");
+    auto dr = core().create_reader("selftest://damaged");
+    EXPECT(dw && dr, "cannot create writer/reader");
+    for (uint32_t i = 1; i <= 40; ++i) {
+        auto m = dw->begin_message(sizeof i);
+        EXPECT(m.valid(), "begin_message failed");
+        void* const payload = m.data();
+        std::memcpy(payload, &i, sizeof i);
+        EXPECT(m.commit(sizeof i), "commit failed");
+        if (i == 10) std::memset(payload, 0xFF, sizeof i);
+    }
+    uint32_t good = 0, unexpected = 0, expected = 1;
+    {
+        QuietLog quiet;  // the library reports the damaged message as an error
+        while (dr->poll(in, sizeof in, false) > 0) {
+            uint32_t n = 0;
+            std::memcpy(&n, in, sizeof n);
+            expected += expected == 10;
+            unexpected += n != expected++;
+            ++good;
+        }
+    }
+    EXPECT(good == 39 && unexpected == 0, "one of 40 messages is damaged: %u read, %u of them not the expected one", good, unexpected);
+#ifdef __SANITIZE_THREAD__
+    // The reader copies without a lock and drops a copy that was overwritten meanwhile: a race by design, which the
+    // thread sanitizer reports when both sides are in one process.
+    note("writer that never pauses: left out in a build with the thread sanitizer");
+    return true;
+#endif
+    // 3. The writer never pauses and the reader is slower: it still gets messages.
+    std::atomic<bool> stop{false};
+    std::atomic<uint32_t> sent{seq};
+    std::thread writer([&] { while (!stop) { send(w); sent = seq; } });
+    uint32_t got = 0, zero = 0, lost = 0;
+    bool in_order = true;
+    for (const uint64_t end = now_ns() + 700000000; now_ns() < end;) {
+        const uint32_t before = sent;
+        if (r->poll(in, sizeof in, false) == 0) {
+            zero += before > last;
+            continue;
+        }
+        uint32_t n = 0;
+        std::memcpy(&n, in, sizeof n);
+        in_order = in_order && n > last;
+        lost += n > last + 1;
+        last = n;
+        ++got;
+        for (const uint64_t until = now_ns() + 5000; now_ns() < until;) {}
+    }
+    stop = true;
+    writer.join();
+    EXPECT(in_order, "messages out of order");
+    EXPECT(got > 100 && zero <= got / 1000, "writer that never pauses: %u messages read, but %u times 0 with messages left", got, zero);
+    note("%u overruns with a pausing writer; with one that never pauses %u messages read, overrun %u times, false 0: %u", rounds, got, lost, zero);
+    return true;
+}
+
 static bool t_limits() {
     auto w = core().create_writer("selftest://limits");
     EXPECT(w, "cannot create writer");
@@ -1088,6 +1188,7 @@ int main(int argc, char** argv) {
         {"log callback that publishes messages", t_log_callback},
         {"recovery: waiting subscriber killed", t_killed_waiter},
         {"write lock: takeover, priority inheritance", t_priority_inheritance},
+        {"poll() returns 0 only when nothing is left", t_nothing_left},
     };
 
     // Watchdog: a hung test (for example a lock that is never recovered) fails the run instead of blocking it.

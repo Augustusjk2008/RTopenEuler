@@ -412,9 +412,9 @@ private:
     bool header_at(size_t pos, uint64_t head, Candidate& out) const;
     bool probe(uint64_t position, uint64_t head, uint64_t sequence, Candidate& out) const;
     bool scan(uint64_t last, uint64_t current, uint64_t head, uint64_t target, bool want_newest,
-              bool exact_only, Candidate& out) const;
+              bool exact_only, int lost_races, Candidate& out) const;
     bool locate(SubscriberState* subscriber, ReadMode mode, uint64_t last, uint64_t current,
-                uint64_t head, uint64_t exact, Candidate& out) const;
+                uint64_t head, uint64_t exact, int lost_races, Candidate& out) const;
     bool payload_ok(const void* data, const Candidate& candidate) const;
     bool still_intact(uint64_t position) const;
     uint64_t message_end(uint64_t position, uint32_t data_size) const;

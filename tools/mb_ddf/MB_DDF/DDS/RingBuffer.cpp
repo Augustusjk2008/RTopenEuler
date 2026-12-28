@@ -31,7 +31,8 @@ namespace {
 
 constexpr size_t max_message_payload = std::numeric_limits<decltype(MessageHeader::data_size)>::max();
 
-/// 单次读取的最大重试次数。每次重试都会推进读取进度，不会原地打转。
+/// 单次读取的最大重试次数。每次重试都会推进读取进度，不会原地打转；
+/// 因覆盖而重试时还会离写入位置更远（见 scan），所以写入者不停时也能读到消息。
 constexpr int max_read_attempts = 8;
 
 uint64_t current_process_id() noexcept {
@@ -299,8 +300,29 @@ bool RingBuffer::scan(uint64_t last,
                       uint64_t target,
                       bool want_newest,
                       bool exact_only,
+                      int lost_races,
                       Candidate& out) const {
     // 只遍历整环一次：在有效头部之间按消息长度跳跃，其余位置按对齐步进。
+    //
+    // 环尾放不下一条消息时，写入者跳过那段空间，其中可能留着更早几圈的消息：头部完好，
+    // 但已不在保留范围内（still_intact 不成立），不能作为候选。
+    const uint64_t reserved = header_->reserve_head.load(std::memory_order_acquire);
+    const uint64_t oldest = reserved > capacity_ ? reserved - capacity_ : 0;
+    // 最早的消息也最先被覆盖：写入者不停时，刚找到就可能又被覆盖。本次读取每因此失败一次，
+    // 就从离写入位置再远八分之一圈的地方开始；那里没有消息时取最接近的，即最新的一条。
+    const uint64_t safe =
+        oldest + capacity_ / max_read_attempts * static_cast<uint64_t>(lost_races);
+    const auto preferred = [&](const Candidate& a, const Candidate& b) {
+        if (want_newest) {
+            return a.sequence > b.sequence;
+        }
+        const bool a_safe = a.position >= safe;
+        const bool b_safe = b.position >= safe;
+        if (a_safe != b_safe) {
+            return a_safe;
+        }
+        return a_safe ? a.sequence < b.sequence : a.sequence > b.sequence;
+    };
     bool found = false;
     Candidate best;
     size_t pos = 0;
@@ -310,14 +332,13 @@ bool RingBuffer::scan(uint64_t last,
             pos += ALIGNMENT;
             continue;
         }
-        if (candidate.sequence > last && candidate.sequence <= current) {
-            if (candidate.sequence == target) {
+        if (candidate.position >= oldest && candidate.sequence > last &&
+            candidate.sequence <= current) {
+            if (candidate.sequence == target && candidate.position >= safe) {
                 out = candidate;
                 return true;
             }
-            if (!exact_only &&
-                (!found || (want_newest ? candidate.sequence > best.sequence
-                                        : candidate.sequence < best.sequence))) {
+            if (!exact_only && (!found || preferred(candidate, best))) {
                 best = candidate;
                 found = true;
             }
@@ -336,6 +357,7 @@ bool RingBuffer::locate(SubscriberState* subscriber,
                         uint64_t current,
                         uint64_t head,
                         uint64_t exact,
+                        int lost_races,
                         Candidate& out) const {
     const uint64_t target =
         exact != 0 ? exact : (mode == ReadMode::Latest ? current : last + 1);
@@ -358,7 +380,7 @@ bool RingBuffer::locate(SubscriberState* subscriber,
     // 读取者落后超过一圈或刚注册：扫描整环，找到目标或仍保留的最早/最新消息。
     // Next 取仍保留的最早消息；Latest / NextOrLatest 取最新消息。
     return scan(last, current, head, target,
-                mode != ReadMode::Next && exact == 0, exact != 0, out);
+                mode != ReadMode::Next && exact == 0, exact != 0, lost_races, out);
 }
 
 bool RingBuffer::payload_ok(const void* data, const Candidate& candidate) const {
@@ -420,6 +442,7 @@ bool RingBuffer::read_pointer(SubscriberState* subscriber,
         LOG_ERROR << "read failed, subscriber is nullptr";
         return false;
     }
+    int lost_races = 0;
     for (int attempt = 0; attempt < max_read_attempts; ++attempt) {
         const uint64_t last = subscriber->last_read_sequence.load(std::memory_order_acquire);
         const uint64_t current = header_->current_sequence.load(std::memory_order_acquire);
@@ -430,11 +453,14 @@ bool RingBuffer::read_pointer(SubscriberState* subscriber,
 
         const bool count_lost = mode != ReadMode::Latest && exact == 0;
         Candidate candidate;
-        if (!locate(subscriber, mode, last, current, head, exact, candidate)) {
-            if (exact == 0) {
-                skip_through(subscriber, last, current, count_lost);
+        if (!locate(subscriber, mode, last, current, head, exact, lost_races, candidate)) {
+            if (exact != 0) {
+                return false;
             }
-            return false;
+            // 与 read_copy_impl 相同：追到 current，再看有没有更新的消息。
+            skip_through(subscriber, last, current, count_lost);
+            ++lost_races;
+            continue;
         }
         const bool checksum_ok = payload_ok(candidate.msg->get_data(), candidate);
         const bool intact = still_intact(candidate.position);
@@ -446,6 +472,7 @@ bool RingBuffer::read_pointer(SubscriberState* subscriber,
                 return false;
             }
             skip_through(subscriber, last, candidate.sequence, count_lost);
+            lost_races += intact ? 0 : 1;
             continue;
         }
         commit_read(subscriber, candidate, last, count_lost);
@@ -466,6 +493,7 @@ bool RingBuffer::read_copy_impl(SubscriberState* subscriber,
         LOG_ERROR << "read_copy failed, subscriber is nullptr";
         return false;
     }
+    int lost_races = 0;
     for (int attempt = 0; attempt < max_read_attempts; ++attempt) {
         const uint64_t last = subscriber->last_read_sequence.load(std::memory_order_acquire);
         const uint64_t current = header_->current_sequence.load(std::memory_order_acquire);
@@ -476,11 +504,13 @@ bool RingBuffer::read_copy_impl(SubscriberState* subscriber,
 
         const bool count_lost = mode != ReadMode::Latest;
         Candidate candidate;
-        if (!locate(subscriber, mode, last, current, head, 0, candidate)) {
+        if (!locate(subscriber, mode, last, current, head, 0, lost_races, candidate)) {
             // (last, current] 内的消息已全部被覆盖：直接追到 current，
-            // 订阅者不会停在已经不存在的序列号上反复扫描。
+            // 订阅者不会停在已经不存在的序列号上反复扫描。再看一次：此时可能已有更新的消息，
+            // 没有时下一次循环开头即返回。
             skip_through(subscriber, last, current, count_lost);
-            return false;
+            ++lost_races;
+            continue;
         }
 
         const void* payload = candidate.msg->get_data();
@@ -502,6 +532,7 @@ bool RingBuffer::read_copy_impl(SubscriberState* subscriber,
         if (!still_intact(candidate.position)) {
             // 读取期间写入者已覆盖这条消息，它和更早的消息都不可再读。
             skip_through(subscriber, last, candidate.sequence, count_lost);
+            ++lost_races;
             continue;
         }
         if (!checksum_ok) {
@@ -696,7 +727,7 @@ SubscriberState* RingBuffer::register_subscriber_after_sequence(
         // 补读仍保留的消息：从其中序列号最小的一条开始。这里不在注册锁内计算
         // checksum，首次读取会校验并跳过损坏或已被覆盖的消息。
         Candidate earliest;
-        if (scan(start_after_sequence, visible_sequence, head, 0, false, false, earliest)) {
+        if (scan(start_after_sequence, visible_sequence, head, 0, false, false, 0, earliest)) {
             // sequence 严格大于 start_after_sequence，因此减一不会下溢。
             initial_sequence = earliest.sequence - 1U;
             initial_read_pos = earliest.position;

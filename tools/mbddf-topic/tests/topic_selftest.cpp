@@ -4,18 +4,22 @@
 //
 // The two halves of the two-process test are separate runs of this program, started by the run script:
 //   topic_selftest CONFIG stress-reader TOPIC SECONDS        topic_selftest CONFIG stress-writer TOPIC SECONDS
+// The failover test is one reader and two writers, main (source 5) and standby (source 6); the run script kills the main:
+//   topic_selftest CONFIG failover-reader TOPIC SECONDS      topic_selftest CONFIG paced-writer TOPIC SECONDS SOURCE
 // One more run uses a config with the smallest ring (9 KiB), which cannot hold a whole 4 KiB image:
 //   topic_selftest SMALL_CONFIG small-ring
 //
-// This program never starts another process, and never more than one extra thread at a time (two short-lived
+// This program never starts another process, and never more than one extra thread at a time (three short-lived
 // ones in all, for the wait() checks): a mistake in a test must not be able to multiply processes or threads.
 #include "device_state.h"
 #include "mbddf_topic.h"
 #include "wire_check.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
@@ -579,6 +583,35 @@ void l3_late_and_lapped() {
         check(ok, "a reader that fell behind and a late reader without a whole image get nullptr, and the right copy after the next "
                   "whole image");
     }
+    {   // After an overrun MB_DDF's poll() sometimes returns 0 although newer messages are there (about 3 of 100 times).
+        const std::string topic = "local://selftest/l3c", event_topic = "local://selftest/l3d";
+        bus::StateWriter<DeviceState> writer(topic, 5, by_count);
+        bus::StateReader<DeviceState> reader(topic);
+        bus::EventWriter sender(event_topic, 5);
+        bus::EventReader events(event_topic);
+        bus::Event e;
+        std::mt19937 random(21);
+        unsigned state_behind = 0, events_behind = 0;
+        uint32_t i = 0;
+        for (int round = 0; round < 1000; ++round) {
+            for (int burst = 900 + static_cast<int>(random() % 600); burst > 0; --burst) {
+                fill(writer.image(), ++i);
+                if (random() % 3 == 0) writer->slow.counter = i;
+                writer.publish();
+                const uint64_t body[8] = {i};
+                if (random() % 2) sender.send(0x0100, bus::Level::Info, body[0]); else sender.send(0x0101, bus::Level::Info, body);
+            }
+            const DeviceState* copy = reader.read();
+            state_behind += copy == nullptr || !same(*copy, writer.image());
+            uint32_t last = 0;
+            while (events.next(e)) std::memcpy(&last, e.body, sizeof last);
+            events_behind += last != i;
+        }
+        std::printf("    1,000 overruns: a state reader that was not up to date after read(): %u; an event reader that stopped before the "
+                    "newest event: %u\n", state_behind, events_behind);
+        check(state_behind == 0 && events_behind == 0 && reader.gaps() + reader.fulls() > 1000 && events.lost() > 100000,
+              "a reader that was overrun reads everything the topic still holds in one call");
+    }
 }
 
 void l4_mismatch() {
@@ -603,7 +636,7 @@ void l4_mismatch() {
     }
     {
         const std::string topic = "local://selftest/l4b";
-        bus::StateWriter<DeviceState> a(topic, 5), b(topic, 6);                           // two writers: not allowed
+        bus::StateWriter<DeviceState> a(topic, 5), b(topic, 6);                           // two writers: not for StateReader
         bus::StateReader<DeviceState> reader(topic);
         std::mt19937 random(3);
         unsigned usable = 0, mixed = 0, none = 0;
@@ -622,6 +655,26 @@ void l4_mismatch() {
         std::printf("    two writers on one state topic, 5,000 updates: copy usable %u times, nullptr %u times, a mix of both "
                     "images: %u\n", usable, none, mixed);
         check(mixed == 0 && none > 1000 && reader.gaps() > 10, "two writers are noticed (gaps, nullptr); the copy is never a mix of them");
+    }
+    {
+        const std::string topic = "local://selftest/l4d";
+        bus::WriterOptions whole;
+        whole.partial = false;
+        bus::StateReader<DeviceState> reader(topic);
+        bool ok = true;
+        for (uint32_t start = 1; start <= 3; ++start) {                                     // one writer that starts again twice
+            bus::StateWriter<DeviceState> writer(topic, 5, whole);
+            fill(writer.image(), start);
+            ok = writer.publish() && reader.read() != nullptr && ok;
+        }
+        ok = ok && reader.source_changes() == 0;
+        bus::StateWriter<DeviceState> a(topic, 5, whole), b(topic, 6, whole);
+        for (uint32_t i = 1; i <= 10; ++i) {
+            ok = a.publish() && reader.read() != nullptr && b.publish() && reader.read() != nullptr && ok;
+        }
+        check(ok && reader.source_changes() == 19 && reader.gaps() == 0,
+              "two writers that only send whole images: StateReader stays usable, source_changes() shows the changes between them; "
+              "a writer that starts again is not counted");
     }
     {
         const std::string topic = "local://selftest/l4c";
@@ -771,6 +824,224 @@ void l7_state_wait() {
           "unchanged copy after the limit when nothing new came");
 }
 
+// Raw bytes of a state message, published by hand.
+void put(MB_DDF::DDS::Publisher& raw, const std::vector<uint8_t>& message) { raw.publish(message.data(), message.size()); }
+
+void l9_several_writers() {
+    std::puts("\nL9  a state topic with several writers: MultiStateReader (document 3.8)");
+    constexpr uint32_t ANY = 0xFFFFFFFFu;
+    {   // Four writers in random order, and a reader that stalls now and then so that the ring overwrites messages.
+        const std::string topic = "local://selftest/l9a";
+        std::vector<std::unique_ptr<bus::StateWriter<Checked>>> writers;
+        for (uint8_t source : {uint8_t{1}, uint8_t{5}, uint8_t{6}, uint8_t{254}}) {
+            writers.push_back(std::make_unique<bus::StateWriter<Checked>>(topic, source));
+        }
+        const int listed[] = {5, 6, 254};                                                   // 1 is left out
+        bus::MultiStateReader<Checked> reader(topic, {5, 6, 254});
+        auto raw = core().create_subscriber(topic);
+        std::vector<check::Reader> other(3, check::Reader(1, sizeof(Checked)));
+        uint8_t in[bus::MAX_MESSAGE];
+        std::mt19937 random(17);
+        uint64_t wrong = 0, usable = 0, total = 0, disagree = 0, outsiders = 0, raw_outsiders = 0;
+        for (int round = 0; round < 6000; ++round) {
+            const int burst = random() % 200 == 0 ? 1500 : 1 + static_cast<int>(random() % 4);
+            for (int i = 0; i < burst; ++i) {
+                const size_t w = random() % 4;
+                outsiders += w == 0;
+                writers[w]->image().word[random() % 126] = (uint64_t{random()} << 32) | random();
+                writers[w]->publish();
+            }
+            reader.read();
+            for (int zeros = 0; zeros < 20;) {                                              // see L3: one 0 is not the end
+                const size_t n = raw->poll(in, sizeof in, false);
+                if (n == 0) { ++zeros; continue; }
+                bus::Header h;
+                std::memcpy(&h, in, sizeof h);
+                raw_outsiders += h.source == 1;
+                for (size_t k = 0; k < 3; ++k) if (h.source == listed[k]) other[k].on_message(in, n);
+            }
+            for (size_t k = 0; k < 3; ++k) {
+                const Checked* copy = reader.get(listed[k], ANY);
+                ++total;
+                usable += copy != nullptr;
+                wrong += copy != nullptr && !same(*copy, writers[k + 1]->image());
+                disagree += (copy != nullptr) != other[k].valid();
+            }
+        }
+        const uint64_t gaps = reader.gaps(5) + reader.gaps(6) + reader.gaps(254);
+        std::printf("    4 writers, 3 of them read: %" PRIu64 " looks at a copy, usable %" PRIu64 ", not the writer's image %" PRIu64
+                    ", the independent readers disagree %" PRIu64 "; gaps %" PRIu64 ", messages of the fourth %" PRIu64 " of %" PRIu64
+                    "\n", total, usable, wrong, disagree, gaps, reader.others(), outsiders);
+        check(wrong == 0 && disagree == 0 && gaps > 10 && usable > total / 2 && usable < total && reader.others() == raw_outsiders &&
+                  reader.others() > 1000 && reader.rejected() == 0,
+              "every copy is the image of its own writer or not usable; writers that are not listed are counted and change nothing");
+    }
+    {   // The main stops, the standby goes on, the main comes back.
+        const std::string topic = "local://selftest/l9b";
+        auto main_writer = std::make_unique<bus::StateWriter<DeviceState>>(topic, 5);
+        bus::StateWriter<DeviceState> standby(topic, 6);
+        bus::MultiStateReader<DeviceState> reader(topic, {5, 6});
+        uint32_t step = 0;
+        const auto run = [&](int ms, bool with_main) {
+            const auto begin = std::chrono::steady_clock::now();
+            while (std::chrono::steady_clock::now() - begin < std::chrono::milliseconds(ms)) {
+                ++step;
+                if (with_main) { fill(main_writer->image(), step); (*main_writer)->slow.mode = 1; main_writer->publish(); }
+                fill(standby.image(), step);
+                standby->slow.mode = 2;
+                standby.publish();
+                reader.read();
+                std::this_thread::sleep_for(2ms);
+            }
+        };
+        run(50, true);
+        const DeviceState* a = reader.get(5, 1000);
+        const DeviceState* b = reader.get(6, 1000);
+        bool ok = a != nullptr && a->slow.mode == 1 && same(*a, main_writer->image()) && b != nullptr && b->slow.mode == 2 &&
+                  same(*b, standby.image()) && a != b && reader.silent_ms(5) < 1000 && reader.changed(5) && reader.changed(6);
+        run(400, false);                                                                    // the main has stopped
+        const uint32_t silent = reader.silent_ms(5);
+        ok = ok && silent >= 395 && silent < 5000 && reader.get(5, 300) == nullptr && !reader.changed(5) &&
+             reader.get(5, ANY) != nullptr && reader.get(6, 300) != nullptr && reader.get(6, 300)->slow.mode == 2;
+        main_writer.reset();
+        main_writer = std::make_unique<bus::StateWriter<DeviceState>>(topic, 5);             // starts again: counter from 0
+        run(50, true);
+        ok = ok && reader.get(5, 300) != nullptr && same(*reader.get(5, 300), main_writer->image()) && reader.gaps(5) == 0;
+        std::printf("    the main silent for %u ms: no longer returned with a limit of 300 ms, the standby is\n", silent);
+        check(ok, "a writer that stopped: its copy is not returned once the limit has passed; the other one is not affected; it is "
+                  "back with its first message after a restart");
+    }
+    {   // Messages of unknown age never make a stopped writer look alive.
+        const std::string topic = "local://selftest/l9c";
+        {
+            bus::StateWriter<DeviceState> gone(topic, 5);
+            gone->slow.mode = 1;
+            gone.publish();
+        }
+        bus::StateWriter<DeviceState> alive(topic, 6);
+        alive->slow.mode = 2;
+        alive.publish();
+        bus::MultiStateReader<DeviceState> reader(topic, {5, 6});
+        bool ok = reader.silent_ms(5) == ANY && reader.get(5, ANY) == nullptr;
+        reader.read();                                                                      // messages from before the reader
+        ok = ok && reader.get(5, ANY) != nullptr && reader.get(5, ANY - 1) == nullptr && reader.get(6, ANY - 1) == nullptr &&
+             reader.silent_ms(5) == ANY && reader.changed(5);
+        alive->slow.counter = 1;
+        alive.publish();
+        reader.read();
+        ok = ok && reader.get(5, ANY - 1) == nullptr && reader.get(6, 1000) != nullptr && reader.get(6, 1000)->slow.counter == 1;
+        check(ok, "a new reader: the messages the topic still holds fill the copies, but do not count as a sign of life");
+        std::this_thread::sleep_for(1ms);
+        alive->slow.counter = 2;
+        alive.publish();                                                                    // and then nothing for 200 ms
+        std::this_thread::sleep_for(200ms);
+        reader.read();
+        const uint32_t silent = reader.silent_ms(6);
+        ok = reader.changed(6) && silent >= 199 && reader.get(6, 150) == nullptr && reader.get(6, ANY) != nullptr &&
+             reader.get(6, ANY)->slow.counter == 2;
+        alive->slow.counter = 3;
+        alive.publish();
+        reader.read();
+        ok = ok && reader.silent_ms(6) < 150 && reader.get(6, 150) != nullptr && reader.get(6, 150)->slow.counter == 3;
+        std::printf("    a reader that paused for 200 ms: a message from the start of the pause counts as %u ms old\n", silent);
+        check(ok, "a reader that paused: a message it finds afterwards counts from before the pause, not as just sent");
+    }
+    {   // Which copies a bad message makes unusable.
+        const std::string topic = "local://selftest/l9d";
+        bus::StateWriter<DeviceState> a(topic, 5), b(topic, 6);
+        bus::MultiStateReader<DeviceState> reader(topic, {5, 6});
+        auto raw = core().create_publisher(topic);
+        const auto both = [&] { a.request_full(); b.request_full(); a.publish(); b.publish(); reader.read();
+                                return reader.get(5, ANY) != nullptr && reader.get(6, ANY) != nullptr; };
+        const auto after = [&](const std::vector<uint8_t>& m) { put(*raw, m); reader.read();
+                                                                return (reader.get(5, ANY) != nullptr ? 1 : 0) + (reader.get(6, ANY) != nullptr ? 2 : 0); };
+        check::Writer hand(6, 1, 80);
+        auto of_six = hand.full();
+        of_six.pop_back();                                                                  // a whole image cut by one byte
+        auto stranger = of_six;
+        stranger[5] = 9;
+        bool ok = both() && after(of_six) == 1 && both() && after(stranger) == 3 && reader.others() == 1;
+        ok = ok && after(raw_event(bus::FLAG_TEXT, 6, 0, 0, 1, "x", 1)) == 1 && both();      // an event of the program of source 6
+        ok = ok && after(std::vector<uint8_t>(of_six.begin(), of_six.begin() + 15)) == 0 && both();
+        auto version = of_six;
+        version[2] = 2;
+        ok = ok && after(version) == 0 && both() && reader.rejected() == 4;
+        auto magic = of_six;
+        magic[0] = 0;
+        ok = ok && after(magic) == 0 && reader.rejected() == 5;
+        check(ok, "a bad message of a known writer makes only its copy unusable, one of an unlisted sender none, one whose sender "
+                  "cannot be told (too short, other magic or version) all of them");
+    }
+    {   // wait() returns for any of the writers.
+        const std::string topic = "local://selftest/l9e";
+        bus::StateWriter<DeviceState> a(topic, 5), b(topic, 6);
+        bus::MultiStateReader<DeviceState> reader(topic, {5, 6});
+        a.publish();
+        b.publish();
+        auto t0 = std::chrono::steady_clock::now();
+        reader.wait(3000);                                                                  // messages are there: no waiting
+        bool ok = reader.changed(5) && reader.changed(6) && std::chrono::steady_clock::now() - t0 < 2s;
+        t0 = std::chrono::steady_clock::now();
+        reader.wait(60);
+        const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        ok = ok && !reader.changed(5) && !reader.changed(6) && waited >= 55 && waited < 1000;
+        std::thread other([&] { std::this_thread::sleep_for(50ms); b->slow.mode = 3; b.publish(); });
+        t0 = std::chrono::steady_clock::now();
+        reader.wait(5000);
+        const auto woke = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+        other.join();
+        ok = ok && !reader.changed(5) && reader.changed(6) && reader.get(6, 1000) != nullptr && reader.get(6, 1000)->slow.mode == 3 &&
+             woke >= 40 && woke < 2000;
+        check(ok, "wait() does not wait when messages are there, keeps its time limit, and returns as soon as a message of either writer arrives");
+    }
+    {
+        using Reader = bus::MultiStateReader<Demo32>;
+        const std::string topic = "local://selftest/l9f";
+        bool ok = Reader(topic, {5}).ok() && Reader(topic, {0, 254}).ok() && !Reader(topic, {}).ok() && !Reader(topic, {5, 6, 5}).ok() &&
+                  !Reader(topic, {5, 255}).ok() && !Reader(topic, {-1}).ok() && !Reader(topic, {261}).ok() && !Reader("Bad name", {5}).ok();
+        Reader closed(topic, {5, 5});
+        closed.read();
+        closed.wait(1);
+        ok = ok && closed.get(5, ANY) == nullptr && !closed.changed(5) && closed.silent_ms(5) == ANY;
+        bus::StateWriter<Demo32> writer(topic, 5);
+        Reader reader(topic, {5, 6});
+        writer.publish();
+        reader.read();
+        ok = ok && reader.get(5, ANY) != nullptr && reader.get(6, ANY) == nullptr && reader.get(7, ANY) == nullptr &&
+             reader.get(-1, ANY) == nullptr && reader.get(261, ANY) == nullptr && reader.silent_ms(7) == ANY && reader.gaps(7) == 0;
+        check(ok, "an empty list, a source twice, 255, negative and larger numbers are refused; get() of a source that is not listed is nullptr");
+    }
+}
+
+void l10_nan() {
+    std::puts("\nL10 NaN in images and events (document 5.1)");
+    const uint64_t patterns[] = {0x7FF8000000000000ull, 0xFFF8000000000000ull, 0x7FF8000000001234ull, 0x7FF0000000000001ull};
+    bus::WriterOptions options;
+    options.full_every_ms = 0;
+    bus::StateWriter<DeviceState> writer("local://selftest/l10", 5, options);
+    bus::StateReader<DeviceState> reader("local://selftest/l10");
+    bool ok = writer.publish() && reader.read() != nullptr;
+    for (const uint64_t pattern : patterns) {                                               // the last one is a signalling NaN
+        std::memcpy(&writer->fast.value[1], &pattern, sizeof pattern);
+        ok = ok && writer.publish();
+        const DeviceState* copy = reader.read();
+        uint64_t got = 0;
+        if (copy != nullptr) std::memcpy(&got, &copy->fast.value[1], sizeof got);
+        ok = ok && copy != nullptr && got == pattern && std::isnan(copy->fast.value[1]) && copy->fast.value[0] == 0.0;
+    }
+    ok = ok && writer.partials() == 4 && writer->head.cycle == 4;
+    for (int i = 0; i < 50; ++i) ok = writer.publish() && ok;                               // the NaN stays: nothing changed
+    ok = ok && writer.partials() == 4 && writer.fulls() == 1 && writer.unchanged() == 50 && writer->head.cycle == 4;
+    writer->fast.value[1] = 2.5;
+    ok = ok && writer.publish() && reader.read() != nullptr && reader.last().fast.value[1] == 2.5 && writer->head.cycle == 5;
+    bus::EventReader events("local://selftest/l10e");
+    bus::EventWriter sender("local://selftest/l10e", 5);
+    bus::Event e;
+    double value = 0;
+    ok = ok && sender.send(0x0100, bus::Level::Info, std::nan("")) && events.next(e) && e.get(value) && std::isnan(value);
+    check(ok, "NaN arrives bit for bit in whole images, partial updates and events; a NaN that stays the same is not a change");
+}
+
 void l8_names() {
     std::puts("\nL8  what the constructors refuse");
     const char* good[] = {"local://selftest/n1", "local://a", "net://selftest/n_2/x", "x1://y_2/z3"};
@@ -851,6 +1122,60 @@ int stress_reader(const std::string& topic, int seconds) {
     return (torn == 0 && backwards == 0 && usable > 50 && reader.gaps() >= 1 && reader.partials() > 100) ? 0 : 5;
 }
 
+// ---- main and standby as two processes; the run script kills the main (kill -9) and starts it again --------------
+// Every writer updates its image every millisecond; the sum of the image is right, and head.status carries its source number.
+int paced_writer(const std::string& topic, int seconds, int source) {
+    bus::StateWriter<Checked> writer(topic, static_cast<uint8_t>(source));
+    if (!writer.ok()) return 3;
+    std::mt19937 random(static_cast<uint32_t>(getpid()));
+    writer->head.status = static_cast<uint16_t>(bus::IMAGE_OK | source << 8);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    while (std::chrono::steady_clock::now() < end) {
+        uint64_t& word = writer->word[random() % 126];
+        const uint64_t value = (uint64_t{random()} << 32) | random();
+        writer->sum += value - word;
+        word = value;
+        if (!writer.publish()) return 4;
+        std::this_thread::sleep_for(1ms);
+    }
+    return 0;
+}
+
+// Takes the main (5) while it is there, else the standby (6). Expects: main, standby, main again.
+int failover_reader(const std::string& topic, int seconds) {
+    constexpr uint32_t LIMIT = 300;
+    bus::MultiStateReader<Checked> reader(topic, {5, 6});
+    if (!reader.ok()) return 3;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    uint64_t from_main = 0, from_standby = 0, bad = 0;
+    std::string order;
+    auto last = std::chrono::steady_clock::now();
+    long long without = 0;                                       // the longest time without any usable copy, after the first one
+    while (std::chrono::steady_clock::now() < end) {
+        reader.read();
+        int used = 5;
+        const Checked* copy = reader.get(5, LIMIT);
+        if (copy == nullptr) { used = 6; copy = reader.get(6, LIMIT); }
+        const auto now = std::chrono::steady_clock::now();
+        if (copy != nullptr) {
+            uint64_t sum = 0;
+            for (uint64_t w : copy->word) sum += w;
+            bad += sum != copy->sum || copy->head.status >> 8 != used;
+            ++(used == 5 ? from_main : from_standby);
+            if (order.empty() || order.back() != '0' + used) order += static_cast<char>('0' + used);
+            if (order.size() > 1 || from_main > 1) {
+                without = std::max(without, static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count()));
+            }
+            last = now;
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    std::printf("    failover reader: used the main %" PRIu64 " times, the standby %" PRIu64 " times, in the order %s; images that were not "
+                "whole or not of the chosen writer: %" PRIu64 "; longest time without a usable copy %lld ms (limit of silence %u ms)\n",
+                from_main, from_standby, order.c_str(), bad, without, LIMIT);
+    return bad == 0 && order == "565" && from_main > 100 && from_standby > 100 ? 0 : 5;
+}
+
 // ---- publish() fails (run with a 9 KiB ring: 704 bytes for messages) -------------------------------------------
 int small_ring() {
     std::puts("\nS1  a ring too small for the whole image: publish() fails");
@@ -892,14 +1217,17 @@ int main(int argc, char** argv) {
     }
     MB_DDF::Debug::Logger::instance().set_level(MB_DDF::Debug::LogLevel::FATAL);   // the tests provoke many warnings
     if (!core().initialize_from_file(argv[1])) return 3;
-    if (argc > 2) {   // one half of the two-process test
+    if (argc > 2) {   // one part of a test with several processes
         const std::string role = argv[2];
         const int seconds = argc == 5 ? std::atoi(argv[4]) : 0;
         int rc = 2;
         if (argc == 3 && role == "small-ring") rc = small_ring();
         else if (seconds >= 1 && seconds <= 60 && role == "stress-writer") rc = stress_writer(argv[3], seconds);
         else if (seconds >= 1 && seconds <= 60 && role == "stress-reader") rc = stress_reader(argv[3], seconds);
-        else std::fprintf(stderr, "usage: topic_selftest CONFIG [small-ring | stress-writer|stress-reader TOPIC SECONDS(1..60)]\n");
+        else if (seconds >= 1 && seconds <= 60 && role == "failover-reader") rc = failover_reader(argv[3], seconds);
+        else if (argc == 6 && role == "paced-writer") rc = paced_writer(argv[3], std::min(60, std::max(1, std::atoi(argv[4]))), std::atoi(argv[5]));
+        else std::fprintf(stderr, "usage: topic_selftest CONFIG [small-ring | stress-writer|stress-reader|failover-reader TOPIC SECONDS(1..60) | "
+                                  "paced-writer TOPIC SECONDS SOURCE]\n");
         std::fflush(stdout);
         core().shutdown();
         return rc;
@@ -918,6 +1246,8 @@ int main(int argc, char** argv) {
     l6_events();
     l7_state_wait();
     l8_names();
+    l9_several_writers();
+    l10_nan();
     core().shutdown();
     std::printf("\nRESULT: %d checks, %d unexpected\n", g_checks, g_unexpected);
     return g_unexpected == 0 ? 0 : 1;

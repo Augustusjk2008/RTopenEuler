@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -34,8 +35,11 @@ BATCHES = DELIVERABLES / "rk1-oe2203sp3-rt62"
 KERNEL_GIT = REPO / "openEuler-RK3588-kernel"
 XZ = ["xz", "-9", "-T2"]
 
-# "files": (folder below deliverables/, file name). "documents": (path in the repository, release name, the
-# version its title must end with). "kernel_source": the image batch whose kernel/ folder describes the kernel.
+# "files": (folder below deliverables/, file name). "documents": (path in the repository, or package.zip!member, release
+# name, the version its title must end with). "kernel_source": the image batch whose kernel/ folder describes the kernel.
+# The framework document comes out of the topic library package of the release: docs/ already holds a later version.
+TOPIC_V40 = ("deliverables/rk1-oe2203sp3-rt62/20261222-0355-topic2/mbddf-topic-1.0.1.zip!"
+             "mbddf-topic-1.0.1/docs/mbddf-topic-framework.md")
 RELEASES = {
     # irtos-1.2 also holds rtbench-report-20261223-201329.html (board test), added by hand with its SHA256SUMS line.
     "irtos-1.2": {
@@ -53,7 +57,7 @@ RELEASES = {
             ("rk1-oe2203sp3-rt62/20261222-0355-topic2", "mbddf-topic-1.0.1.zip"),
             ("rk1-oe2203sp3-rt62/20261218-2036-rtbench1", "RK1-RTBench-1.5.0.zip"),
         ],
-        "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
+        "documents": [(TOPIC_V40, "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
     },
     # A pre-release: published with gh release create --prerelease; irtos-1.2 stays the current release.
     "irtos-1.2.1-beta": {
@@ -71,7 +75,7 @@ RELEASES = {
             ("rk1-oe2203sp3-rt62/20261222-0355-topic2", "mbddf-topic-1.0.1.zip"),
             ("rk1-oe2203sp3-rt62/20261225-2000-rtbench1", "RK1-RTBench-1.5.1.zip"),
         ],
-        "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
+        "documents": [(TOPIC_V40, "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
     },
     # A pre-release: the system of irtos-1.2.1-beta with the health service. To be assembled after the board tests of
     # section 3 of the batch README.
@@ -91,7 +95,7 @@ RELEASES = {
             ("rk1-oe2203sp3-rt62/20261225-2000-rtbench1", "RK1-RTBench-1.5.1.zip"),
             ("rk1-oe2203sp3-rt62/20261228-1644-uavhealth1", "rk1-uav-health-0.2.1-rk1-aarch64.tar.gz"),
         ],
-        "documents": [("docs/mbddf-topic-framework.md", "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
+        "documents": [(TOPIC_V40, "MB_DDF-Topic-Framework-V4.0.md", "V4.0")],
     },
 }
 
@@ -269,6 +273,19 @@ def kernel_source(batch, stage, work):
     return archive
 
 
+def document(path, version):
+    """The bytes of a document, whose title must name the version."""
+    package, _, member = path.partition("!")
+    if member:
+        with zipfile.ZipFile(REPO / package) as archive:
+            content = archive.read(member)
+    else:
+        content = (REPO / path).read_bytes()
+    title = content.decode("utf-8").split("\n", 1)[0]
+    require(title.startswith("# ") and title.endswith(" " + version), f"{path} is not {version}: {title}")
+    return content
+
+
 # ---- the release folder ----------------------------------------------------------------------------------------------
 
 def main():
@@ -279,16 +296,13 @@ def main():
     stage = out.parent / f".{out.name}.partial"
     require(not out.exists() and not stage.exists(), f"{out} or {stage} exists: a release folder is never rebuilt")
 
-    files = []   # (source, release name, checksum expected or None)
+    files = []   # (source, release name, checksum expected), or (content, release name, None) for a document
     for folder, file in release["files"]:
         source = DELIVERABLES / folder / file
         require(source.is_file(), f"missing: {source}")
         files.append((source, file, listed_sha256(source.parent, file)))
     for path, file, version in release["documents"]:
-        source = REPO / path
-        title = source.read_text(encoding="utf-8").split("\n", 1)[0]
-        require(title.startswith("# ") and title.endswith(" " + version), f"{path} is not {version}: {title}")
-        files.append((source, file, None))
+        files.append((document(path, version), file, None))
     names = [file for _, file, _ in files]
     require(len(set(names)) == len(names), "two files of the release have the same name")
 
@@ -298,7 +312,7 @@ def main():
         sums = {}
         for source, file, expected in files:
             if expected is None:
-                shutil.copyfile(source, stage / file)   # a tracked document: the release keeps its own copy
+                (stage / file).write_bytes(source)   # the content of a document
             else:
                 os.link(source, stage / file)
             sums[file] = sha256(stage / file)

@@ -1,17 +1,23 @@
 /**
  * @file mbddf_topic.h
- * @brief MB_DDF 上层 Topic 框架（docs/mbddf-topic-framework.md，V4.0）的源码库：整个库就是这一个头文件。
- * @version 1.0.1
+ * @brief MB_DDF 上层 Topic 框架（docs/mbddf-topic-framework.md，V4.1）的源码库：整个库就是这一个头文件。
+ * @version 1.1.0
  *
  * 用法：把本文件放进工程，包含它，链接 MB_DDF。需要 C++17。
  *
- *   状态 Topic（一个写入者，任意多个读取者）
+ *   状态 Topic（通常一个写入者，任意多个读取者）
  *     bus::StateWriter<DeviceState> device("local://device1/state", 5);   // 5 是本程序的发送方编号
  *     device->slow.mode = 2;                  // 直接改镜像
  *     device.publish();                       // 库自己找出改了哪些地方，决定发全量还是增量
  *
  *     bus::StateReader<DeviceState> device("local://device1/state");
  *     if (const DeviceState* s = device.read()) { ... }   // 有可用的数据才返回指针，否则返回 nullptr
+ *
+ *   主备：两个写入者用不同的编号向同一个状态 Topic 发送，用哪一个由读取者决定
+ *     bus::MultiStateReader<DeviceState> device("local://device1/state", {5, 6});
+ *     device.read();                                       // 每个周期调用一次
+ *     const DeviceState* s = device.get(5, 300);           // 主：副本可用，而且 300 ms 之内发过报文
+ *     if (s == nullptr) s = device.get(6, 300);            // 否则用备；也没有时仍是 nullptr
  *
  *   事件 Topic（任意多个发送方和读取者）
  *     bus::EventWriter events("local://device1/event", 5);
@@ -24,6 +30,7 @@
  *
  * 约定：
  *   - 一个对象只在一个线程里使用。读写报文时不分配内存，可以在实时线程里调用。
+ *   - 同一个 Topic 上的每个写入者对象（StateWriter、EventWriter）各用一个发送方编号，不能重复：每个对象各自计数。
  *   - 构造失败（Topic 名称不合规、MB_DDF 不可用等）不抛异常：ok() 返回 false，原因写进 MB_DDF 的日志，
  *     此后写入者的 publish() 返回 false，读取者的 read() 返回 nullptr。
  */
@@ -43,6 +50,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace bus {
 
@@ -94,7 +102,7 @@ constexpr uint16_t IMAGE_OK = 0x0001;
 // 2 限值和选项
 // =====================================================================================================================
 
-constexpr char LIBRARY_VERSION[] = "1.0.1";                 // 本库的版本（业务头的版本是上面的 VERSION）
+constexpr char LIBRARY_VERSION[] = "1.1.0";                 // 本库的版本（业务头的版本是上面的 VERSION）
 
 constexpr size_t MAX_BODY = 4096;                           // 状态镜像、事件消息体的上限（字节）
 constexpr size_t MAX_TEXT = 240;                            // 文本事件的上限（字节）
@@ -380,6 +388,91 @@ void reset_image(Image& image) {
     ::new (static_cast<void*>(&image)) Image{};
 }
 
+/// 按顺序取下一条报文，没有时返回 0。
+/// 读取者落后太多、报文被环覆盖之后，或者刚订阅时，MB_DDF 1.2.1 及以前的 poll() 可能只跳过几条已被覆盖的报文就返回 0，后面其实还有没读的。
+/// 这时它跳过的条数会增加：再取一次。emptied 不为空时，确实读空了才置为 true。
+inline size_t next_message(MB_DDF::DDS::Subscriber& subscriber, uint8_t* message, bool* emptied = nullptr) {
+    for (int i = 0; i < 16; ++i) {
+        const uint64_t skipped = subscriber.skipped_messages();
+        const size_t size = subscriber.poll(message, MAX_MESSAGE, false);   // 按顺序，不跳过
+        if (size != 0) {
+            return size;
+        }
+        if (subscriber.skipped_messages() == skipped) {
+            if (emptied != nullptr) {
+                *emptied = true;
+            }
+            return 0;
+        }
+    }
+    return 0;
+}
+
+/// 一个写入者的镜像副本。从 Topic 读到的它的每一条报文都交给 take()。
+template <typename Image>
+struct StateCopy {
+    StateCopy() { reset_image(image); }
+
+    static constexpr uint8_t schema() { return static_cast<uint8_t>(SchemaOf<Image>::value); }
+
+    /// 返回 true：这一条被采用，副本可用。返回 false：没有采用，副本不可用。
+    bool take(const std::string& topic, const uint8_t* message, size_t size) {
+        const bool was_valid = state.valid;
+        const Taken taken = decode_state(message, size, schema(), reinterpret_cast<uint8_t*>(&image), sizeof(Image), state);
+        switch (taken) {
+            case Taken::Full:
+                ++fulls;
+                break;
+            case Taken::Partial:
+                ++partials;
+                break;
+            case Taken::Rejected:
+                ++rejected;
+                break;
+            case Taken::WithoutFull:
+                ++without_full;
+                break;
+            case Taken::Gap:
+                ++gaps;
+                break;
+        }
+        if (state.valid) {
+            reported = false;
+        } else if ((was_valid || (taken == Taken::Rejected && !reported)) && log.pass()) {
+            reported = true;   // 同一种拒收只记一次，直到副本重新可用
+            report(topic, taken, message, size);
+        }
+        return state.valid;
+    }
+
+    void report(const std::string& topic, Taken taken, const uint8_t* message, size_t size) const {
+        Header header{};
+        std::memcpy(&header, message, std::min(size, sizeof header));
+        if (taken == Taken::Rejected) {
+            LOG_WARN << "bus: state reader " << topic << ": message rejected (" << size << " bytes, source "
+                     << unsigned{header.source} << ", kind " << unsigned{header.kind} << ", schema "
+                     << unsigned{header.schema} << ", image " << header.a << " bytes; this reader: schema "
+                     << unsigned{schema()} << ", image " << sizeof(Image) << " bytes); waiting for a whole image";
+        } else {
+            LOG_WARN << "bus: state reader " << topic << ": messages missing (source " << unsigned{header.source}
+                     << ", seq " << header.seq << "); waiting for a whole image";
+        }
+    }
+
+    Image image;
+    ReaderState state;
+    Throttle log;
+    bool reported = false;
+    uint64_t fulls = 0;
+    uint64_t partials = 0;
+    uint64_t rejected = 0;
+    uint64_t gaps = 0;
+    uint64_t without_full = 0;
+};
+
+/// 一次 read() 最多处理的报文条数：远大于环里能保留的条数。
+constexpr size_t DRAIN_LIMIT = 65536;
+
 inline std::shared_ptr<MB_DDF::DDS::Subscriber> open_reader(const std::string& topic, bool history) {
     auto& core = MB_DDF::DDS::DDSCore::instance();
     return history ? core.create_subscriber(topic) : core.create_reader_after_current_sequence(topic);
@@ -392,7 +485,10 @@ inline std::shared_ptr<MB_DDF::DDS::Subscriber> open_reader(const std::string& t
 // =====================================================================================================================
 
 /**
- * 状态 Topic 的写入者。一个状态 Topic 只能有一个写入者。
+ * 状态 Topic 的写入者：保存一份完整的镜像并发送它。
+ *
+ * 一个状态 Topic 通常只有一个写入者。主备时可以有多个：每个写入者用自己的发送方编号，发送自己的完整镜像，读取者用
+ * MultiStateReader。几个模块各写一部分字段时不能共用一个 Topic：后发的整个镜像会盖掉别人的字段，要拆成几个 Topic。
  *
  * Image 是状态镜像的结构体类型：可按字节复制、不超过 4096 字节。结构体里可以写
  * static constexpr uint8_t SCHEMA = n; 指明布局版本（不写就是 1）。第一个成员是 bus::ImageHead head; 时，
@@ -499,6 +595,7 @@ private:
     void bump_cycle(T&, std::enable_if_t<!detail::HasHead<T>::value, int> = 0) {}
 
     /// 框架 3.6：一个全量周期的报文不应超过环数据容量的一半，否则晚启动的读取者可能要等下一条全量。
+    /// 只算本写入者自己的报文：同一个 Topic 上还有别的写入者时，由项目按 3.6 合起来算。
     void warn_if_interval_too_long() const {
         const auto config = MB_DDF::DDS::DDSCore::instance().configuration();
         const size_t metadata = MB_DDF::DDS::RingBuffer::metadata_size_bytes();
@@ -531,7 +628,7 @@ private:
 };
 
 /**
- * 状态 Topic 的读取者：保存镜像的一份副本，并知道这份副本能不能用。
+ * 状态 Topic 的读取者：保存镜像的一份副本，并知道这份副本能不能用。用于只有一个写入者的 Topic。
  *
  * Image 与写入者用同一个结构体定义。写入者的结构体在末尾增加了字段（SCHEMA 不变）时，旧的读取者照常工作。
  */
@@ -541,7 +638,6 @@ class StateReader {
 
 public:
     explicit StateReader(const std::string& topic) : topic_(topic) {
-        detail::reset_image(image_);
         last_taken_ = detail::Clock::now();
         if (!detail::check_endpoint("state reader", topic_, 0)) {
             return;
@@ -565,15 +661,15 @@ public:
     const Image* read() {
         changed_ = false;
         if (ok()) {
-            for (size_t i = 0; i < DRAIN_LIMIT; ++i) {
-                const size_t size = subscriber_->poll(message_, sizeof message_, false);   // 按顺序，不跳过
+            for (size_t i = 0; i < detail::DRAIN_LIMIT; ++i) {
+                const size_t size = detail::next_message(*subscriber_, message_);
                 if (size == 0) {
                     break;
                 }
                 take(size);
             }
         }
-        return state_.valid ? &image_ : nullptr;
+        return usable();
     }
 
     /// 与 read() 相同，但没有新报文时最多等待 timeout_ms 毫秒（至少 1）。
@@ -588,11 +684,11 @@ public:
                 changed_ = changed_ || changed;
             }
         }
-        return state_.valid ? &image_ : nullptr;
+        return usable();
     }
 
     /// 副本此刻是否可用（与最近一次 read() 的返回值是否为空相同）。
-    bool valid() const { return state_.valid; }
+    bool valid() const { return copy_.state.valid; }
 
     /// 最近一次 read() / wait() 是否收到了新的报文。
     bool changed() const { return changed_; }
@@ -602,76 +698,244 @@ public:
     uint32_t silent_ms() const { return detail::ms_since(last_taken_); }
 
     /// 最近的副本，不论它当前是否可用。只用于显示和记录。
-    const Image& last() const { return image_; }
+    const Image& last() const { return copy_.image; }
 
-    uint64_t fulls() const { return fulls_; }                 ///< 采用的全量条数
-    uint64_t partials() const { return partials_; }           ///< 采用的增量条数
-    uint64_t rejected() const { return rejected_; }           ///< 格式、版本或长度不符的报文条数
-    uint64_t gaps() const { return gaps_; }                   ///< 发现缺报文的次数
-    uint64_t without_full() const { return without_full_; }   ///< 等待全量期间略过的增量条数
+    uint64_t fulls() const { return copy_.fulls; }                 ///< 采用的全量条数
+    uint64_t partials() const { return copy_.partials; }           ///< 采用的增量条数
+    uint64_t rejected() const { return copy_.rejected; }           ///< 格式、版本或长度不符的报文条数
+    uint64_t gaps() const { return copy_.gaps; }                   ///< 发现缺报文的次数
+    uint64_t without_full() const { return copy_.without_full; }   ///< 等待全量期间略过的增量条数
+    uint64_t source_changes() const { return source_changes_; }    ///< 副本换成另一个发送方的次数：持续增长说明有多个写入者
 
 private:
-    static constexpr size_t DRAIN_LIMIT = 65536;   // 一次 read() 最多处理的报文条数：远大于环里能保留的条数
-    static constexpr uint8_t schema() { return static_cast<uint8_t>(detail::SchemaOf<Image>::value); }
+    const Image* usable() const { return copy_.state.valid ? &copy_.image : nullptr; }
 
     void take(size_t size) {
-        const bool was_valid = state_.valid;
-        const detail::Taken taken = detail::decode_state(message_, size, schema(), reinterpret_cast<uint8_t*>(&image_),
-                                                         sizeof(Image), state_);
-        switch (taken) {
-            case detail::Taken::Full:
-                ++fulls_;
-                break;
-            case detail::Taken::Partial:
-                ++partials_;
-                break;
-            case detail::Taken::Rejected:
-                ++rejected_;
-                break;
-            case detail::Taken::WithoutFull:
-                ++without_full_;
-                break;
-            case detail::Taken::Gap:
-                ++gaps_;
-                break;
+        const bool had_image = copy_.fulls != 0;
+        const uint8_t before = copy_.state.source;
+        if (!copy_.take(topic_, message_, size)) {
+            return;
         }
-        if (state_.valid) {
-            changed_ = true;
-            reported_ = false;
-            last_taken_ = detail::Clock::now();
-        } else if ((was_valid || (taken == detail::Taken::Rejected && !reported_)) && log_.pass()) {
-            reported_ = true;   // 同一种拒收只记一次，直到副本重新可用
-            report(taken, size);
-        }
-    }
-
-    void report(detail::Taken taken, size_t size) const {
-        Header header{};
-        std::memcpy(&header, message_, std::min(size, sizeof header));
-        if (taken == detail::Taken::Rejected) {
-            LOG_WARN << "bus: state reader " << topic_ << ": message rejected (" << size << " bytes, kind "
-                     << unsigned{header.kind} << ", schema " << unsigned{header.schema} << ", image " << header.a
-                     << " bytes; this reader: schema " << unsigned{schema()} << ", image " << sizeof(Image)
-                     << " bytes); waiting for a whole image";
-        } else {
-            LOG_WARN << "bus: state reader " << topic_ << ": messages missing (source " << unsigned{header.source}
-                     << ", seq " << header.seq << "); waiting for a whole image";
+        changed_ = true;
+        last_taken_ = detail::Clock::now();
+        if (had_image && copy_.state.source != before) {
+            ++source_changes_;
+            if (log_.pass()) {
+                LOG_WARN << "bus: state reader " << topic_ << ": the image now comes from source "
+                         << unsigned{copy_.state.source} << ", before from " << unsigned{before}
+                         << "; a topic with several writers needs bus::MultiStateReader";
+            }
         }
     }
 
     std::string topic_;
     std::shared_ptr<MB_DDF::DDS::Subscriber> subscriber_;
-    detail::ReaderState state_;
+    detail::StateCopy<Image> copy_;
     detail::Clock::time_point last_taken_{};
     detail::Throttle log_;
     bool changed_ = false;
-    bool reported_ = false;
-    uint64_t fulls_ = 0;
-    uint64_t partials_ = 0;
-    uint64_t rejected_ = 0;
-    uint64_t gaps_ = 0;
-    uint64_t without_full_ = 0;
-    Image image_;
+    uint64_t source_changes_ = 0;
+    uint8_t message_[MAX_MESSAGE];
+};
+
+/**
+ * 有多个写入者的状态 Topic（主备）的读取者：为名单里的每个写入者各保存一份副本，互不影响。用哪一份由应用决定。
+ *
+ *     bus::MultiStateReader<DeviceState> device("local://device1/state", {5, 6});   // 5 主，6 备
+ *     device.read();                                       // 每个周期调用一次，处理全部写入者的报文
+ *     const DeviceState* s = device.get(5, 300);
+ *     if (s == nullptr) s = device.get(6, 300);
+ *
+ * 写入者停止之后，它的副本仍然是完整的，只是不再更新。所以 get() 必须给出静默限值，超过这么久没有收到它的报文就返回
+ * nullptr。限值要大于写入者的发送间隔加上 read() 的周期，建议不小于发送间隔的 3 倍。写入者在状态不变时只按
+ * WriterOptions::full_every_ms（默认 1000 ms）发送：要更快发现它停止，把这个间隔改小。
+ */
+template <typename Image>
+class MultiStateReader {
+    static_assert(detail::ImageCheck<Image>::ok, "");
+
+public:
+    /// @param topic   Topic 名称
+    /// @param sources 要读的写入者的发送方编号，不能重复。其他写入者的报文被忽略，只计数。
+    MultiStateReader(const std::string& topic, const std::vector<int>& sources) : topic_(topic), slots_(sources.size()) {
+        if (!detail::check_endpoint("state reader", topic_, 0)) {
+            return;
+        }
+        for (size_t i = 0; i < sources.size(); ++i) {
+            if (sources[i] < 0 || sources[i] > 254 || find(sources[i]) != nullptr) {
+                LOG_ERROR << "bus: state reader " << topic_ << ": source " << sources[i]
+                          << " is listed twice or is not allowed (use 1..254)";
+                return;
+            }
+            slots_[i].source = sources[i];
+        }
+        if (slots_.empty()) {
+            LOG_ERROR << "bus: state reader " << topic_ << ": the list of sources is empty";
+            return;
+        }
+        subscriber_ = detail::open_reader(topic_, true);
+        if (!subscriber_) {
+            LOG_ERROR << "bus: state reader " << topic_ << ": MB_DDF could not open the topic";
+        }
+    }
+
+    MultiStateReader(const MultiStateReader&) = delete;
+    MultiStateReader& operator=(const MultiStateReader&) = delete;
+
+    /// Topic 是否已经打开、名单是否合规。false 时 get() 始终返回 nullptr。
+    bool ok() const { return subscriber_ != nullptr; }
+
+    /// 把已经到达的报文按顺序全部读完，更新各个写入者的副本。每个周期调用一次。
+    void read() {
+        for (Slot& slot : slots_) {
+            slot.changed = false;
+        }
+        drain();
+    }
+
+    /// 与 read() 相同，但没有新报文时最多等待 timeout_ms 毫秒（至少 1）。任何一个写入者的报文到达都会返回。
+    void wait(uint32_t timeout_ms) {
+        read();
+        if (!ok() || std::any_of(slots_.begin(), slots_.end(), [](const Slot& slot) { return slot.changed; })) {
+            return;
+        }
+        const int32_t size = subscriber_->read_blocking(message_, sizeof message_, detail::wait_us(timeout_ms), false);
+        if (size > 0) {
+            take(static_cast<size_t>(size));
+            drain();
+        }
+    }
+
+    /**
+     * 写入者 source 的副本。副本可用，而且它在最近 max_silent_ms 毫秒之内确实发过报文时返回，否则返回 nullptr。
+     * max_silent_ms 为 0xFFFFFFFF 表示不管它是否还在发送，只用于显示和记录。source 必须在名单里。
+     */
+    const Image* get(int source, uint32_t max_silent_ms) {
+        const Slot* slot = find(source);
+        if (slot == nullptr) {
+            if (log_.pass()) {
+                LOG_ERROR << "bus: state reader " << topic_ << ": source " << source << " is not in the list of this reader";
+            }
+            return nullptr;
+        }
+        return slot->copy.state.valid && silence(*slot) <= max_silent_ms ? &slot->copy.image : nullptr;
+    }
+
+    /// 最近一次 read() / wait() 是否收到了写入者 source 的新报文。
+    bool changed(int source) const {
+        const Slot* slot = find(source);
+        return slot != nullptr && slot->changed;
+    }
+
+    /**
+     * 写入者 source 最多已经静默了多少毫秒。报文什么时候发出是不知道的，只知道它在上一次 read() 之后到达，所以从那时算起：
+     * 宁可多算一个周期，也不把停读期间积压的旧报文当成刚发出的。还没有收到过，或者只收到过创建本对象之前留在 Topic 里的
+     * 报文时，返回 0xFFFFFFFF。
+     */
+    uint32_t silent_ms(int source) const {
+        const Slot* slot = find(source);
+        return slot == nullptr ? NEVER : silence(*slot);
+    }
+
+    /// 发现写入者 source 缺报文的次数。
+    uint64_t gaps(int source) const {
+        const Slot* slot = find(source);
+        return slot == nullptr ? 0 : slot->copy.gaps;
+    }
+
+    /// 格式、版本或长度不符的报文条数。
+    uint64_t rejected() const {
+        uint64_t sum = unknown_;
+        for (const Slot& slot : slots_) {
+            sum += slot.copy.rejected;
+        }
+        return sum;
+    }
+
+    uint64_t others() const { return others_; }   ///< 名单之外的发送方的报文条数
+
+private:
+    static constexpr uint32_t NEVER = 0xFFFFFFFFU;
+
+    struct Slot {
+        int source = -1;
+        bool changed = false;
+        bool heard = false;                     ///< 本对象工作期间收到过它的报文
+        detail::Clock::time_point heard_at{};   ///< 最近一条报文不早于这个时刻
+        detail::StateCopy<Image> copy;
+    };
+
+    const Slot* find(int source) const {
+        for (const Slot& slot : slots_) {
+            if (slot.source == source && source >= 0) {
+                return &slot;
+            }
+        }
+        return nullptr;
+    }
+    Slot* find(int source) { return const_cast<Slot*>(static_cast<const MultiStateReader*>(this)->find(source)); }
+
+    static uint32_t silence(const Slot& slot) { return slot.heard ? detail::ms_since(slot.heard_at) : NEVER; }
+
+    void drain() {
+        if (!ok()) {
+            return;
+        }
+        const detail::Clock::time_point begin = detail::Clock::now();
+        bool emptied = false;
+        for (size_t i = 0; i < detail::DRAIN_LIMIT; ++i) {
+            const size_t size = detail::next_message(*subscriber_, message_, &emptied);
+            if (size == 0) {
+                break;
+            }
+            take(size);
+        }
+        if (emptied) {
+            emptied_ = true;   // 以后读到的报文都在 begin 之后到达
+            emptied_at_ = begin;
+        }
+    }
+
+    /// 框架 3.8：按发送方编号把报文交给它的副本。
+    void take(size_t size) {
+        Header header{};
+        std::memcpy(&header, message_, std::min(size, sizeof header));
+        if (size < sizeof header || header.magic != MAGIC || header.version != VERSION) {
+            ++unknown_;   // 看不出是谁发的，哪一份副本都可能缺了这一条：全部等下一次整个镜像
+            for (Slot& slot : slots_) {
+                slot.copy.state.valid = false;
+            }
+            if (log_.pass()) {
+                LOG_WARN << "bus: state reader " << topic_ << ": message of " << size
+                         << " bytes without a valid header; waiting for a whole image of every writer";
+            }
+            return;
+        }
+        Slot* slot = find(header.source);
+        if (slot == nullptr) {
+            if (others_++ == 0) {
+                LOG_WARN << "bus: state reader " << topic_ << ": messages of source " << unsigned{header.source}
+                         << ", which is not in the list of this reader, are ignored";
+            }
+            return;
+        }
+        if (slot->copy.take(topic_, message_, size)) {
+            slot->changed = true;
+            if (emptied_) {
+                slot->heard = true;
+                slot->heard_at = emptied_at_;
+            }
+        }
+    }
+
+    std::string topic_;
+    std::vector<Slot> slots_;   // 构造时分配，以后不变
+    std::shared_ptr<MB_DDF::DDS::Subscriber> subscriber_;
+    bool emptied_ = false;                     ///< 是否已经把积压的报文读空过一次
+    detail::Clock::time_point emptied_at_{};   ///< 最近一次读空开始的时刻
+    detail::Throttle log_;
+    uint64_t unknown_ = 0;
+    uint64_t others_ = 0;
     uint8_t message_[MAX_MESSAGE];
 };
 
@@ -679,7 +943,8 @@ private:
 // 4 事件 Topic
 // =====================================================================================================================
 
-/// 事件 Topic 的发送方。一个事件 Topic 可以有多个发送方。
+/// 事件 Topic 的发送方。一个事件 Topic 可以有多个发送方，每个 EventWriter 对象各用一个发送方编号：同一个程序的两个线程
+/// 各有一个对象时也要用两个编号，否则读取者把两份计数混在一起，误报丢失。
 class EventWriter {
 public:
     /// @param topic  Topic 名称，如 "local://device1/event"
@@ -811,7 +1076,7 @@ public:
             return false;
         }
         for (;;) {
-            const size_t size = subscriber_->poll(message_, sizeof message_, false);   // 按顺序，不跳过
+            const size_t size = detail::next_message(*subscriber_, message_);
             if (size == 0) {
                 return false;
             }

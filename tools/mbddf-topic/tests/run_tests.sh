@@ -6,7 +6,8 @@
 #   2. image and event types that the library must refuse to compile (compile_fail.sh);
 #   3. topic_selftest;
 #   4. topic_selftest with the smallest ring, where publishing a 4 KiB image fails;
-#   5. the two-process test: one reader process and one writer process, 3 s.
+#   5. the two-process test: one reader process and one writer process, 3 s;
+#   6. main and standby: two writer processes and a reader; the main is killed (kill -9) and started again, 5 s.
 # --asan builds with the address and undefined-behaviour sanitizers. Needs cmake (3.16 or newer), g++ and python3.
 #
 # The MB_DDF source tree is ../mb_ddf (the repository); elsewhere give it in MB_DDF_SOURCE, for example the unpacked
@@ -18,7 +19,7 @@
 #   TASK_CAP  how far the number of processes and threads of this user may grow while the tests run (default 2000,
 #             ulimit -u). The tests themselves need fewer than 100; the margin is for other programs of the same user,
 #             which count as well. A program that runs away gets "Resource temporarily unavailable" and fails;
-#   every test program runs under timeout, one after the other; the only two that run together are step 5.
+#   every test program runs under timeout, one after the other; only step 5 (two) and step 6 (three) run some together.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); LIB=$(dirname "$HERE"); REPO=$(cd "$LIB/../.." && pwd)
 [ $# -ge 1 ] || { echo "usage: run_tests.sh OUT [--asan]"; exit 2; }
@@ -49,7 +50,7 @@ echo "== build (JOBS=$JOBS)"
 cmake -S "$LIB" -B "$OUT/build" -DCMAKE_BUILD_TYPE=Check -DCMAKE_CXX_FLAGS="$FLAGS" -DMBDDF_TOPIC_BUILD_TESTS=ON \
       -DMB_DDF_SOURCE_DIR="$MBDDF_SRC" > "$OUT/configure.log" 2>&1 || { tail -20 "$OUT/configure.log"; exit 1; }
 cmake --build "$OUT/build" -j "$JOBS" > "$OUT/build.log" 2>&1 || { grep -E -A4 'error|Error' "$OUT/build.log" | head -60; exit 1; }
-echo "    built: $(cd "$OUT/build" && ls topic_selftest state_writer state_reader event_writer event_reader | tr '\n' ' ')"
+echo "    built: $(cd "$OUT/build" && ls topic_selftest state_writer state_reader state_standby_reader event_writer event_reader | tr '\n' ' ')"
 
 echo "== 1 definitions of the document"
 if [ -f "$DOC" ]; then
@@ -89,8 +90,29 @@ else
   echo "    [UNEXPECTED] writer exit $WRITER_RC, reader exit $READER_RC"; fail "two processes"
 fi
 
+echo; echo "== 6 main and standby: two writers, the main is killed after 1.5 s and started again 1.5 s later"
+export MB_DDF_SHM_NAME=/$NAME; F=local://selftest/failover
+timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" failover-reader $F 5 > "$OUT/failover-reader.txt" 2>&1 & READER=$!
+sleep 0.3
+timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" paced-writer $F 6 5 > "$OUT/failover-main.txt" 2>&1 & MAIN=$!
+sleep 0.2
+timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" paced-writer $F 6 6 > "$OUT/failover-standby.txt" 2>&1 & STANDBY=$!
+sleep 1.3
+pkill -9 -P $MAIN; wait $MAIN 2>/dev/null; KILLED=$?
+sleep 1.5
+timeout 60 "$OUT/build/topic_selftest" "$OUT/dds-test.ini" paced-writer $F 2 5 > "$OUT/failover-main2.txt" 2>&1 & MAIN=$!
+wait $READER; READER_RC=$?
+wait $MAIN; MAIN_RC=$?; wait $STANDBY; STANDBY_RC=$?
+unset MB_DDF_SHM_NAME
+cat "$OUT/failover-reader.txt"
+if [ $READER_RC -eq 0 ] && [ $MAIN_RC -eq 0 ] && [ $STANDBY_RC -eq 0 ] && [ $KILLED -eq 137 ]; then
+  echo "    [ok]         the reader went from the main to the standby and back, always with whole images of the chosen writer"
+else
+  echo "    [UNEXPECTED] reader exit $READER_RC, killed main $KILLED, main started again $MAIN_RC, standby $STANDBY_RC"; fail "main and standby"
+fi
+
 if [ "$MODE" = --asan ]; then
-  REPORTS=$(cat "$OUT"/selftest.txt "$OUT"/small-ring.txt "$OUT"/stress-*.txt | grep -c -E 'ERROR: AddressSanitizer|runtime error|LeakSanitizer' || true)
+  REPORTS=$(cat "$OUT"/selftest.txt "$OUT"/small-ring.txt "$OUT"/stress-*.txt "$OUT"/failover-*.txt | grep -c -E 'ERROR: AddressSanitizer|runtime error|LeakSanitizer' || true)
   echo; echo "== sanitizer reports: $REPORTS"; [ "$REPORTS" = 0 ] || fail "sanitizer"
 fi
 echo
